@@ -82,6 +82,13 @@ picked in the browser. With the role `owner` it also has:
 - a **dashboard editor**, in the page and in the app: forms the service describes, saved to a file
   of its own. It never writes a command.
 
+### In a terminal
+
+[elamon-tui](https://github.com/Dolfost/elamon-tui) shows the same dashboards in a terminal, on
+Linux or macOS, and runs the same actions as far as its role allows. It pairs with `elamond pair`,
+like the app. It is a separate project, with its own author and releases, not part of Elamon: it
+uses only what the service already serves ([the protocol](docs/protocol.md)).
+
 ### On the phone
 
 - Material You with frosted glass on Android 12 and newer; light, dark or pure black.
