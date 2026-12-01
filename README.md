@@ -117,6 +117,34 @@ uses only what the service already serves ([the protocol](docs/protocol.md)).
 `elamond restore` puts it back on a reinstalled or new computer, and the phones connect without
 pairing again. A new phone pairs with `elamond pair`.
 
+## Screenshots
+
+The app: the sensors, the monitors under Hyprland, pairing, and the light theme.
+
+<p>
+  <img src="docs/images/phone-sensors.png" width="19%" alt="The app: Sensors, each core's temperature as a bar">
+  <img src="docs/images/phone-monitors.png" width="19%" alt="The app: Control with the monitors open, each one's output and DPMS switched on">
+  <img src="docs/images/phone-pair.png" width="19%" alt="The app: pairing, the certificate's digits to compare with what elamond pair shows">
+  <img src="docs/images/phone-overview-light.png" width="19%" alt="The app in its light theme: the Overview">
+  <img src="docs/images/phone-ups-light.png" width="19%" alt="The app in its light theme: a UPS's tab with its timeline over an hour">
+</p>
+
+The web page: Control and the CPU's page; the sensors in the black theme and the events in the light
+one; the dashboard editor and the paired clients of the admin panel.
+
+<p>
+  <img src="docs/images/web-control.png" width="49%" alt="The web page: Control, with the power profile, the actions and the power buttons">
+  <img src="docs/images/web-cpu.png" width="49%" alt="The web page: the CPU's page, its load over ten minutes and each core">
+</p>
+<p>
+  <img src="docs/images/web-sensors.png" width="49%" alt="The web page in its black theme: Sensors">
+  <img src="docs/images/web-events.png" width="49%" alt="The web page in its light theme: the admin panel's events, a UPS going on battery and back">
+</p>
+<p>
+  <img src="docs/images/web-editor.png" width="49%" alt="The web page: the dashboard editor on the Overview, its keys and the widgets as they read now">
+  <img src="docs/images/web-clients.png" width="49%" alt="The web page: the admin panel's paired clients, each with its role and profile">
+</p>
+
 ## Quick start
 
 1. **Install the service.** On NixOS, from this flake (Home Manager has a module too):
