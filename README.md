@@ -9,6 +9,19 @@ It has two parts:
   desktop or none). It reads the computer's own counters and serves them over HTTPS, only to the
   phones and browsers you paired with it. It also serves a web page that shows the same as the app.
 
+<p>
+  <img src="docs/images/phone-overview.png" width="24%" alt="The app: a computer's Overview, with gauges for the CPU and memory, its two graphics cards and the temperature">
+  <img src="docs/images/phone-cpu.png" width="24%" alt="The app: the CPU's page, its load over the last ten minutes and each core">
+  <img src="docs/images/phone-ups.png" width="24%" alt="The app: a UPS's tab, its status, its charge and when it ran on battery">
+  <img src="docs/images/phone-control.png" width="24%" alt="The app: Control, with the power profile, the computer's own actions and its power buttons">
+</p>
+<p>
+  <img src="docs/images/web-overview.png" width="49%" alt="The web page in its dark theme: the side bar and the Overview">
+  <img src="docs/images/web-ups.png" width="49%" alt="The web page in its light theme: a UPS's page">
+</p>
+
+*The app and the web page watching a laptop. The UPS in them is a simulated one.*
+
 **Setting it up and using it: [the user guide](docs/guide.md).**
 
 > **A personal project.** Elamon is made for its author's own use, on NixOS, and what comes next is
