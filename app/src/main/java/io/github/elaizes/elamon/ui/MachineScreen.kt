@@ -123,7 +123,7 @@ fun MachineScreen(
 	val kept: MachineDialogs = viewModel(viewModelStoreOwner = owner)
 	// The last tab shown here, as kept for this computer, until another is chosen: once, as the
 	// screen first shows (startOn does nothing after).
-	kept.startOn(vm.dashboard.value.dashboard)
+	kept.startOn(want.dashboard)
 	var tab by kept.tab
 	var pages by kept.pages
 	val tabs = tabsShown(ui)
