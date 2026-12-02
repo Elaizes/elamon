@@ -1939,6 +1939,11 @@ fn check_top(v: &Value, partial: bool, out: &mut Found) {
 	check(&Value::Object(top), &Ty::Rec("settings"), "", partial, out);
 }
 
+/// Whether a value at `path` may hold a `{…}` something fills in: a widget's, or a template's.
+fn fills_in(path: &str) -> bool {
+	path.contains("widgets[") || path.starts_with("templates.")
+}
+
 fn check(v: &Value, ty: &Ty, path: &str, partial: bool, out: &mut Found) {
 	let wrong = |out: &mut Found| out.push((path.to_string(), format!("should be {}, not {}", describe(ty), found(v))));
 	match ty {
@@ -1976,7 +1981,9 @@ fn check(v: &Value, ty: &Ty, path: &str, partial: bool, out: &mut Found) {
 			}
 		}
 		Ty::Enum(what, words) => match v.as_str() {
-			Some(s) if words.contains(&s) || s.contains('{') => {}
+			// A placeholder only where something fills it in: a widget (its `for_each` item, a
+			// template's `with`) or a template (G135).
+			Some(s) if words.contains(&s) || (s.contains('{') && fills_in(path)) => {}
 			Some(s) => out.push((path.into(), format!("no {what} \"{s}\"{}", did_you_mean(s, words.iter().copied())))),
 			None => wrong(out),
 		},
@@ -3344,6 +3351,23 @@ path = "sys/temp"
 		assert!(e.contains("old.toml:1: units: settings schema 1's units are gone"), "{e}");
 		assert!(e.contains("old.toml:2: links: settings schema 1's [[links]] is gone: give each a table of its own, [links.<id>]"), "{e}");
 		assert!(e.contains("actions: settings schema 1's [[actions]] is gone"), "{e}");
+	}
+
+	#[test]
+	fn a_placeholder_is_only_where_something_fills_it_in() {
+		// G135: a `{…}` passed any key of a list of words; only a widget's and a template's are filled in.
+		for (text, says) in [
+			("[profiles.default]\ntheme = \"{dark}\"\n", "a.toml:2: profiles.default.theme: no theme \"{dark}\""),
+			("[links.x]\nname = \"X\"\nurl = \"http://{host}\"\nscope = \"{system}\"\n", "a.toml:4: links.x.scope: no scope \"{system}\""),
+			("[history]\nkeep = \"{x}\"\n", "a.toml:2: history.keep"),
+			("default_role = \"{admin}\"\n", "a.toml:1: default_role: no role \"{admin}\""),
+		] {
+			let e = mistakes(&[("a.toml", text)]);
+			assert!(e.contains(says), "{text}: {e}");
+		}
+		// A template's word, filled in where it is used.
+		let used = "[templates.g]\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\nheight = \"{h}\"\n[dashboards.t]\ntitle = \"T\"\n[[dashboards.t.widgets]]\nuse = \"g\"\nwith = { h = \"small\" }\n";
+		assert!(read(&[("a.toml", used)]).is_ok());
 	}
 
 	#[test]
