@@ -10,7 +10,7 @@
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); padding: 0 var(--s2); }
 .icon-button .icon { width: var(--icon-l); height: var(--icon-l); }
 a.button { display: inline-flex; align-items: center; gap: var(--s2); text-decoration: none; color: var(--text); }
-button.quiet, a.button.quiet { background: transparent; border-color: transparent; }
+a.button.quiet { background: transparent; border-color: transparent; }
 button.quiet:hover:not(:disabled), a.button.quiet:hover { background: var(--surface-2); }
 button.danger-soft { color: var(--hot); }
 .danger-text { color: var(--hot); }
@@ -94,20 +94,18 @@ button.danger-soft { color: var(--hot); }
 .page-rows .adm-nav .icon { display: none; }
 
 /* The top bar's places, on a narrow window: Edit, Admin. */
-.top-tools .nav-item { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4); border-radius: var(--r-pill); color: var(--text); text-decoration: none; }
+.top-tools .nav-item { position: relative; display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s4); border-radius: var(--r-pill); color: var(--text); text-decoration: none; }
 .top-tools .nav-item:hover { background: var(--surface-2); }
-.top-tools .nav-item { position: relative; }
 .top-tools .nav-item[aria-current="page"] { font-weight: 600; }
 .top-tools .nav-item[aria-current="page"]::after { content: ""; position: absolute; left: var(--s3); right: var(--s3); bottom: var(--s1); height: var(--underline); border-radius: var(--r-pill); background: var(--primary); }
 
 /* The layout menu: four groups of choices and Reset. */
 .menu-wrap.start .menu.layout-menu { min-width: 256px; max-height: min(80vh, 640px); overflow-y: auto; }
-.layout-menu .menu-item { white-space: nowrap; }
+.layout-menu .menu-item { white-space: nowrap; min-height: var(--tap-s); }
 .menu-group { display: grid; }
 .menu-group + .menu-group { margin-top: var(--s1); padding-top: var(--s1); border-top: 1px solid var(--line); }
 .menu-sep { margin: var(--s1) 0; border-top: 1px solid var(--line); }
 .menu-title { padding: var(--s1) var(--s3); font-size: var(--t1); font-weight: 600; color: var(--muted); }
-.layout-menu .menu-item { min-height: var(--tap-s); }
 /* In the top bar (a narrow window): under the bar's end, inside the window whichever tool it opens from. */
 @media (max-width: 1099.98px) {
 	.page-top { position: relative; }

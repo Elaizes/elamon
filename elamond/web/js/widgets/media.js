@@ -1,6 +1,6 @@
 // `media`: the players, with covers and seeking, and the computer's volume. Its buttons run the
 // `media.*` and `volume.set` actions, as far as the computer offers them and the player can.
-import { h, setText, setStyle } from '../dom.js';
+import { h, setText } from '../dom.js';
 import { icon } from '../icons.js';
 import { setAccent, chips } from './common.js';
 import { S } from '../strings.js';
@@ -198,7 +198,6 @@ export function create(w, env) {
 				volume.value = String(Math.round(v.level || 0));
 				setText(volumeText, F.percent(v.level || 0));
 			}
-			setStyle(volume, { '--level': `${Math.min(Math.max(v.level || 0, 0), 100)}%` });
 		}
 		const moving = !!p && p.status === 'Playing' && env.live;
 		if (moving && !ticker) ticker = setInterval(tick, TICK_MS);
