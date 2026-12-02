@@ -279,7 +279,7 @@ The protocol between the service and its clients, the app and the page:
 | 0.11.3 | the web page's new colours and its light, dark and black themes |
 | 0.11.4 | the page's side bar, the page as wide as the window, a layout picked in the browser |
 | 0.11.5 | fixes and simpler code before 1.0 |
-| 0.11.6 | time ranges of your own on graphs and timelines |
+| 0.11.6 | time ranges of your own on graphs and timelines, and zooming them |
 
 Next:
 

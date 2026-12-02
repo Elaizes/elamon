@@ -267,10 +267,14 @@ which it leaves out as it does any name it can't read. Any client must: a name o
 is skipped, never an error. An app or a page of 0.11.6 with an older service gets the six names in
 `ranges`; were it to ask that service for another, the answer would be 400 `bad_param`.
 
+Zooming a graph or a timeline, which the app and the page of 0.11.6 do, is the client's alone: it
+shows closer the points it already has of the range, and asks the service for nothing new.
+
 The fixtures 0.11.6 adds: `range-names.json` (names with the seconds they span and how a chip says
 them, what is no name, and the chips a list makes), which the service's, the page's and the app's
 tests all read; `0.11.6/ui-ranges.toml` and `ui-ranges.json` (settings that name nine ranges, and
-their `ui`). `0.11/editor.json` changes in one hint, that of a widget's `ranges`.
+their `ui`); and `zoom.json`, not of the protocol: the arithmetic of a zoomed chart the page and
+the app share. `0.11/editor.json` changes in one hint, that of a widget's `ranges`.
 
 ## Discovery
 

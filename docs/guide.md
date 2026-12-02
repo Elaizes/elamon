@@ -389,6 +389,12 @@ Charts are full the moment you open a computer, because the service keeps the la
 or its screen was off, the line has a gap. A medium or large chart also offers longer ranges,
 from 1 hour to all of it ([below](#graphs-that-reach-back-the-long-history)).
 
+**Zooming.** A medium or large chart, and a timeline, can be brought closer. With two fingers:
+pinch to zoom in around the point between them, move both to slide along it. A double tap zooms
+in twice. *Reset zoom*, by the chart's corner while it is zoomed, shows it whole again, and so does
+picking another range. One finger still reads a moment, and the page still scrolls. In a browser
+it is the mouse ([section 11](#what-the-page-shows)).
+
 **The ⋮ menu** has *Settings*, *Help* and *Forget computer*. With the `owner` role and elamond 0.11
 it also has *Edit dashboard*, *New dashboard* and *Edit tabs*
 ([section 13](#13-editing-dashboards)). Back closes a page first, then the computer.
@@ -443,7 +449,8 @@ ranges = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]
 A name is a whole number and `h`, `d` or `y` (hours, days, years), from `1h` to `10y`, or `all`;
 twelve at most ([docs/config.md](config.md#the-long-history)). A range of a day or less is drawn
 from the 10-second points, a longer one from the 5-minute ones, so *36 h* and *48 h* are coarser
-than *24 h*.
+than *24 h*. Zooming in shows closer the points a range already has, and loads no finer ones: for
+those, pick a shorter range.
 
 - **It survives restarts.** The service writes it every 5 minutes and as it stops, so a crash loses
   those minutes at most; after a restart, the graphs start from it.
@@ -1656,6 +1663,11 @@ How widgets fill the columns:
   unlock a phone, so an action the profile would unlock the phone for is asked as a question
   instead.
 - It reads the computer only while its tab is shown, as the app does while it's on screen.
+- A medium or large chart, and a timeline, zooms. Drag across it with the mouse to see that part
+  alone; Ctrl and the wheel, or a pinch on a touchpad, zoom where the pointer is; the wheel
+  sideways, or Shift and the wheel, slides along it while it is zoomed; a double click zooms in
+  twice. *Reset zoom*, under the chart's corner, shows it whole again, and so does picking another
+  range. On a touch screen it is two fingers and a double tap, as in the app.
 
 ### On a phone
 
