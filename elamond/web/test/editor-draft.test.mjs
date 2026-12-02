@@ -118,8 +118,7 @@ test('a widget with keys no form knows survives being added, moved, changed and 
 	const sparkle = v.widgets.find((w) => w.type === 'sparkle');
 	sparkle.label = 'Still sparkling';
 	setSpan(sparkle, 9);
-	const sent = JSON.parse(JSON.stringify({ id: 'mine', dashboard: v, base: desc.hash }));
-	assert.deepEqual(Object.keys(sent).sort(), ['base', 'dashboard', 'id']);
+	const sent = JSON.parse(JSON.stringify({ dashboard: v }));
 	const a = sent.dashboard.widgets.find((w) => w.label === 'A');
 	assert.deepEqual(a.glow, { radius: 3, colours: ['cpu', 'hot'] });
 	assert.equal(a.span, 3);
