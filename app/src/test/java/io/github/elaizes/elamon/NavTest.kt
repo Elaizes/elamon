@@ -39,4 +39,13 @@ class NavTest {
 		back.cameBack(listOf(Machine(id = "a", name = "Desk", hosts = listOf("192.0.2.7"), port = DEFAULT_PORT, fingerprint = "AB".repeat(32))))
 		assertEquals(listOf<Screen>(Screen.Home), back.stack.toList())
 	}
+
+	@Test
+	fun aTurnOfThePhoneKeepsAPairingAgainOpen() {
+		// A158: the activity made anew, the same Nav: pairing again with a computer already paired stays.
+		val nav = Nav(SavedStateHandle())
+		nav.push(Screen.Pair(target))
+		nav.cameBack(listOf(Machine(id = "a", name = "Desk", hosts = listOf("192.0.2.7"), port = DEFAULT_PORT, fingerprint = target.fingerprint!!)))
+		assertEquals(Screen.Pair(target), nav.top)
+	}
 }

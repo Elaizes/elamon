@@ -102,11 +102,15 @@ class Nav(private val saved: SavedStateHandle) : ViewModel() {
 	val stack = mutableStateListOf<Screen>(Screen.Home)
 	val top get() = stack.last()
 
+	/** The stack came from the saved state (the process had died), and [cameBack] hasn't looked at it yet. */
+	private var restored = false
+
 	init {
 		val kept = saved.get<String>(STACK)?.let { runCatching { Json.decodeFromString(ListSerializer(Screen.serializer()), it) }.getOrNull() }
 		if (kept != null && kept.firstOrNull() == Screen.Home) {
 			stack.clear()
 			stack.addAll(kept)
+			restored = true
 		}
 	}
 
@@ -116,8 +120,14 @@ class Nav(private val saved: SavedStateHandle) : ViewModel() {
 		saved[STACK] = Json.encodeToString(ListSerializer(Screen.serializer()), shown)
 	}
 
-	/** Back after the process died: a pairing done meanwhile (the computer is paired) isn't shown again. */
+	/**
+	 * Back after the process died: a pairing done meanwhile (the computer is paired) isn't shown
+	 * again. Only then, and once: an activity made anew for a turn of the phone keeps its stack, and
+	 * a pairing again with a paired computer's certificate stays open (A158).
+	 */
 	fun cameBack(paired: List<Paired>) {
+		if (!restored) return
+		restored = false
 		val done = stack.filter { s -> s is Screen.Pair && paired.any { it.fingerprint.equals(s.target.fingerprint, ignoreCase = true) } }
 		if (done.isEmpty()) return
 		stack.removeAll(done.toSet())
