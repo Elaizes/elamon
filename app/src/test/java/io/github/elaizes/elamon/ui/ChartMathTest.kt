@@ -225,6 +225,8 @@ class ChartMathTest {
 		assertEquals(1_699_913_600_000L to 1_700_000_000_000L, Zoom.WHOLE.shown(1_699_913_600_000L, 1_700_000_000_000L))
 		assertEquals(1_000L, Zoom(0.25, 0.75).firstShown(0, 4000))
 		assertEquals(3_000L, Zoom(0.25, 0.75).lastShown(0, 4000))
+		// A window that is no number shows the range's start, rather than throwing while a chart draws.
+		assertEquals(1000L to 1000L, Zoom(Double.NaN, Double.NaN).shown(1000, 5000))
 	}
 
 	@Test

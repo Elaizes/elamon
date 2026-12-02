@@ -208,16 +208,22 @@ data class Zoom(val start: Double = 0.0, val end: Double = 1.0) {
 	fun shown(start: Long, end: Long): Pair<Long, Long> = firstShown(start, end) to lastShown(start, end)
 
 	/** The first moment it shows of a range from [start] to [end]: [start] when it isn't zoomed. */
-	fun firstShown(start: Long, end: Long): Long = (start + this.start * (end - start).toDouble()).roundToLong()
+	fun firstShown(start: Long, end: Long): Long = momentAt(this.start, start, end)
 
 	/** The last moment it shows of that range: [end] when it isn't zoomed. */
-	fun lastShown(start: Long, end: Long): Long = (start + this.end * (end - start).toDouble()).roundToLong()
+	fun lastShown(start: Long, end: Long): Long = momentAt(this.end, start, end)
 
 	companion object {
 		/** Not zoomed: all of the range. */
 		val WHOLE = Zoom()
 
 		private const val HALF = 0.5
+
+		/** The moment [share] of the way from [start] to [end]; [start] for a share that is no number, rather than a chart that throws as it draws. */
+		private fun momentAt(share: Double, start: Long, end: Long): Long {
+			val t = start + share * (end - start).toDouble()
+			return if (t.isNaN()) start else t.roundToLong()
+		}
 	}
 }
 
