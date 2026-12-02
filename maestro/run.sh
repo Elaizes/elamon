@@ -352,7 +352,7 @@ if [[ "$real_phone" != true ]]; then
 	load=$(line_of 'id = "load"')
 	gauge=$(line_of 'type = "gauge"')
 	power=$(line_of 'id = "power"')
-	[[ -n "$load" && -n "$gauge" && -n "$power" ]] && (( load < gauge && gauge < power )) || fail "the gauge isn't between Test load and Rack power in the editor's file: $(cat "$editor_file")"
+	if ! [[ -n "$load" && -n "$gauge" && -n "$power" ]] || ! (( load < gauge && gauge < power )); then fail "the gauge isn't between Test load and Rack power in the editor's file: $(cat "$editor_file")"; fi
 	grep -q "\"what\":\"editor: dashboard test (4 widgets)\"" "$work/data/activity.jsonl" || fail "the activity log has no editor: dashboard test (4 widgets)"
 	flow maestro/editor-revert.yaml
 	! grep -qx '\[dashboards\.test\]' "$editor_file" || fail "Back to the files left [dashboards.test] in the editor's file: $(cat "$editor_file")"

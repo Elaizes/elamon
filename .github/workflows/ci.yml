@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck --version && shellcheck install.sh .github/local-release.sh elamond/web/test/browser.sh
+      - run: shellcheck --version && shellcheck install.sh .github/local-release.sh elamond/web/test/browser.sh elamond/dist/build-release.sh maestro/run.sh
 
   # elamond built and tested on each distribution the guide names, as someone building it there
   # from source would: Fedora, Arch and openSUSE with their own Rust, Debian and Ubuntu with
