@@ -15,10 +15,12 @@ Exit 1 when any fails.
 """
 
 import json
+import math
 import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -786,6 +788,203 @@ def test_rows(T):
 	expect(sure).to_be_hidden()
 
 
+UPSD = os.environ.get('BROWSER_UPSD', '')
+CHARTS = 'elamond.d/charts-test.toml'
+# What a file source of the charts' dashboard reads: a wave, with a gap of a few seconds in it.
+WAVE = WORK / 'wave'
+# The long ranges as fixtures/0.11.6/ui-ranges.toml has them, and as a person might write them.
+RANGES = ['1h', '12h', '24h', '36h', '48h', '7d', '30d', '1y', 'all']
+SHUFFLED = ['all', '48h', '1h', '36h', '12h', '7d', '1y', '30d', '24h']
+CHIPS = ['10 min', '1 h', '12 h', '24 h', '36 h', '48 h', '7 days', '30 days', 'Year', 'All']
+
+
+def charts(profile, ranges, title='Charts'):
+	"""A drop-in with the long ranges `ranges`, and a dashboard of a graph of each kind (a fixed
+	scale, two series, a file's value with a gap, 2 minutes of it) and a timeline of the simulated
+	upsd's UPS, a tab of the owner's profile."""
+	host, port = UPSD.rsplit(':', 1)
+	names = ', '.join(f'"{r}"' for r in ranges)
+	return f"""[history]
+ranges = [{names}]
+
+[sources.rack]
+kind = "nut"
+ups = "rack"
+host = "{host}"
+port = {port}
+
+[sources.wave]
+kind = "file"
+path = "{WAVE}"
+format = "text"
+interval = 1
+
+[dashboards.charts]
+title = "{title}"
+icon = "rocket"
+
+[[dashboards.charts.widgets]]
+id = "load"
+type = "graph"
+values = ["cpu.usage"]
+labels = ["CPU"]
+label = "Load"
+min = 0
+max = 100
+span = 4
+
+[[dashboards.charts.widgets]]
+id = "memory"
+type = "graph"
+values = ["mem.used", "swap.used"]
+labels = ["RAM", "Swap"]
+colors = ["memory", "swap"]
+label = "Memory"
+height = "large"
+span = 4
+
+[[dashboards.charts.widgets]]
+id = "wave"
+type = "graph"
+values = ["wave.text"]
+labels = ["Wave"]
+label = "Wave"
+range = 120
+span = 4
+
+[[dashboards.charts.widgets]]
+id = "power"
+type = "timeline"
+source = "rack"
+label = "Rack power"
+range = 600
+legend = "both"
+span = 4
+
+[profiles.{profile}]
+dashboards = ["overview", "processes", "sensors", "control", "charts"]
+"""
+
+
+def delete_file(page, name):
+	f = fetch(page, f'/api/v1/admin/file?name={name}')
+	if f['status'] == 200:
+		api(page, '/api/v1/admin/file/delete', 'POST', {'name': name, 'base': f['json']['hash']})
+
+
+class Wave:
+	"""The wave file written each half second; from `gap_after` seconds on, for `gap` seconds, not there."""
+
+	def __init__(self, gap_after=4, gap=6):
+		self.stop = threading.Event()
+		self.started = time.monotonic()
+		self.gap = (gap_after, gap_after + gap)
+		self.thread = threading.Thread(target=self.run, daemon=True)
+		self.thread.start()
+
+	def run(self):
+		i = 0
+		while not self.stop.is_set():
+			since = time.monotonic() - self.started
+			if self.gap[0] <= since < self.gap[1]:
+				WAVE.unlink(missing_ok=True)
+			else:
+				part = WAVE.with_suffix('.part')
+				part.write_text(f'{50 + 30 * math.sin(i / 6) + 10 * math.sin(i / 2.3):.1f}\n')
+				part.replace(WAVE)
+			i += 1
+			self.stop.wait(0.5)
+
+	def end(self):
+		self.stop.set()
+		self.thread.join(timeout=5)
+
+
+class Settled:
+	"""When the page last asked for its `ui`: the settings taken up, and a source's values first had
+	(the simulated UPS coming up, again after each change of the settings), each change it, and the
+	dashboard is drawn anew, which ends a drag under way. `wait()`: the UPS on the timeline, and the
+	`ui` held still a while."""
+
+	QUIET_S = 2
+
+	def __init__(self, page):
+		self.page = page
+		self.asked = time.monotonic()
+		page.on('request', self.request)
+
+	def request(self, r):
+		if urlsplit(r.url).path == '/api/v1/ui':
+			self.asked = time.monotonic()
+
+	def wait(self):
+		bar = self.page.get_by_role('region', name='Rack power', exact=True).get_by_role('img')
+		expect(bar).to_have_attribute('aria-label', re.compile(r': On (line|battery)'))
+		until(self.page, lambda: time.monotonic() - self.asked > self.QUIET_S, 'the page\'s ui to hold still')
+
+
+def history_of(widget, range_):
+	"""Whether a response is the page's GET /api/v1/history of `widget` for `range_`."""
+	def match(r):
+		u = urlsplit(r.url)
+		return u.path == '/api/v1/history' and f'widget={widget.replace("/", "%2F")}' in u.query and f'range={range_}' in u.query
+	return match
+
+
+def test_ranges(T):
+	"""Long ranges of the settings' own ([history] ranges, written in no order): the chips over a
+	graph and a timeline by length, each said by its name; 36 h asked for by its name and drawn; the
+	pick kept while the settings are taken up again, and the live range again, without a word, once
+	they no longer offer it."""
+	page = T.page(viewport={'width': 1920, 'height': 1080}, allow=[(404, r'^/api/v1/admin/file$')])
+	page.goto(BASE + '/#/admin')
+	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+	wave = Wave()
+	try:
+		save_file(page, CHARTS, charts(T.profile, SHUFFLED))
+		settled = Settled(page)
+		page.goto(BASE + '/#/tab/charts')
+		settled.wait()
+		load = page.get_by_role('region', name='Load', exact=True)
+		chart = load.get_by_role('img')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+		expect(load.get_by_role('radiogroup', name='Time shown').get_by_role('radio')).to_have_text(CHIPS)
+		expect(page.get_by_role('region', name='Rack power', exact=True).get_by_role('radio')).to_have_text(CHIPS)
+		shot(page, '22-ranges-chips', full=False)
+
+		thirty_six = load.get_by_role('radio', name='36 h', exact=True)
+		with page.expect_response(history_of('charts/load', '36h')) as got:
+			thirty_six.click()
+		check(got.value.status == 200, f'36 h answered {got.value.status}: {got.value.text()[:300]}')
+		body = got.value.json()
+		# 36 hours from the 5-minute points, 432 of them at most (docs/config.md, "The long history").
+		check(body.get('step_ms') == 300_000 and len(body.get('t', [])) <= 432, f'36 h came as {body.get("step_ms")} ms × {len(body.get("t", []))}')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 36 h: CPU \d'))
+		expect(thirty_six).to_have_attribute('aria-checked', 'true')
+		shot(page, '23-ranges-36h', full=False)
+
+		# The settings taken up again: the dashboard drawn anew asks for 36 h again, and shows it.
+		with page.expect_response(history_of('charts/load', '36h')) as again:
+			save_file(page, CHARTS, charts(T.profile, SHUFFLED, title='Charts again'))
+		check(again.value.status == 200, f'36 h asked again answered {again.value.status}')
+		expect(page.get_by_role('tab', name='Charts again')).to_be_visible()
+		expect(load.get_by_role('radio', name='36 h', exact=True)).to_have_attribute('aria-checked', 'true')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 36 h: CPU \d'))
+
+		# No longer offered: the live range again, with no note and nothing asked.
+		asked = []
+		page.on('request', lambda r: 'range=36h' in r.url and asked.append(r.url))
+		save_file(page, CHARTS, charts(T.profile, [r for r in SHUFFLED if r != '36h']))
+		expect(load.get_by_role('radio', name='36 h', exact=True)).to_have_count(0)
+		expect(load.get_by_role('radio', name='10 min', exact=True)).to_have_attribute('aria-checked', 'true')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+		expect(load.get_by_text(re.compile('Couldn’t load'))).to_have_count(0)
+		check(not asked, f'a range no longer offered was asked for: {asked}')
+	finally:
+		wave.end()
+		delete_file(page, CHARTS)
+
+
 def kv(page):
 	"""The admin panel's labels and values, the first of each label."""
 	return page.evaluate("""() => {
@@ -1253,7 +1452,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_admin, test_files, test_races, test_control, test_editor, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_ranges, test_admin, test_files, test_races, test_control, test_editor, test_forget]
 
 
 def main():
