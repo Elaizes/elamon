@@ -296,6 +296,8 @@ button.t-main, a.t-main { cursor: pointer; }
 button.t-main:hover, a.t-main:hover { background: var(--surface-2); box-shadow: 0 0 0 var(--s1) var(--surface-2); }
 .t-details { grid-column: 2; min-height: var(--tap-s); min-width: var(--tap-s); padding: 0; margin-right: calc((var(--icon-l) - var(--tap-s)) / 2); }
 .t-sheet { grid-column: 1 / -1; display: grid; gap: var(--s2); padding: var(--s3); margin: var(--s0) 0 var(--s2); border-radius: var(--r2); background: var(--surface-2); }
+.t-info { display: grid; gap: var(--s2); }
+.t-info:empty { display: none; }
 .t-gone { margin: 0; color: var(--warn); font-size: var(--t2); }
 .t-figures { display: flex; gap: var(--s2) var(--s5); flex-wrap: wrap; }
 .t-figure { display: grid; }

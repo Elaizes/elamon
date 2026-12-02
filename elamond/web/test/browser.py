@@ -727,6 +727,30 @@ def test_action(T):
 	check(len(runs) == before + 1 and runs[0]['result'] == 'ok', f'the activity log has not one run more, ok: {runs}')
 
 
+def test_rows(T):
+	"""A row of Processes opened: its buttons stay the same elements while the readings come in, so
+	the focus stays on one and a click, or Enter, lands (G169); nothing is run (the action's question
+	is cancelled)."""
+	page = T.page()
+	page.goto(BASE + '/#/tab/processes')
+	first = page.locator('li.t-row').first
+	expect(first).to_be_visible()
+	first.locator('button.t-main, button.t-details').first.click()
+	# The row moves as the list is sorted by the readings: its sheet is the one open.
+	quit_ = page.locator('.t-sheet').first.get_by_role('button', name='Quit', exact=True)
+	expect(quit_).to_be_visible()
+	button = quit_.element_handle()
+	button.focus()
+	page.wait_for_timeout(2500)
+	check(page.evaluate('(b) => b.isConnected && document.activeElement === b', button), 'the opened row\'s button was made anew under the focus')
+	# Enter on it, the readings having come since: the button asks first.
+	page.keyboard.press('Enter')
+	sure = page.get_by_role('dialog')
+	expect(sure).to_be_visible()
+	sure.get_by_role('button', name='Cancel').click()
+	expect(sure).to_be_hidden()
+
+
 def kv(page):
 	"""The admin panel's labels and values, the first of each label."""
 	return page.evaluate("""() => {
@@ -1099,7 +1123,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_admin, test_files, test_control, test_editor, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_admin, test_files, test_control, test_editor, test_forget]
 
 
 def main():

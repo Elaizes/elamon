@@ -179,8 +179,20 @@ export function create(w, env) {
 		};
 	}
 
+	/**
+	 * A sheet's two parts: what it tells, made anew with each line, and its buttons, each made once
+	 * and kept, so a click begun as the readings come in lands, and the focus stays (G169).
+	 * @type {WeakMap<HTMLElement, { info: HTMLElement, actions: HTMLElement, made: Map<string, HTMLElement> }>}
+	 */
+	const sheetParts = new WeakMap();
+
 	/** What an opened row shows: its figures, what `expand` adds, its link and its actions. @param {HTMLElement} sheet @param {Row} row @param {boolean} gone @param {string | null} href */
 	function fillSheet(sheet, row, gone, href) {
+		let own = sheetParts.get(sheet);
+		if (!own) {
+			own = { info: h('div', { class: 't-info' }), actions: h('div', { class: 't-actions' }), made: new Map() };
+			sheetParts.set(sheet, own);
+		}
 		const name = grow ? cell(row, grow) : row.key;
 		/** @type {Node[]} */
 		const parts = [];
@@ -200,33 +212,60 @@ export function create(w, env) {
 			const label = e.label || e.field;
 			parts.push(v.length > LONG_FIELD ? h('div', { class: 't-field long' }, h('span', { class: 'muted' }, label), h('code', { class: 'mono' }, v)) : h('div', { class: 't-field' }, h('span', { class: 'muted' }, label), h('span', null, v)));
 		}
-		const buttons = h('div', { class: 't-actions' });
-		if (href) buttons.append(h('a', { class: 'button', href, target: '_blank', rel: 'noopener noreferrer' }, icon('open', 'w-icon'), ` ${S.panels.openLink}`));
-		for (const b of rowButtons(env.ui, w, row)) {
+		const { made } = own;
+		/** The button `key`, made the first time; `fit` brings it up to this line. @param {string} key @param {() => HTMLElement} make @param {(el: HTMLElement) => void} fit */
+		const keep = (key, make, fit) => {
+			let el = made.get(key);
+			if (!el) {
+				el = make();
+				made.set(key, el);
+			}
+			fit(el);
+			return el;
+		};
+		/** @type {HTMLElement[]} */
+		const buttons = [];
+		if (href) {
+			buttons.push(keep('link', () => h('a', { class: 'button', target: '_blank', rel: 'noopener noreferrer' }, icon('open', 'w-icon'), ` ${S.panels.openLink}`), (a) => {
+				/** @type {HTMLAnchorElement} */ (a).href = href;
+			}));
+		}
+		rowButtons(env.ui, w, row).forEach((b, i) => {
 			if (b.opens) {
-				const target = env.ui.dashboards.find((d) => d.id === b.opens);
-				const label = b.rowAction.label || (target && target.title) || b.opens;
-				buttons.append(h('button', { type: 'button', onclick: () => env.open(/** @type {string} */ (b.opens)) }, label));
-				continue;
+				const opens = b.opens;
+				const target = env.ui.dashboards.find((d) => d.id === opens);
+				const label = b.rowAction.label || (target && target.title) || opens;
+				buttons.push(keep(`open/${i}/${opens}`, () => h('button', { type: 'button' }), (el) => {
+					setText(el, label);
+					el.onclick = () => env.open(opens);
+				}));
+				return;
 			}
 			const action = b.runs;
 			const label = b.rowAction.label || action.name;
 			const params = fillParams(b.rowAction.params, row.f || {});
-			const running = busy.has(`${action.id}/${row.key}`);
-			const button = h('button', { type: 'button', class: params.signal === 'kill' ? 'danger-soft' : null, 'aria-busy': String(running) }, label);
-			button.disabled = gone || running || !env.controlOn || busy.size > 0;
-			button.addEventListener('click', async () => {
-				const k = `${action.id}/${row.key}`;
-				busy.add(k);
-				render();
-				await env.run(action, params, w, `${label} ${name}`);
-				busy.delete(k);
-				render();
-			});
-			buttons.append(button);
-		}
-		if (buttons.childElementCount) parts.push(buttons);
-		sheet.replaceChildren(...parts);
+			const k = `${action.id}/${row.key}`;
+			const running = busy.has(k);
+			buttons.push(keep(`run/${i}/${action.id}`, () => h('button', { type: 'button' }), (el) => {
+				setText(el, label);
+				el.classList.toggle('danger-soft', params.signal === 'kill');
+				el.setAttribute('aria-busy', String(running));
+				/** @type {HTMLButtonElement} */ (el).disabled = gone || running || !env.controlOn || busy.size > 0;
+				el.onclick = async () => {
+					busy.add(k);
+					render();
+					await env.run(action, params, w, `${label} ${name}`);
+					busy.delete(k);
+					render();
+				};
+			}));
+		});
+		for (const [key, el] of made) if (!buttons.includes(el)) made.delete(key);
+		own.info.replaceChildren(...parts);
+		// Put in place only when they changed: a button taken out and put back loses the click and the focus.
+		if (own.actions.childElementCount !== buttons.length || buttons.some((b, i) => own.actions.children[i] !== b)) own.actions.replaceChildren(...buttons);
+		const want = buttons.length ? [own.info, own.actions] : [own.info];
+		if (sheet.childElementCount !== want.length || want.some((p, i) => sheet.children[i] !== p)) sheet.replaceChildren(...want);
 	}
 	/** Row actions running now: while one runs, the others wait. @type {Set<string>} */
 	const busy = new Set();
