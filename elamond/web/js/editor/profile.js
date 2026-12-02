@@ -74,7 +74,7 @@ export function profileCard(pc) {
 		// Its keys, as the service describes them. A key left out of a write stays as the files say,
 		// so none is held here: each can be taken out.
 		/** @type {import('./form.js').FormCtx} */
-		const fc = { desc: descHere(), changed: () => { pc.changed(); renderSummary(); }, mistakes: m };
+		const fc = { desc: descHere(), changed: () => { pc.changed(); renderSummary(); }, mistakes: m, emptyIsNone: true };
 		body.append(h('div', { class: 'ed-fields' }, ...keyFields(fc, desc.profile_keys, p)));
 		if (desc.android_keys.length) {
 			// The app's part: a table of its own, made in the draft once one of its keys is set.
@@ -90,6 +90,7 @@ export function profileCard(pc) {
 					fc.changed();
 				},
 				mistakes: androidMistakes,
+				emptyIsNone: true,
 			};
 			body.append(
 				h('fieldset', { class: 'ed-record ed-android' }, h('legend', null, S.editor.androidKeys), h('div', { class: 'ed-fields' }, ...keyFields(afc, desc.android_keys, android))),

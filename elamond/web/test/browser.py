@@ -1156,6 +1156,20 @@ def test_editor(T):
 	page.goto(BASE + '/#/')
 	expect(page.get_by_role('tab', name='Sensors', exact=True)).to_be_visible()
 
+	# The profile's header emptied: none, the files' own not coming back; Clear goes back to them (G146).
+	check(ui(page)['header'] == 'header', f'the test profile\'s header is {ui(page)["header"]}')
+	page.goto(BASE + '/#/edit/sensors')
+	card = page.locator('details.ed-profile')
+	card.locator('summary').click()
+	header = card.get_by_role('combobox', name=re.compile(r'^Header'))
+	header.fill('')
+	page.get_by_role('button', name='Save', exact=True).click()
+	expect(page.get_by_text(re.compile(r'^Saved; the service took it up'))).to_be_visible()
+	until(page, lambda: ui(page)['header'] is None, 'no header after emptying it')
+	card.get_by_role('button', name='Take out Header').click()
+	page.get_by_role('button', name='Save', exact=True).click()
+	until(page, lambda: ui(page)['header'] == 'header', 'the files\' header back after Clear')
+
 	# The new one deleted, and its tab with it.
 	page.goto(BASE + '/#/edit/made')
 	page.get_by_role('button', name='Delete', exact=True).click()

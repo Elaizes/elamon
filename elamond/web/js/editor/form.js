@@ -10,9 +10,11 @@ import { isId } from './draft.js';
 /**
  * What every field is handed: the description, the mistakes the service found by key, the keys a
  * lower file sets with where (they can be changed, not taken out), and what to do after a change.
- * A widget made from a template has the template's keys under `template`, to say what it sets.
+ * A widget made from a template has the template's keys under `template`, to say what it sets. With
+ * `emptyIsNone` (a profile's), a dashboard left empty is none rather than the files' own.
  * @typedef {{ desc: import('./describe.js').Editor, changed: () => void, mistakes?: Map<string, string[]>,
- *   below?: Map<string, string>, addInto?: () => void, template?: { name: string, keys: Record<string, any> } }} FormCtx
+ *   below?: Map<string, string>, addInto?: () => void, template?: { name: string, keys: Record<string, any> },
+ *   emptyIsNone?: boolean }} FormCtx
  */
 
 let seq = 0;
@@ -49,7 +51,10 @@ export function keyField(fc, key, obj) {
 		const fromBelow = !!fc.below && fc.below.has(name);
 		/** @param {unknown} v */
 		const set = (v) => {
-			if (isEmpty(v) && !key.required && !fromBelow) delete obj[name];
+			// A dashboard emptied where `emptyIsNone`: none (''), which the files below don't bring back;
+			// the take-out button is the way back to them (G146).
+			if (v === undefined && fc.emptyIsNone && key.kind === 'ref') obj[name] = '';
+			else if (isEmpty(v) && !key.required && !fromBelow) delete obj[name];
 			else if (v === undefined) delete obj[name];
 			else obj[name] = v;
 			fc.changed();
