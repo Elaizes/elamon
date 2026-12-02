@@ -95,16 +95,22 @@ export function foldable(w) {
 	return typeof w.collapsed === 'boolean';
 }
 
+/** What is folded, by widget: what was kept, or none when it isn't a table of them (G174). @returns {Record<string, boolean>} */
+function foldedKept() {
+	const kept = state.load('folded', {});
+	return kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : {};
+}
+
 /** Whether `w` is folded: as it started, until folded or opened here, then as left. @param {Widget} w */
 export function isFolded(w) {
 	if (!foldable(w)) return false;
-	const kept = state.load('folded', {});
+	const kept = foldedKept();
 	return typeof kept[w.id] === 'boolean' ? kept[w.id] : !!w.collapsed;
 }
 
 /** @param {Widget} w @param {boolean} folded */
 function keepFolded(w, folded) {
-	const kept = state.load('folded', {});
+	const kept = foldedKept();
 	kept[w.id] = folded;
 	state.save('folded', kept);
 }

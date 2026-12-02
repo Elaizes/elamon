@@ -437,6 +437,20 @@ def test_theme(T):
 	page.keyboard.press('Escape')
 	expect(page.get_by_role('menuitemradio', name='Dark')).to_be_hidden()
 
+	# The browser's storage refused (a private window, a policy): a pick holds while the page is
+	# open, and the side bar folds and opens again (G174).
+	blocked = T.page(color_scheme='light')
+	blocked.add_init_script("Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('refused', 'SecurityError'); } })")
+	blocked.goto(BASE + '/#/tab/overview')
+	expect(blocked.get_by_role('tablist', name='Dashboards')).to_be_visible()
+	blocked.get_by_role('button', name=re.compile('^Theme: ')).click()
+	blocked.get_by_role('menuitemradio', name='Black').click()
+	until(blocked, lambda: blocked.evaluate(THEME) == 'black', 'the black theme without storage')
+	blocked.get_by_role('button', name='Fold the side bar to its icons').click()
+	until(blocked, lambda: blocked.evaluate('document.documentElement.dataset.side') == 'rail', 'the side bar folded without storage')
+	blocked.get_by_role('button', name='Open the side bar out').click()
+	until(blocked, lambda: blocked.evaluate('document.documentElement.dataset.side') == 'open', 'the side bar open again without storage')
+
 
 # The frame as drawn: the side bar's right edge (0 without one), the outermost cards of the dashboard
 # (its own, not a group's), the window's width, the grid's columns, a card's padding, the page's box
@@ -533,7 +547,10 @@ def test_layout(T):
 
 	# What is no pick counts as none; a pick that is, as picked.
 	page.evaluate("""localStorage.setItem('elamon.layout', JSON.stringify({ density: 'huge', columns: '12', inset: 'small' }))""")
+	# What is folded kept as no table of them: as none folded, not every group unshown (G174).
+	page.evaluate("localStorage.setItem('elamon.folded', 'null')")
 	page.reload()
+	expect(page.locator('ul.t-rows').first).to_be_visible()
 	expect(page.get_by_role('meter', name='CPU')).to_have_attribute('aria-valuetext', re.compile(r'\d'))
 	f = page.evaluate(FRAME)
 	check(f['html'].get('density') == 'normal' and f['html'].get('columns') == 'auto' and f['html'].get('inset') == 'small', f'kept nonsense: {f["html"]}')
