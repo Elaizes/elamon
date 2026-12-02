@@ -465,7 +465,7 @@ impl Hub {
 	}
 
 	/// Reads the settings again if the files changed since they were last read, or `always`;
-	/// whether it did.
+	/// whether it took up new ones (settings that don't parse are said by `settings_failed`, G191).
 	pub fn reread(&self, always: bool) -> bool {
 		let mut seen = self.settings_seen.lock().unwrap_or_else(|p| p.into_inner());
 		let now = self.place.stamp();
@@ -474,10 +474,15 @@ impl Hub {
 		}
 		*seen = now;
 		match self.place.load() {
-			Ok(c) => self.set_config(c),
-			Err(why) => self.settings_failed(why),
+			Ok(c) => {
+				self.set_config(c);
+				true
+			}
+			Err(why) => {
+				self.settings_failed(why);
+				false
+			}
 		}
-		true
 	}
 
 	/// The settings as last read.
@@ -1975,6 +1980,10 @@ dashboards = ["overview", "control"]
 		// An edit by hand is read once.
 		std::fs::write(hub.place.dropins().join("more.toml"), "name = \"Desk\"\n").unwrap();
 		assert!(hub.reread(false) && !hub.reread(false));
+		assert_eq!(hub.config().name, "Desk");
+		// An edit that doesn't parse is no new settings: the watcher says nothing of a reread (G191).
+		std::fs::write(hub.place.dropins().join("more.toml"), "name = \n").unwrap();
+		assert!(!hub.reread(false));
 		assert_eq!(hub.config().name, "Desk");
 		remove_test_dir(&hub.dir);
 	}
