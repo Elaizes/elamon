@@ -550,8 +550,9 @@ upst-core's events by their codes (`power.lost`, `power.started_on_battery`, `po
 What a recorder's journal tells of the time before makes no events. A source a `ups` rule hears,
 or a `value` rule looks at, is asked on with nobody looking, as one with `history = true` is.
 When a source starts anew (with the service, or as its settings change) and finds none of a
-rule's `codes` to tell of, a trouble kept from before is over, without an event: the power came
-back while nobody was watching. `for` holds a `ups` rule's start back; `clear_for` is not its.
+rule's `codes` to tell of, nor its status shows one (a flag up already, as `LB` for `battery.low`,
+which upst-core tells no event of on a first reading), a trouble kept from before is over, without
+an event: the power came back while nobody was watching. `for` holds a `ups` rule's start back; `clear_for` is not its.
 
 | key | type | |
 |---|---|---|
