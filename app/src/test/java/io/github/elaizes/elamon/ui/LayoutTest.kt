@@ -57,11 +57,10 @@ class LayoutTest {
 	}
 
 	@Test
-	fun spacingInStepsOfFourAndFewCorners() {
+	fun spacingInStepsOfFourAndNestedCorners() {
 		assertTrue(listOf(Space.xs, Space.s, Space.m, Space.l, Space.xl, Space.xxl).all { it.value % 4 == 0f })
 		// A corner inside another is the outer one less what is between them.
 		assertEquals(Radius.card, Radius.inner + Space.card)
 		assertEquals(Radius.card, Radius.tab + Space.xs)
-		assertTrue(setOf(Radius.xs, Radius.s, Radius.inner, Radius.tab, Radius.card).size <= 6)
 	}
 }
