@@ -441,6 +441,17 @@ async fn a_file_is_read_if_it_is_a_regular_one() {
 	let started = Instant::now();
 	assert_eq!(error(&once(&of(&fifo.display().to_string(), "")).await), "not a regular file");
 	assert!(started.elapsed() < Duration::from_secs(1));
+	// Nor opened at all (G168): a writer waiting at the FIFO isn't let through by the source's look.
+	let writing = std::thread::spawn({
+		let fifo = fifo.clone();
+		move || std::fs::OpenOptions::new().write(true).open(fifo).map(drop)
+	});
+	assert_eq!(error(&once(&of(&fifo.display().to_string(), "")).await), "not a regular file");
+	std::thread::sleep(Duration::from_millis(200));
+	assert!(!writing.is_finished(), "the source opened the FIFO");
+	let reader = std::os::unix::fs::OpenOptionsExt::custom_flags(std::fs::OpenOptions::new().read(true), libc::O_NONBLOCK).open(&fifo).unwrap();
+	writing.join().unwrap().unwrap();
+	drop(reader);
 	assert_eq!(error(&once(&of("/dev/null", "")).await), "not a regular file");
 	assert_eq!(error(&once(&of(&dir.display().to_string(), "")).await), "not a regular file");
 	let big = file("big", &vec![b'1'; 70_000]);

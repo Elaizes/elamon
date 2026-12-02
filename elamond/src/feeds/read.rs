@@ -302,9 +302,14 @@ async fn http(feed: &Feed, limit: Duration, stuck: &mut Stuck) -> Outcome {
 // ---- file -----------------------------------------------------------------------------------
 
 /// The file at `path`, opened without waiting (a FIFO with no writer would wait for one); `None`
-/// when it isn't a regular file.
+/// when it isn't a regular file. Nothing else is opened at all: opening a device can do something
+/// by itself (a serial port resets the board behind it), and none becomes the service's terminal
+/// (G168). Looked at again once open, for one put in its place meanwhile.
 fn open_regular(path: &Path) -> io::Result<Option<File>> {
-	let file = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(path)?;
+	if !std::fs::metadata(path)?.is_file() {
+		return Ok(None);
+	}
+	let file = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY).open(path)?;
 	Ok(file.metadata()?.file_type().is_file().then_some(file))
 }
 
