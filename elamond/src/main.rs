@@ -18,6 +18,7 @@ mod fixtures;
 mod format;
 mod history;
 mod identity;
+mod jsonl;
 mod journal;
 mod links;
 mod listen;

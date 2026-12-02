@@ -3,16 +3,14 @@
 //! directory, one JSON object per line, so they survive restarts.
 
 use std::collections::VecDeque;
-use std::fs;
-use std::io::{self, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
 use crate::consts::limit;
+use crate::jsonl::Lines;
 
 /// Its name in the data directory.
 pub const FILE: &str = "activity.jsonl";
@@ -45,16 +43,12 @@ impl Entry {
 }
 
 pub struct Activity {
-	path: PathBuf,
 	state: Mutex<State>,
 }
 
 struct State {
 	entries: VecDeque<Entry>,
-	/// Lines in the file, to know when to rewrite it shorter.
-	lines: usize,
-	/// A failed write was reported, so the next ones aren't.
-	told: bool,
+	file: Lines,
 }
 
 pub fn now_ms() -> u64 {
@@ -64,13 +58,7 @@ pub fn now_ms() -> u64 {
 /// Nothing that doesn't show and a sane length: names and pids come from phones and processes.
 /// Controls become spaces, format characters (`store::unseen`) go.
 pub fn clean(s: &str) -> String {
-	let s: String = s
-		.chars()
-		.filter(|c| c.is_control() || !crate::store::unseen(*c))
-		.map(|c| if c.is_control() { ' ' } else { c })
-		.take(limit::WHAT_MAX)
-		.collect();
-	s.trim().to_string()
+	crate::events::clean(s, limit::WHAT_MAX)
 }
 
 /// Adds `entry` to `entries`, keeping `limit::ACTIVITY_PER_FAMILY` of its family's and
@@ -93,64 +81,27 @@ impl Activity {
 	/// The log kept in `dir`. Lines that don't parse are skipped, and dropped when the file is
 	/// next rewritten.
 	pub fn load(dir: &Path) -> Self {
-		let path = dir.join(FILE);
-		let (entries, lines) = match fs::read_to_string(&path) {
-			Ok(text) => {
-				let mut entries = VecDeque::new();
-				let mut lines = 0;
-				for line in text.lines().filter(|l| !l.trim().is_empty()) {
-					lines += 1;
-					if let Ok(e) = serde_json::from_str::<Entry>(line) {
-						push(&mut entries, e);
-					}
-				}
-				(entries, lines)
+		let (mut file, text) = Lines::open(dir.join(FILE), "activity", "the log is kept");
+		let mut entries = VecDeque::new();
+		for line in text.lines().filter(|l| !l.trim().is_empty()) {
+			file.count += 1;
+			if let Ok(e) = serde_json::from_str::<Entry>(line) {
+				push(&mut entries, e);
 			}
-			Err(e) => {
-				if e.kind() != io::ErrorKind::NotFound {
-					eprintln!("activity: can't read {}: {e}; starting a new log", path.display());
-				}
-				(VecDeque::new(), 0)
-			}
-		};
-		Activity { path, state: Mutex::new(State { entries, lines, told: false }) }
+		}
+		Activity { state: Mutex::new(State { entries, file }) }
 	}
 
 	pub fn record(&self, entry: Entry) {
 		let mut s = self.state.lock().unwrap_or_else(|p| p.into_inner());
 		push(&mut s.entries, entry.clone());
-		let written = if s.lines + 1 >= limit::ACTIVITY_FILE_LINES {
+		let State { entries, file } = &mut *s;
+		if file.count + 1 >= limit::ACTIVITY_FILE_LINES {
 			// Rewritten whole, atomically, with what is kept.
-			let mut text = Vec::new();
-			for e in &s.entries {
-				text.extend(serde_json::to_vec(e).unwrap_or_default());
-				text.push(b'\n');
-			}
-			crate::store::write_private(&self.path, &text).map(|()| s.lines = s.entries.len())
+			file.rewrite(entries.iter());
 		} else {
-			self.append(&entry).map(|()| s.lines += 1)
-		};
-		match written {
-			Ok(()) => s.told = false,
-			Err(e) if !s.told => {
-				s.told = true;
-				eprintln!("activity: can't write {}: {e}; the log is kept in memory meanwhile", self.path.display());
-			}
-			Err(_) => {}
+			file.add(&entry);
 		}
-	}
-
-	fn append(&self, entry: &Entry) -> io::Result<()> {
-		let dir = self.path.parent().expect("the log lives in a directory");
-		if !dir.exists() {
-			fs::create_dir_all(dir)?;
-			fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
-		}
-		let mut line = serde_json::to_vec(entry).map_err(io::Error::other)?;
-		line.push(b'\n');
-		let mut f = fs::OpenOptions::new().append(true).create(true).mode(0o600).open(&self.path)?;
-		// One write, so a line is never split by another writer.
-		f.write_all(&line)
 	}
 
 	/// The last `n` entries, newest first.
@@ -163,6 +114,10 @@ impl Activity {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use std::fs;
+	use std::io::Write;
+	use std::os::unix::fs::PermissionsExt;
+	use std::path::PathBuf;
 
 	/// One of eight phones' entries, in turn.
 	fn entry(i: usize) -> Entry {
@@ -181,6 +136,19 @@ mod tests {
 		let dir = std::env::temp_dir().join(format!("elamond-activity-{}", data_encoding::HEXLOWER.encode(&crate::store::random_bytes::<6>())));
 		fs::create_dir_all(&dir).unwrap();
 		dir
+	}
+
+	#[test]
+	fn a_line_cut_short_by_a_crash_takes_no_later_one_with_it() {
+		// G157: the next entry was written on to the cut line, and both were lost at the next start.
+		let dir = scratch();
+		let log = Activity::load(&dir);
+		log.record(entry(1));
+		fs::OpenOptions::new().append(true).open(dir.join(FILE)).unwrap().write_all(b"{\"t\":2,\"pho").unwrap();
+		let log = Activity::load(&dir);
+		log.record(entry(3));
+		assert_eq!(Activity::load(&dir).newest(10).iter().map(|e| e.t).collect::<Vec<_>>(), [3, 1]);
+		fs::remove_dir_all(&dir).unwrap();
 	}
 
 	#[test]

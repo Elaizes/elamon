@@ -10,7 +10,7 @@ pub mod rules;
 
 use std::collections::VecDeque;
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 
 use crate::journal::{Buffer, Filter, Line};
+use crate::jsonl::Lines;
 use crate::settings::Config;
 use def::Lvl;
 
@@ -104,33 +105,21 @@ pub fn clean(s: &str, max: usize) -> String {
 
 /// The events kept, in memory and in their file.
 struct Log {
-	path: PathBuf,
+	file: Lines,
 	entries: VecDeque<(Event, Vec<Delivery>)>,
-	/// Lines in the file, to know when to write it anew.
-	lines: usize,
 	/// The lines it had when it was last written anew.
 	floor: usize,
 	next: u64,
-	told: bool,
 }
 
 impl Log {
 	fn load(dir: &Path) -> Log {
-		let path = dir.join(FILE);
-		let mut log = Log { path, entries: VecDeque::new(), lines: 0, floor: 0, next: 1, told: false };
-		// Bytes, each line read as far as it is text: one torn by a power cut loses itself alone.
-		let text = match fs::read(&log.path) {
-			Ok(t) => String::from_utf8_lossy(&t).into_owned(),
-			Err(e) => {
-				if e.kind() != io::ErrorKind::NotFound {
-					eprintln!("events: can't read {}: {e}; starting anew", log.path.display());
-				}
-				return log;
-			}
-		};
+		// Each line read as far as it is text: one torn by a power cut loses itself alone, and is cut off.
+		let (file, text) = Lines::open(dir.join(FILE), "events", "they are kept");
+		let mut log = Log { file, entries: VecDeque::new(), floor: 0, next: 1 };
 		// A line that doesn't parse is skipped, and gone when the file is next written anew.
 		for line in text.lines().filter(|l| !l.trim().is_empty()) {
-			log.lines += 1;
+			log.file.count += 1;
 			match serde_json::from_str::<Kept>(line).ok().filter(|_| line.len() <= LINE_MAX) {
 				Some(Kept::Event(e)) => {
 					log.next = log.next.max(e.n + 1);
@@ -160,42 +149,15 @@ impl Log {
 	fn write(&mut self, line: &Kept, keep: usize) {
 		// Written anew once it holds three times what is kept, or what it held when last written
 		// anew, whichever is more: deliveries are lines too, several an event with several targets.
-		let written = if self.lines + 1 > keep.max(self.floor).saturating_mul(3) {
-			let mut text = Vec::new();
-			let mut lines = 0;
-			for (e, sent) in &self.entries {
-				for k in std::iter::once(Kept::Event(e.clone())).chain(sent.iter().cloned().map(Kept::Delivery)) {
-					text.extend(serde_json::to_vec(&k).unwrap_or_default());
-					text.push(b'\n');
-					lines += 1;
-				}
+		if self.file.count + 1 > keep.max(self.floor).saturating_mul(3) {
+			let all = self.entries.iter().flat_map(|(e, sent)| std::iter::once(Kept::Event(e.clone())).chain(sent.iter().cloned().map(Kept::Delivery)));
+			if self.file.rewrite(all.collect::<Vec<_>>()) {
+				self.floor = self.file.count;
 			}
-			crate::store::write_private(&self.path, &text).map(|()| {
-				self.lines = lines;
-				self.floor = lines;
-			})
 		} else {
-			append(&self.path, line).map(|()| self.lines += 1)
-		};
-		match written {
-			Ok(()) => self.told = false,
-			Err(e) if !self.told => {
-				self.told = true;
-				eprintln!("events: can't write {}: {e}; they are kept in memory meanwhile", self.path.display());
-			}
-			Err(_) => {}
+			self.file.add(line);
 		}
 	}
-}
-
-/// One line more in a file only its owner reads, in one write.
-fn append(path: &Path, line: &impl Serialize) -> io::Result<()> {
-	if let Some(dir) = path.parent() {
-		crate::store::private_dir(dir)?;
-	}
-	let mut bytes = serde_json::to_vec(line).map_err(io::Error::other)?;
-	bytes.push(b'\n');
-	fs::OpenOptions::new().append(true).create(true).mode(0o600).open(path)?.write_all(&bytes)
 }
 
 /// The priority of the journal (`journal::priority_of`) an event's level shows as in a `log`.
@@ -387,7 +349,7 @@ fn spool_try_lock(dir: &Path) -> Option<fs::File> {
 /// Leaves `n` for the service that uses `dir`.
 pub fn spool(dir: &Path, n: &Notified) -> io::Result<()> {
 	let _lock = spool_lock(dir)?;
-	append(&dir.join(SPOOL_FILE), n)
+	crate::jsonl::append(&dir.join(SPOOL_FILE), n)
 }
 
 /// What was left in `dir`, taken out of it. A line that isn't one of `elamond notify`'s is dropped.
