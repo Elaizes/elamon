@@ -42,6 +42,16 @@ impl Ring {
 	/// A point at `t` of each address given; an address not given has none there, and one that
 	/// has had no value in all the ring holds is forgotten.
 	pub fn push_points(&mut self, t: u64, points: impl IntoIterator<Item = (String, Option<f64>)>) {
+		// The clock set back (a wrong RTC, then NTP): what was taken after `t` is of a time that
+		// hasn't come, and would stay ahead of every point after it (G167).
+		if self.t.back().is_some_and(|last| *last > t.saturating_add(crate::consts::cadence::CLOCK_BACK_SECS * 1000)) {
+			while self.t.back().is_some_and(|last| *last > t) {
+				self.t.pop_back();
+				for s in self.series.values_mut() {
+					s.pop_back();
+				}
+			}
+		}
 		if self.t.len() == self.cap {
 			self.t.pop_front();
 			for s in self.series.values_mut() {
@@ -128,5 +138,21 @@ mod tests {
 		r.push_points(6, []);
 		assert!(!r.series.contains_key("cpu.temp"));
 		assert_eq!((r.len(), r.capacity()), (3, 3));
+	}
+
+	#[test]
+	fn points_from_before_a_clock_set_back_are_dropped() {
+		// G167: taken while the clock ran an hour ahead; set right, the new points go on from there.
+		let mut r = Ring::new(10);
+		let p = |x: f64| [("cpu.usage".to_string(), Some(x))];
+		for (t, x) in [(1_000, 1.0), (3_600_000, 2.0), (3_601_000, 3.0)] {
+			r.push_points(t, p(x));
+		}
+		r.push_points(2_000, p(4.0));
+		assert_eq!(r.window("cpu.usage", 0), (vec![1_000, 2_000], vec![Some(1.0), Some(4.0)]));
+		// A second back (two readings out of order) is no clock set back.
+		r.push_points(3_000, p(5.0));
+		r.push_points(2_500, p(6.0));
+		assert_eq!(r.window("cpu.usage", 0).0, [1_000, 2_000, 3_000, 2_500]);
 	}
 }
