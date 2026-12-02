@@ -16,7 +16,7 @@ use crate::server::{error, Hub};
 include!(concat!(env!("OUT_DIR"), "/web_files.rs"));
 
 /// The page's Content-Security-Policy: its own files only, no inline script or style, no frames.
-pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 /// A file of the page: its bytes, its type and its tag (16 hex characters of its SHA-256).
 struct Served {

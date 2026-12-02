@@ -436,7 +436,7 @@ reports the certificate changed.
 elamond, the same on every computer with the same version. No token is needed (the page knows
 nothing until it is paired), and nothing but these files is served outside `/api/`. Each answer has
 
-    Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+    Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
     X-Content-Type-Options: nosniff
     Referrer-Policy: no-referrer
     Cross-Origin-Opener-Policy: same-origin
