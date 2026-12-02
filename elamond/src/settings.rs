@@ -536,7 +536,6 @@ pub struct Profile {
 	pub card: String,
 	/// How often the app reads the home-screen widget's dashboard in the background, in minutes.
 	pub widget_minutes: u64,
-	pub web: Map<String, Value>,
 }
 
 impl Profile {
@@ -792,7 +791,6 @@ impl Config {
 			tiles: String::new(),
 			card: String::new(),
 			widget_minutes: WIDGET_MINUTES,
-			web: Map::new(),
 		};
 		for p in chain.iter().rev() {
 			if let Some(v) = &p.theme {
@@ -828,9 +826,6 @@ impl Config {
 					}
 				}
 				out.widget_minutes = a.widget_minutes.unwrap_or(out.widget_minutes);
-			}
-			for (k, v) in p.web.iter().flatten() {
-				out.web.insert(k.clone(), v.clone());
 			}
 		}
 		// A profile's name is its own, not one it uses: without one, its id.

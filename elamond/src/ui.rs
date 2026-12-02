@@ -958,7 +958,8 @@ fn profile_json(p: &Profile, kind: &str, tick_ms: u64) -> Obj {
 	unlock.put("grace", p.unlock_grace.as_str());
 	o.put("unlock", unlock);
 	match kind {
-		"web" => o.put("web", Value::Object(p.web.clone())),
+		// No keys yet: `[profiles.<id>.web]` takes none.
+		"web" => o.put("web", Obj::new()),
 		_ => {
 			let mut a = Obj::new();
 			for (k, _) in settings::ANDROID {
