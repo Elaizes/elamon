@@ -1,7 +1,7 @@
 // The settings as the service merged them (`GET admin/settings`): a tree to fold and filter, each
 // part with the file:line that set it, opening the files editor there; the changes against the
 // defaults; the warnings of `elamond check`.
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { loadInto, head, button, card, chip, whereLink, mistakeLinks, debounce } from './ui.js';
 import { buildTree, filterTree, countNodes, countHits } from './tree.js';
@@ -37,7 +37,7 @@ function draw(main, st, reload) {
 	const redraw = () => {
 		lastQuery = filter.value;
 		const nodes = filterTree(tree, filter.value);
-		clear(box);
+		box.replaceChildren();
 		const filtering = !!filter.value.trim();
 		count.textContent = filtering ? fill(T.matching, countHits(nodes)) : fill(T.parts, countNodes(tree));
 		if (!nodes.length) box.append(h('p', { class: 'muted' }, filtering ? T.noMatch : T.empty));

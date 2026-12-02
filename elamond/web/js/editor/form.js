@@ -1,7 +1,7 @@
 // Forms made from the service's description: one field per key, its control chosen by the key's
 // `kind`. A value of a kind the form doesn't know, or one that doesn't fit its key, is offered as
 // JSON text and kept as it is until changed: nothing a form is given is dropped.
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { picker } from './picker.js';
 import { refOptions, valueOptions, anyOf, whichOf, fits } from './describe.js';
@@ -44,7 +44,7 @@ export function keyField(fc, key, obj) {
 	const name = /** @type {string} */ (key.key);
 	const el = h('div', { class: 'ed-field', 'data-key': name });
 	const draw = () => {
-		clear(el);
+		el.replaceChildren();
 		const id = nextId();
 		const has = Object.prototype.hasOwnProperty.call(obj, name);
 		const value = obj[name];
@@ -366,7 +366,7 @@ function listControl(fc, k, value, set, label) {
 	// An item that is a table or list of its own gets the whole width, its row's buttons above it.
 	const block = ['record', 'map', 'list', 'any'].includes(of.kind);
 	const draw = () => {
-		clear(rows);
+		rows.replaceChildren();
 		cur.forEach((item, i) => {
 			const id = nextId();
 			rows.append(
@@ -431,7 +431,7 @@ function mapControl(fc, k, value, set, label) {
 	const rows = h('ul', { class: 'ed-rows' });
 	const el = h('div', { class: 'ed-map' }, rows);
 	const draw = () => {
-		clear(rows);
+		rows.replaceChildren();
 		entries.forEach((entry, i) => {
 			const keyInput = h('input', { type: 'text', value: entry[0], placeholder: S.editor.mapKey, 'aria-label': fill(S.editor.mapKeyOf, label, i + 1), class: 'mono ed-map-key' });
 			keyInput.addEventListener('input', () => {
@@ -512,7 +512,7 @@ function anyControl(fc, k, value, set, id, label) {
 	shapes.forEach((s, i) => sel.append(h('option', { value: String(i) }, shapeLabel(s))));
 	const slot = h('div', { class: 'ed-shape-value' });
 	const draw = (/** @type {any} */ v) => {
-		clear(slot);
+		slot.replaceChildren();
 		slot.append(control(fc, shapes[which], v, set, id, label));
 	};
 	if (which < 0) which = 0;

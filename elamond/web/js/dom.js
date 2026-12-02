@@ -62,11 +62,6 @@ export function append(el, ...children) {
 	}
 }
 
-/** Empties an element. @param {Element} el */
-export function clear(el) {
-	while (el.firstChild) el.firstChild.remove();
-}
-
 /** Sets an element's text, keeping nothing else in it. @param {Element} el @param {unknown} text */
 export function setText(el, text) {
 	const t = text == null ? '' : String(text);

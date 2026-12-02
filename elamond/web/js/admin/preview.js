@@ -2,7 +2,7 @@
 // dashboard's data from the reading there is now, drawn as the dashboards are and asked again at
 // the profile's interval while it is open and in sight. Nothing is written, nothing of the drafts
 // is run.
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { dashboardView, DRAWS } from '../panels.js';
 import { failure } from './ui.js';
@@ -108,7 +108,7 @@ export function openPreview(env, files, openMistake) {
 
 	const fillPicker = () => {
 		const choices = dashboardChoices(last, texts, own);
-		clear(picker);
+		picker.replaceChildren();
 		for (const c of choices) picker.append(h('option', { value: c.id, selected: c.id === dashboard }, c.title === c.id ? c.id : fill(T.choice, c.title, c.id)));
 		picker.disabled = !choices.length;
 	};
@@ -140,7 +140,7 @@ export function openPreview(env, files, openMistake) {
 		if (closed) return;
 		const my = ++seq;
 		if (!dashboard) {
-			clear(stage);
+			stage.replaceChildren();
 			stage.append(h('p', { class: 'note warning' }, T.noDashboard));
 			return;
 		}
@@ -155,7 +155,7 @@ export function openPreview(env, files, openMistake) {
 			if (!view || key !== drawnFor) {
 				view?.destroy();
 				view = null;
-				clear(stage);
+				stage.replaceChildren();
 				try {
 					view = dashboardView(ui, shown, { preview: true });
 					stage.append(view.el);
@@ -174,7 +174,7 @@ export function openPreview(env, files, openMistake) {
 			view?.destroy();
 			view = null;
 			drawnFor = '';
-			clear(stage);
+			stage.replaceChildren();
 			status.textContent = '';
 			if (isRefusal(e) && e.code === 'bad_settings') {
 				// The drafts don't change while the preview is open: asking again would say the same.

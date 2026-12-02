@@ -1,7 +1,7 @@
 // What the admin panel's sections share: asking the admin API, saying a refusal, confirming in a
 // dialog, lists of labels and values, tables, a diff, a file:line that opens the files editor.
 import { api } from '../api.js';
-import { h, clear, append } from '../dom.js';
+import { h, append } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { errorSentence, isAbort, isRefusal } from './errors.js';
 import { classifyDiff } from './diff.js';
@@ -74,15 +74,15 @@ export function failure(e, retry) {
  */
 export function loadInto(box, env, get, draw) {
 	const run = async () => {
-		clear(box);
+		box.replaceChildren();
 		box.append(loading());
 		try {
 			const value = await get();
-			clear(box);
+			box.replaceChildren();
 			draw(value, run);
 		} catch (e) {
 			if (env.quiet(e)) return;
-			clear(box);
+			box.replaceChildren();
 			box.append(failure(e, run));
 		}
 	};

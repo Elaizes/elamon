@@ -1,7 +1,7 @@
 // The page: asks the service who it is, whether this browser is paired, and draws what the address
 // asks for: pairing, the computer, the admin panel or the dashboard editor.
 import { api, ApiError } from './api.js';
-import { h, clear } from './dom.js';
+import { h } from './dom.js';
 import { S, fill } from './strings.js';
 import { applyTheme } from './theme.js';
 import { mountPair, mountMachine, DRAWS } from './panels.js';
@@ -80,7 +80,7 @@ async function route() {
 		if (!hello) hello = await api('/api/v1/hello');
 		if (routes.stale(run)) return;
 		if (hello && hello.api !== API) {
-			clear(root);
+			root.replaceChildren();
 			root.append(h('p', { class: 'note critical', role: 'alert' }, fill(S.core.tooOld, API, hello.api)));
 			return;
 		}
@@ -88,13 +88,13 @@ async function route() {
 		if (routes.stale(run)) return;
 	} catch (e) {
 		if (routes.stale(run)) return;
-		clear(root);
+		root.replaceChildren();
 		// Said once, as it comes: the page as a whole is no live region, its numbers changing every second (G171).
 		root.append(h('p', { class: 'note critical', role: 'alert' }, S.core.unreachable), h('button', { onclick: () => route() }, S.core.retry));
 		return;
 	}
 	// What was drawn goes only now that the next is ready: no blank page while `ui` comes.
-	clear(root);
+	root.replaceChildren();
 	document.title = hello ? `${hello.name} · ${S.core.title}` : S.core.title;
 	if (!ui) {
 		teardown = once(mountPair(root, ctx, code));

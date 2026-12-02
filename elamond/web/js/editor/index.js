@@ -3,7 +3,7 @@
 // list of widget types, keys or values of its own, and writes no commands: a button, switch or
 // row only picks an action there is.
 import { api, ApiError } from '../api.js';
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import * as state from '../state.js';
 import {
@@ -76,7 +76,7 @@ function mountNew(root, ctx) {
 	describe()
 		.then((desc) => {
 			if (gone) return;
-			clear(box);
+			box.replaceChildren();
 			const id = h('input', { type: 'text', id: 'ed-new-id', class: 'mono', required: true, maxlength: 32, autocapitalize: 'off', spellcheck: 'false', 'aria-describedby': 'ed-new-id-hint' });
 			const idNote = h('p', { class: 'ed-hint muted', id: 'ed-new-id-hint' }, S.editor.newIdHint);
 			const title = h('input', { type: 'text', id: 'ed-new-title', required: true });
@@ -134,7 +134,7 @@ function mountNew(root, ctx) {
 		})
 		.catch((e) => {
 			if (gone) return;
-			clear(box);
+			box.replaceChildren();
 			box.append(h('p', { class: 'note critical' }, errorSentence(e)), h('button', { type: 'button', onclick: () => ctx.go('#/edit') }, S.core.retry));
 		});
 	return () => {
@@ -234,14 +234,14 @@ class Editor {
 			this.desc = await describe();
 		} catch (e) {
 			if (this.gone) return;
-			clear(this.el);
+			this.el.replaceChildren();
 			this.el.append(h('p', { class: 'note critical' }, errorSentence(e)), h('button', { type: 'button', onclick: () => this.ctx.go(location.hash) }, S.core.retry));
 			return;
 		}
 		if (this.gone) return;
 		this.entry = this.desc.dashboards.find((d) => d.id === this.id) || null;
 		if (!this.entry && !(made && made.id === this.id)) {
-			clear(this.el);
+			this.el.replaceChildren();
 			this.el.append(
 				h('p', { class: 'note warning' }, fill(S.editor.noSuchDashboard, this.id)),
 				h('div', { class: 'ed-row-buttons' }, h('a', { class: 'button', href: '#/edit' }, S.editor.makeOne), h('a', { class: 'button', href: '#/' }, S.core.back)),
@@ -299,7 +299,7 @@ class Editor {
 	// ------------------------------------------------------------ drawing
 
 	build() {
-		clear(this.el);
+		this.el.replaceChildren();
 		this.titleEl = h('h1', { class: 'name' });
 		this.dirtyEl = h('span', { class: 'ed-dirty', hidden: true }, S.editor.unsaved);
 		this.saveBtn = h('button', { type: 'button', class: 'primary', onclick: () => this.save() }, S.editor.save);
@@ -368,7 +368,7 @@ class Editor {
 	renderTitle() {
 		if (!this.titleEl) return;
 		const t = String(this.dash.value.title || this.id);
-		clear(this.titleEl);
+		this.titleEl.replaceChildren();
 		this.titleEl.append(fill(this.isNew ? S.editor.titleNew : S.editor.titleEdit, t), ' ', h('small', { class: 'muted mono' }, this.id));
 		document.title = `${fill(S.editor.titleEdit, t)} · ${this.ctx.hello ? this.ctx.hello.name : S.core.title}`;
 	}
@@ -385,7 +385,7 @@ class Editor {
 	/** Where the dashboard comes from, whether the editor's version overrides it; going back to the files, deleting. */
 	renderOrigin() {
 		const el = /** @type {HTMLElement} */ (this.originEl);
-		clear(el);
+		el.replaceChildren();
 		const e = this.entry;
 		/** @type {(string | Node)[]} */
 		const lines = [];
@@ -409,7 +409,7 @@ class Editor {
 	/** The dashboard's own keys (title, icon, role…), from `dashboard.keys`; its widgets are the canvas. */
 	renderKeys() {
 		const el = /** @type {HTMLElement} */ (this.keysEl);
-		clear(el);
+		el.replaceChildren();
 		const keys = this.desc.dashboard.keys.filter((k) => k.kind !== 'widgets');
 		const known = new Set(this.desc.dashboard.keys.map((k) => k.key));
 		const fc = { desc: this.desc, changed: () => { this.renderTitle(); this.changed(false); }, below: keysFromBelow(this.isNew ? null : this.entry), mistakes: this.mistakes.dash };
@@ -430,7 +430,7 @@ class Editor {
 	/** The side panel: the picked widget's form, or how to pick one. */
 	renderSide() {
 		const side = /** @type {HTMLElement} */ (this.side);
-		clear(side);
+		side.replaceChildren();
 		this.form = null;
 		const w = this.selected ? widgetAt(this.dash.value, this.selected) : null;
 		document.body.classList.toggle('ed-sheet-open', !!w && this.sheetOpen);
@@ -692,7 +692,7 @@ class Editor {
 			}
 		}
 		const other = /** @type {HTMLElement} */ (this.otherEl);
-		clear(other);
+		other.replaceChildren();
 		const loose = [...this.mistakes.other, ...(this.mistakes.dash.get('') || [])];
 		// A key of the dashboard no field shows (one a body may not have) is said here too.
 		const shown = new Set(this.keysEl ? [...this.keysEl.querySelectorAll('.ed-field')].map((f) => /** @type {HTMLElement} */ (f).dataset.key) : []);
@@ -710,7 +710,7 @@ class Editor {
 	/** A line under the top bar, with buttons. @param {string} text @param {'normal' | 'warning' | 'critical'} level @param {...Node} buttons */
 	say(text, level, ...buttons) {
 		const el = /** @type {HTMLElement} */ (this.statusEl);
-		clear(el);
+		el.replaceChildren();
 		if (!text) return;
 		el.append(h('div', { class: `note ${level === 'normal' ? '' : level}` }, h('span', null, text), buttons.length ? h('span', { class: 'ed-status-buttons' }, ...buttons) : null));
 	}

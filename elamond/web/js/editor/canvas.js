@@ -2,7 +2,7 @@
 // from the preview, and over each a frame to pick it, drag it (pointer events: mouse, pen, touch),
 // size it and take it out. Groups are opened out, their widgets cells of their own. Keyboard: each
 // cell is focusable; Alt+↑/↓ moves it, Alt+←/→ sizes it, Enter opens its keys, Delete takes it out.
-import { h, svg, clear, setStyle } from '../dom.js';
+import { h, svg, setStyle } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { dashboardView } from '../panels.js';
 import { pathKey, samePath, within, WIDGETS } from './draft.js';
@@ -148,7 +148,7 @@ export class Canvas {
 		}
 		const focused = document.activeElement instanceof HTMLElement && this.el.contains(document.activeElement) ? document.activeElement.dataset.path : undefined;
 		this.destroyViews();
-		clear(this.el);
+		this.el.replaceChildren();
 		this.pending = false;
 		const dash = this.opts.dash();
 		this.shape = shapeOf(dash);
@@ -269,7 +269,7 @@ export class Canvas {
 		if (cell.view) cell.view.destroy();
 		cell.view = null;
 		cell.sig = JSON.stringify(drawn);
-		clear(draw);
+		draw.replaceChildren();
 		const label = name ?? nameOf(this.opts.desc(), this.widget(key) || {});
 		const d = this.drawn;
 		if (!drawn || !d || !d.dashboard) draw.append(h('p', { class: 'muted ed-placeholder' }, label));

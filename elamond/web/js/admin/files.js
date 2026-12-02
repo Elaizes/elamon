@@ -2,7 +2,7 @@
 // checked as you type (the mistakes, the difference from the disk), saved with the hash it was read
 // at (a file changed on disk is said, never written over silently); backups, renaming and deleting
 // drop-ins; a preview of the drafts. File text goes in as text only: a textarea's value, a <pre>'s.
-import { h, clear, append } from '../dom.js';
+import { h, append } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { loadInto, head, button, card, chip, table, diffView, dialog, confirmed, debounce, failure, loading } from './ui.js';
 import { errorSentence, isRefusal, mistakesOf } from './errors.js';
@@ -227,7 +227,7 @@ function mountEditor(main, env, name, startLine) {
 		if (!isNew && ta.value === disk) {
 			drafts.delete(name);
 			if (file) base = file.hash;
-			clear(conflictBox);
+			conflictBox.replaceChildren();
 		} else {
 			drafts.set(name, { text: ta.value, base });
 			guardUnload();
@@ -320,13 +320,13 @@ function mountEditor(main, env, name, startLine) {
 	}
 
 	function drawHead() {
-		clear(kindChips);
+		kindChips.replaceChildren();
 		if (isNew) kindChips.append(chip(T.chipNew, 'good'));
 		else if (file) append(kindChips, chip(kinds[file.kind] || file.kind), readOnly ? chip(T.readOnly, 'off') : null, file.note === 'phones' ? chip(T.chipPhones) : null, file.note === 'editor' ? chip(T.chipEditor) : null);
 	}
 
 	function drawNotes() {
-		clear(infoNotes);
+		infoNotes.replaceChildren();
 		if (isNew) infoNotes.append(h('p', { class: 'note' }, T.newNote));
 		if (readOnly && file) infoNotes.append(h('p', { class: 'note warning' }, file.why ? fill(T.readOnlyWhy, file.why) : T.readOnlyNoWhy));
 		if (file?.note === 'phones') infoNotes.append(h('p', { class: 'note warning' }, T.notePhones));
@@ -341,18 +341,18 @@ function mountEditor(main, env, name, startLine) {
 
 	/** @param {boolean | null} sound null: not checked */
 	function drawChecked(sound) {
-		clear(mistakesBox);
+		mistakesBox.replaceChildren();
 		if (sound === null) mistakesBox.append(h('p', { class: 'muted' }, T.notChecked));
 		else if (!mistakes.length) mistakesBox.append(h('p', { class: 'muted' }, T.noMistakes));
 		else mistakesBox.append(mistakesList(mistakes, openMistake));
 		if (warnings.length) mistakesBox.append(h('ul', { class: 'adm-warnings' }, ...warnings.map((w) => h('li', { class: 'note warning' }, w))));
-		clear(diffBox);
+		diffBox.replaceChildren();
 		diffBox.append(diff.length ? diffView(diff, goToLine) : h('p', { class: 'muted' }, sound === null ? T.diffNotYet : T.noDiff));
 		markGutter();
 	}
 
 	function drawBackups() {
-		clear(backupsBox);
+		backupsBox.replaceChildren();
 		const list = file?.backups || [];
 		if (!list.length) {
 			backupsBox.append(h('p', { class: 'muted' }, isNew ? T.noBackupsNew : T.noBackups));
@@ -372,7 +372,7 @@ function mountEditor(main, env, name, startLine) {
 		try {
 			const st = /** @type {AdminState} */ (await env.call('state'));
 			if (destroyed) return;
-			clear(side);
+			side.replaceChildren();
 			const note = writesNote(st);
 			side.append(
 				h('h3', null, T.allFiles),
@@ -390,7 +390,7 @@ function mountEditor(main, env, name, startLine) {
 				),
 				h('a', { class: 'adm-side-new', href: '#/admin/files' }, T.newDropin),
 			);
-			clear(writesBox);
+			writesBox.replaceChildren();
 			if (note) writesBox.append(note);
 		} catch (e) {
 			// The list beside is a convenience; the editor works without it.
@@ -415,7 +415,7 @@ function mountEditor(main, env, name, startLine) {
 				if (d && d.base === null) return startNew(goTo);
 				return showMissing();
 			}
-			clear(infoNotes);
+			infoNotes.replaceChildren();
 			infoNotes.append(failure(e, () => load(goTo)));
 			return;
 		}
@@ -425,7 +425,7 @@ function mountEditor(main, env, name, startLine) {
 		disk = typeof f.text === 'string' ? f.text : '';
 		base = f.hash;
 		readOnly = !f.writable;
-		clear(conflictBox);
+		conflictBox.replaceChildren();
 		const d = drafts.get(name);
 		let text = disk;
 		let back = false;
@@ -476,13 +476,13 @@ function mountEditor(main, env, name, startLine) {
 	}
 
 	function showMissing() {
-		clear(infoNotes);
+		infoNotes.replaceChildren();
 		const make = isDropin(name)
 			? button(T.createIt, () => {
 					// With the draft's text, if there is one (G147).
 					drafts.set(name, { text: drafts.get(name)?.text ?? '', base: null });
 					guardUnload();
-					clear(infoNotes);
+					infoNotes.replaceChildren();
 					startNew(null);
 				}, 'primary')
 			: null;
@@ -551,7 +551,7 @@ function mountEditor(main, env, name, startLine) {
 			if (file) file.hash = a.hash;
 			// What was typed while it was written stays a draft (G148).
 			remember();
-			clear(conflictBox);
+			conflictBox.replaceChildren();
 			mistakes = [];
 			warnings = [];
 			diff = [];
@@ -594,7 +594,7 @@ function mountEditor(main, env, name, startLine) {
 
 	/** Says the file on disk isn't what the text was made on; offers to look, to reload, or to write over it. @param {string} text */
 	function showConflict(text) {
-		clear(conflictBox);
+		conflictBox.replaceChildren();
 		conflictBox.append(
 			h(
 				'div',
@@ -660,7 +660,7 @@ function mountEditor(main, env, name, startLine) {
 		if (!isNew && ta.value === disk) {
 			// The same text as on disk now: nothing to write.
 			drafts.delete(name);
-			clear(conflictBox);
+			conflictBox.replaceChildren();
 			setCheckLine('');
 			updateState();
 			return;
@@ -868,7 +868,7 @@ function mountEditor(main, env, name, startLine) {
 	setText('');
 	drawChecked(null);
 	updateState();
-	clear(backupsBox);
+	backupsBox.replaceChildren();
 	backupsBox.append(loading());
 	load(startLine).then(() => drawSide());
 

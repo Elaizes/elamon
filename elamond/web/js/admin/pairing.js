@@ -1,7 +1,7 @@
 // Pairing from the page (`admin/pairing`): a code for a role up to the asker's and a profile, shown
 // big with its expiry and two QR codes (the app's scanner, a phone's browser); asked again every
 // second or two while open and in sight, so whoever gave the code is let in or turned away here.
-import { h, clear, append } from '../dom.js';
+import { h, append } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { roleName, roleChoice } from '../roles.js';
 import { head, button, card, chip, kv, failure, loading, checkbox } from './ui.js';
@@ -88,7 +88,7 @@ export function mountPairing(main, env) {
 			defaultRole = typeof role === 'string' ? role : null;
 		} catch (e) {
 			if (env.quiet(e)) return;
-			clear(box);
+			box.replaceChildren();
 			box.append(failure(e, start));
 			return;
 		}
@@ -101,7 +101,7 @@ export function mountPairing(main, env) {
 	function drawForm() {
 		shown = 'form';
 		askShown = null;
-		clear(box);
+		box.replaceChildren();
 		const m = /** @type {AdminClients} */ (meta);
 		const give = m.can_give || [];
 		// No role asked for, the service gives the settings' default: chosen first, unless it is
@@ -157,7 +157,7 @@ export function mountPairing(main, env) {
 		shown = key;
 		askShown = null;
 		after = '';
-		clear(box);
+		box.replaceChildren();
 		countEl = h('span', { class: 'mono' });
 		askBox = h('div', { class: 'adm-ask-box', 'aria-live': 'assertive' });
 		const withdraw = h('button', { type: 'button', class: 'danger' }, T.withdraw);
@@ -208,7 +208,7 @@ export function mountPairing(main, env) {
 		const id = a ? `${a.id}` : '';
 		if (id === askShown) return;
 		askShown = id;
-		clear(askBox);
+		askBox.replaceChildren();
 		if (!a) {
 			askBox.append(card(T.waiting, h('p', { class: 'muted' }, T.waitingText)));
 			return;

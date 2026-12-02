@@ -1,7 +1,7 @@
 // "Add widget": the types the service describes, each with its label, its example's keys and a
 // small drawing of the example (a preview of a dashboard of examples only, never written).
 import { api } from '../api.js';
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { dashboardView, DRAWS } from '../panels.js';
 import { exampleOf, search } from './describe.js';
@@ -33,7 +33,7 @@ export function addDialog(opts) {
 	const widgetId = (t) => t.toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 32) || 'x';
 
 	const draw = () => {
-		clear(list);
+		list.replaceChildren();
 		minis.clear();
 		const opts2 = desc.types.map((t) => ({ value: t.type, label: t.label || t.type, detail: '' }));
 		const shown = new Set(search(opts2, find.value, 1000).map((o) => o.value));
@@ -78,7 +78,7 @@ export function addDialog(opts) {
 				const view = dashboardView(ui, ex, { preview: true });
 				if (drawn.data) view.update(drawn.data);
 				views.push(view);
-				clear(mini);
+				mini.replaceChildren();
 				mini.append(view.el);
 			} catch {}
 		}

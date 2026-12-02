@@ -1,7 +1,7 @@
 // A profile's part the editor writes, in the forms the service describes: the keys of
 // `profile_keys` (its tabs, its header) and, under `android`, those of `android_keys`. The asking
 // client's own profile by default, any of the others on choosing.
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import * as state from '../state.js';
 import { isDirty } from './draft.js';
@@ -40,8 +40,8 @@ export function profileCard(pc) {
 		const desc = pc.desc();
 		const pid = pc.current();
 		const entry = desc.profiles.find((p) => p.id === pid) || null;
-		clear(summary);
-		clear(body);
+		summary.replaceChildren();
+		body.replaceChildren();
 		const dirty = pid ? isDirty(pc.draft(pid)) : false;
 		summary.append(h('span', { class: 'ed-summary-title' }, fill(S.editor.profileTitle, entry ? entry.name || entry.id : pid || '')));
 		if (dirty) summary.append(h('span', { class: 'ed-dirty' }, S.editor.unsaved));

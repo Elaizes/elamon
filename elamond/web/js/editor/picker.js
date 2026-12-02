@@ -1,7 +1,7 @@
 // A text field with a list to pick from as it is typed in (values with their readings now, actions,
 // dashboards, collections…). What is typed stays, picked or not: a `for_each` dashboard's
 // `{item.unit}` is no option, and a value the computer doesn't have now is kept.
-import { h, clear } from '../dom.js';
+import { h } from '../dom.js';
 import { search } from './describe.js';
 
 let seq = 0;
@@ -52,7 +52,7 @@ export function picker(opts) {
 	};
 	const open = () => {
 		shown = search(opts.options(), input.value);
-		clear(list);
+		list.replaceChildren();
 		shown.forEach((o, i) =>
 			list.append(
 				h(
