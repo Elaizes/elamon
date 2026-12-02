@@ -81,7 +81,7 @@ async function route() {
 		if (routes.stale(run)) return;
 		if (hello && hello.api !== API) {
 			clear(root);
-			root.append(h('p', { class: 'note critical' }, fill(S.core.tooOld, API, hello.api)));
+			root.append(h('p', { class: 'note critical', role: 'alert' }, fill(S.core.tooOld, API, hello.api)));
 			return;
 		}
 		await reloadUi();
@@ -89,7 +89,8 @@ async function route() {
 	} catch (e) {
 		if (routes.stale(run)) return;
 		clear(root);
-		root.append(h('p', { class: 'note critical' }, S.core.unreachable), h('button', { onclick: () => route() }, S.core.retry));
+		// Said once, as it comes: the page as a whole is no live region, its numbers changing every second (G171).
+		root.append(h('p', { class: 'note critical', role: 'alert' }, S.core.unreachable), h('button', { onclick: () => route() }, S.core.retry));
 		return;
 	}
 	// What was drawn goes only now that the next is ready: no blank page while `ui` comes.
