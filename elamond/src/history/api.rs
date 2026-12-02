@@ -81,15 +81,9 @@ fn widget_in<'a>(ui: &'a Ui, id: &str) -> Option<&'a UiWidget> {
 /// segments from the range before `now_ms` (for `all`, its first change) to `now_ms`. None for a
 /// range there isn't.
 pub fn timeline(changes: &[Change], widget: &str, range: &str, now_ms: u64) -> Option<Obj> {
-	let secs: Option<u64> = match range {
-		"1h" => Some(3600),
-		"24h" => Some(86_400),
-		"7d" => Some(7 * 86_400),
-		"30d" => Some(30 * 86_400),
-		"1y" => Some(365 * 86_400),
-		"all" => None,
-		_ => return None,
-	};
+	// As long as a graph of the range: its points times its step.
+	let (_, step, points) = plan(range)?;
+	let secs = points.map(|n| n * step);
 	let from = match secs {
 		Some(s) => now_ms.saturating_sub(s * 1000),
 		None => changes.first().map_or(now_ms, |c| c.t.saturating_mul(1000).min(now_ms)),
