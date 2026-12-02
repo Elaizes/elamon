@@ -1,0 +1,29 @@
+# The computer's page under another screen: CPU's page, Settings and back, the page still open
+# (A141). run.sh then sends the app home and kills its process, for stack-back.yaml.
+appId: io.github.elaizes.elamon.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Overview"
+    timeout: 20000
+- tapOn: "Overview"
+- waitForAnimationToEnd
+# scrollUntilVisible gives up on a screen that changes every second; swipe instead.
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- tapOn: "CPU"
+- extendedWaitUntil:
+    visible: "Cores"
+    timeout: 10000
+- tapOn: "More"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Own theme"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: "Cores"
+    timeout: 10000
+- takeScreenshot: 15-page-after-settings

@@ -3,7 +3,8 @@
 # starts a throwaway elamond from
 # elamond/target/release on 127.0.0.1 (the emulator reaches it as 10.0.2.2), installs the debug APK
 # (io.github.elaizes.elamon.debug, beside the real app and never in its place), pairs, walks every
-# screen and the settings' own dashboard with an action's choice, makes the phone a glance one and an
+# screen and the settings' own dashboard with an action's choice, keeps a page open under Settings
+# and the computer on screen through the app's process killed in the background, makes the phone a glance one and an
 # admin again with elamond clients role, switches its profile and back, makes it an owner to edit
 # the settings' own dashboard in the app (and back to the files) and an admin again, changes the phone's own
 # profile in elamond.d/phones.toml with its screen open, pairs it again (it keeps that profile), and
@@ -279,6 +280,16 @@ phones=$work/cfg/elamond.d/phones.toml
 grep -qx 'use = "phone"' "$phones" || fail "no profile of the phone's own in $phones"
 own=$(sed -n 's/^\[profiles\.\(.*\)\]$/\1/p' "$phones" | tail -n 1)
 flow -e NAME="$NAME" maestro/screens.yaml
+# The computer's page stays open under Settings (A141); the app, its process killed in the background,
+# comes back on the computer (A14).
+flow maestro/stack.yaml
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am kill "$APP_ID"
+sleep 1
+[[ -z "$(adb shell pidof "$APP_ID" | tr -d '\r')" ]] || fail "am kill left the app running"
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP_ID/io.github.elaizes.elamon.MainActivity" >/dev/null
+flow -e NAME="$NAME" maestro/stack-back.yaml
 # In a subshell: run_elamond execs. A glance phone sees the basics only.
 (run_elamond clients role all glance)
 flow -e NAME="$NAME" maestro/glance.yaml

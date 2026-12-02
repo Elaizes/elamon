@@ -1,0 +1,10 @@
+# The app's process killed in the background (run.sh), then the app brought back: it opens on the
+# computer it showed, not on the list of computers (A14).
+appId: io.github.elaizes.elamon.debug
+---
+- extendedWaitUntil:
+    visible: "Overview"
+    timeout: 20000
+- assertVisible: ${NAME}
+- assertNotVisible: "Add computer"
+- takeScreenshot: 16-back-after-the-process-died
