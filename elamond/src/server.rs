@@ -3293,9 +3293,9 @@ dashboards = ["overview", "control"]
 		let entry = |hub: &Arc<Hub>, id: &str| store::load_clients_in(&hub.dir).unwrap().into_iter().find(|c| c.id == id);
 		// Paired with --yes and --profile owner: its own table, using owner.
 		let p = store::new_pairing(&hub.dir, Role::Admin, Some("owner"), false).unwrap();
-		let (_, first) = pair_from(&hub, &p.code, "Galaxy S25").await.unwrap();
+		let (_, first) = pair_from(&hub, &p.code, "Pixel 9").await.unwrap();
 		let (id, token) = (first["client_id"].as_str().unwrap().to_string(), first["token"].as_str().unwrap().to_string());
-		assert_eq!(first["profile"].as_str(), Some("galaxy-s25"));
+		assert_eq!(first["profile"].as_str(), Some("pixel-9"));
 		// Its owner gave it another profile since: that stays as well.
 		{
 			let _lock = store::lock_clients(&hub.dir).unwrap();
@@ -3307,29 +3307,29 @@ dashboards = ["overview", "control"]
 		// Again, from a new pairing link, as the same phone: the person is told, and the new entry
 		// takes the old one's profiles, the old one unpaired in the same write.
 		let p = store::new_pairing(&hub.dir, Role::Monitor, None, true).unwrap();
-		let waiting = pair_again(&hub, &p.code, "Galaxy S25", Some((&id, &token)));
+		let waiting = pair_again(&hub, &p.code, "Pixel 9", Some((&id, &token)));
 		let ask = asked(&hub.dir).await;
-		assert_eq!(ask.replaces, Some(store::Replaces { id: id.clone(), name: "Galaxy S25".into(), profile: Some("galaxy-s25".into()) }));
+		assert_eq!(ask.replaces, Some(store::Replaces { id: id.clone(), name: "Pixel 9".into(), profile: Some("pixel-9".into()) }));
 		assert_eq!(ask.offer, None);
 		store::answer_pairing(&hub.dir, &p.code, &ask.id, true, None).unwrap();
 		let (status, again) = waiting.await.unwrap();
-		assert_eq!((status, again["profile"].as_str(), again["role"].as_str()), (StatusCode::OK, Some("galaxy-s25"), Some("monitor")), "{again}");
+		assert_eq!((status, again["profile"].as_str(), again["role"].as_str()), (StatusCode::OK, Some("pixel-9"), Some("monitor")), "{again}");
 		let new_id = again["client_id"].as_str().unwrap().to_string();
 		let new = entry(&hub, &new_id).unwrap();
-		assert_eq!((new.own_profile.as_deref(), new.profile.as_deref()), (Some("galaxy-s25"), Some("owner")));
+		assert_eq!((new.own_profile.as_deref(), new.profile.as_deref()), (Some("pixel-9"), Some("owner")));
 		assert!(entry(&hub, &id).is_none(), "the old entry is unpaired");
 		assert_eq!(call_as(&hub, "GET", "/api/v1/ui", &token, "").await.0, StatusCode::UNAUTHORIZED);
 		let text = phones_toml(&hub);
-		assert!(text.contains(&format!(", paired {} ({new_id})\n[profiles.galaxy-s25]", store::format_date(store::now()))) && !text.contains(&id), "{text}");
+		assert!(text.contains(&format!(", paired {} ({new_id})\n[profiles.pixel-9]", store::format_date(store::now()))) && !text.contains(&id), "{text}");
 
 		// A previous whose token isn't its own, or of an entry not paired: nothing taken, nothing
 		// unpaired, a table of its own as for any phone.
 		let new_token = again["token"].as_str().unwrap().to_string();
 		for previous in [(new_id.as_str(), "not-its-token"), ("ffffffff", new_token.as_str()), (new_id.as_str(), "t-admin")] {
 			let p = store::new_pairing(&hub.dir, Role::Glance, None, false).unwrap();
-			let (status, v) = pair_again(&hub, &p.code, "Galaxy S25", Some(previous)).await.unwrap();
+			let (status, v) = pair_again(&hub, &p.code, "Pixel 9", Some(previous)).await.unwrap();
 			assert_eq!(status, StatusCode::OK, "{v}");
-			assert!(v["profile"].as_str().unwrap().starts_with("galaxy-s25-"), "{v}");
+			assert!(v["profile"].as_str().unwrap().starts_with("pixel-9-"), "{v}");
 			assert!(entry(&hub, &new_id).is_some(), "{previous:?}");
 		}
 		assert_eq!(call_as(&hub, "GET", "/api/v1/ui", &new_token, "").await.0, StatusCode::OK);
@@ -3391,9 +3391,9 @@ dashboards = ["overview", "control"]
 		std::fs::create_dir_all(hub.place.dropins()).unwrap();
 		std::os::unix::fs::symlink(&elsewhere, crate::phones::path(&hub.place)).unwrap();
 		let p = store::new_pairing(&hub.dir, Role::Admin, Some("owner"), false).unwrap();
-		let (status, v) = pair_from(&hub, &p.code, "Galaxy S25").await.unwrap();
+		let (status, v) = pair_from(&hub, &p.code, "Pixel 9").await.unwrap();
 		assert_eq!((status, v["profile"].as_str()), (StatusCode::OK, Some("owner")), "{v}");
-		let c = store::load_clients_in(&hub.dir).unwrap().into_iter().find(|c| c.name == "Galaxy S25").unwrap();
+		let c = store::load_clients_in(&hub.dir).unwrap().into_iter().find(|c| c.name == "Pixel 9").unwrap();
 		assert_eq!((c.profile.as_deref(), c.own_profile), (Some("owner"), None));
 		assert_eq!(std::fs::read_to_string(&elsewhere).unwrap(), "# not the service's\n");
 		remove_test_dir(&hub.dir);

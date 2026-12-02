@@ -2112,22 +2112,22 @@ When a phone or a browser pairs, the service adds a table for it to `elamond.d/p
 after it. The line above it says which client has it, with the ID `elamond clients` shows:
 
 ```toml
-# Galaxy S25, paired 2026-11-12 (0123abcd)
-[profiles.galaxy-s25]
-name = "Galaxy S25"
+# Pixel 9, paired 2026-11-12 (0123abcd)
+[profiles.pixel-9]
+name = "Pixel 9"
 use = "default"
 ```
 
-- Its id comes from the phone's name (`Galaxy S25` → `galaxy-s25`; a second one of that name gets
-  `galaxy-s25-2`). It uses `default_profile`, or the profile `elamond pair --profile` names.
+- Its id comes from the phone's name (`Pixel 9` → `pixel-9`; a second one of that name gets
+  `pixel-9-2`). It uses `default_profile`, or the profile `elamond pair --profile` names.
 - **To change one phone,** add keys to its table: `theme = "light"`, `dashboards = [...]`. The phone
   follows within seconds, with its screen open. To change every phone, change the profile they use.
 - The service only adds tables, takes them out and writes the lines above them. Your keys and
   comments stay.
 - **Pairing again keeps it.** The same phone paired again (a new QR code, another address) keeps its
   table: the app proves it's the same phone, and `elamond pair` says so when it asks. A phone that
-  was reset or unpaired is offered the table a phone of its name left: *A phone named "Galaxy S25"
-  had the profile galaxy-s25. Give it to this one?*
+  was reset or unpaired is offered the table a phone of its name left: *A phone named "Pixel 9"
+  had the profile pixel-9. Give it to this one?*
 - **Unpairing.** `elamond revoke` takes the table out when it's as pairing wrote it and nothing else
   uses it. *Forget computer* in the app always keeps it, with an `# Unpaired` note, for the phone to
   get back.

@@ -27,8 +27,8 @@ pub fn path(place: &Place) -> PathBuf {
 	place.dropins().join(FILE)
 }
 
-/// The id of a phone named `name`: its letters and digits of `a-z` and `0-9` (`Galaxy S25` →
-/// `galaxy-s25`), anything else between them one `-`; `phone` when nothing is left. One `taken`
+/// The id of a phone named `name`: its letters and digits of `a-z` and `0-9` (`Pixel 9` →
+/// `pixel-9`), anything else between them one `-`; `phone` when nothing is left. One `taken`
 /// already gets `-2`, `-3`…
 pub fn id_for(name: &str, taken: &BTreeSet<String>) -> String {
 	let mut base = String::new();
@@ -485,15 +485,15 @@ mod tests {
 	#[test]
 	fn ids_from_names() {
 		let none = BTreeSet::new();
-		assert_eq!(id_for("Galaxy S25", &none), "galaxy-s25");
-		assert_eq!(id_for("  Pixel 9 (work)  ", &none), "pixel-9-work");
+		assert_eq!(id_for("Pixel 9", &none), "pixel-9");
+		assert_eq!(id_for("  Pixel 8 (work)  ", &none), "pixel-8-work");
 		assert_eq!(id_for("Телефон", &none), "phone");
 		assert_eq!(id_for("Mi Телефон 2", &none), "mi-2");
 		assert_eq!(id_for("Phone", &none), "phone");
 		let long = id_for(&"Ab".repeat(40), &none);
 		assert_eq!(long.len(), 32);
-		let taken: BTreeSet<String> = ["galaxy-s25".to_string(), "galaxy-s25-2".into(), long.clone()].into();
-		assert_eq!(id_for("Galaxy S25", &taken), "galaxy-s25-3");
+		let taken: BTreeSet<String> = ["pixel-9".to_string(), "pixel-9-2".into(), long.clone()].into();
+		assert_eq!(id_for("Pixel 9", &taken), "pixel-9-3");
 		let again = id_for(&"Ab".repeat(40), &taken);
 		assert!(again.len() <= 32 && again.ends_with("-2") && settings::is_id(&again), "{again}");
 	}
@@ -502,30 +502,30 @@ mod tests {
 	fn pairing_adds_a_table_and_the_name_repeats() {
 		let place = scratch();
 		settings(&place, OWNER);
-		let a = add(&place, "Galaxy S25", Some("owner"), "0123abcd", AT).unwrap();
-		let b = add(&place, "Pixel 9", None, "4567cdef", AT).unwrap();
-		let c = add(&place, "galaxy s25", Some("gone"), "89ab0123", AT).unwrap();
-		assert_eq!((a.as_str(), b.as_str(), c.as_str()), ("galaxy-s25", "pixel-9", "galaxy-s25-2"));
+		let a = add(&place, "Pixel 9", Some("owner"), "0123abcd", AT).unwrap();
+		let b = add(&place, "Pixel 8", None, "4567cdef", AT).unwrap();
+		let c = add(&place, "pixel 9", Some("gone"), "89ab0123", AT).unwrap();
+		assert_eq!((a.as_str(), b.as_str(), c.as_str()), ("pixel-9", "pixel-8", "pixel-9-2"));
 		assert_eq!(
 			phones(&place),
 			"# Profiles of the paired phones, one each: elamond pair adds them (docs/config.md#phones).\n\
 			 # Change how a phone looks here, key by key; `use` is the profile it starts from.\n\
 			 \n\
-			 # Galaxy S25, paired 2026-11-12 (0123abcd)\n\
-			 [profiles.galaxy-s25]\nname = \"Galaxy S25\"\nuse = \"owner\"\n\
+			 # Pixel 9, paired 2026-11-12 (0123abcd)\n\
+			 [profiles.pixel-9]\nname = \"Pixel 9\"\nuse = \"owner\"\n\
 			 \n\
-			 # Pixel 9, paired 2026-11-12 (4567cdef)\n\
-			 [profiles.pixel-9]\nname = \"Pixel 9\"\nuse = \"default\"\n\
+			 # Pixel 8, paired 2026-11-12 (4567cdef)\n\
+			 [profiles.pixel-8]\nname = \"Pixel 8\"\nuse = \"default\"\n\
 			 \n\
-			 # galaxy s25, paired 2026-11-12 (89ab0123)\n\
-			 [profiles.galaxy-s25-2]\nname = \"galaxy s25\"\n"
+			 # pixel 9, paired 2026-11-12 (89ab0123)\n\
+			 [profiles.pixel-9-2]\nname = \"pixel 9\"\n"
 		);
 		use std::os::unix::fs::PermissionsExt;
 		assert_eq!(fs::metadata(path(&place)).unwrap().permissions().mode() & 0o777, 0o600);
 		// The settings read it: the phone's table starts from owner.
 		let config = place.load().unwrap();
-		assert_eq!(config.profile("galaxy-s25").theme, "dark");
-		assert_eq!((config.profile_sources["galaxy-s25"].file.as_str(), config.profile_sources["galaxy-s25"].line), ("elamond.d/phones.toml", 5));
+		assert_eq!(config.profile("pixel-9").theme, "dark");
+		assert_eq!((config.profile_sources["pixel-9"].file.as_str(), config.profile_sources["pixel-9"].line), ("elamond.d/phones.toml", 5));
 		// An id the settings have elsewhere is taken too.
 		assert_eq!(add(&place, "Owner", None, "cdef0123", AT).unwrap(), "owner-2");
 		fs::remove_dir_all(&place.dir).unwrap();
@@ -540,17 +540,17 @@ mod tests {
 		let elsewhere = place.dir.join("elsewhere.toml");
 		fs::write(&elsewhere, "# mine\n").unwrap();
 		std::os::unix::fs::symlink(&elsewhere, path(&place)).unwrap();
-		let e = add(&place, "Galaxy S25", None, "0123abcd", AT).unwrap_err();
+		let e = add(&place, "Pixel 9", None, "0123abcd", AT).unwrap_err();
 		assert!(e.contains("is a link"), "{e}");
 		assert_eq!(fs::read_to_string(&elsewhere).unwrap(), "# mine\n");
 		fs::remove_file(path(&place)).unwrap();
 		// Settings with a mistake: a table wouldn't make them parse.
 		fs::write(place.dropins().join("broken.toml"), "[dashboards.x]\nicon = \"overview\"\n").unwrap();
-		let e = add(&place, "Galaxy S25", None, "0123abcd", AT).unwrap_err();
+		let e = add(&place, "Pixel 9", None, "0123abcd", AT).unwrap_err();
 		assert!(e.contains("mistakes"), "{e}");
 		assert!(!path(&place).exists());
 		// Pairing goes on without a table, with the profile it was to use.
-		let (given, notes) = give(&place, &[], None, None, Some("owner"), "Galaxy S25", "0123abcd", AT);
+		let (given, notes) = give(&place, &[], None, None, Some("owner"), "Pixel 9", "0123abcd", AT);
 		assert_eq!(given, Profiles { profile: Some("owner".into()), own: None });
 		assert!(notes[0].starts_with("no profile of its own: the settings would have mistakes"), "{notes:?}");
 		fs::remove_dir_all(&place.dir).unwrap();
@@ -560,28 +560,28 @@ mod tests {
 	fn check_names_the_tables_no_phone_has() {
 		let place = scratch();
 		settings(&place, OWNER);
-		let a = add(&place, "Galaxy S25", Some("owner"), "0123abcd", AT).unwrap();
-		let b = add(&place, "Pixel 9", None, "4567cdef", AT).unwrap();
+		let a = add(&place, "Pixel 9", Some("owner"), "0123abcd", AT).unwrap();
+		let b = add(&place, "Pixel 8", None, "4567cdef", AT).unwrap();
 		let c = add(&place, "Tab", None, "89ab0123", AT).unwrap();
 		let w = add(&place, "Watch", None, "cdef0123", AT).unwrap();
-		let galaxy = client("0123abcd", "Galaxy S25", Some(&a), Some(&a));
+		let nine = client("0123abcd", "Pixel 9", Some(&a), Some(&a));
 		// Another phone has the watch's as its profile; a profile uses the tablet's.
 		let other = client("01234567", "Other", None, Some(&w));
 		fs::write(place.dropins().join("uses.toml"), format!("[profiles.family]\nuse = \"{c}\"\n")).unwrap();
-		// Pixel 9 forgot the computer the next day: its table stays, noted.
-		let pixel = client("4567cdef", "Pixel 9", Some(&b), Some(&b));
-		let said = release(&place, &pixel, std::slice::from_ref(&galaxy), AT + 86_400, true).unwrap();
+		// Pixel 8 forgot the computer the next day: its table stays, noted.
+		let pixel = client("4567cdef", "Pixel 8", Some(&b), Some(&b));
+		let said = release(&place, &pixel, std::slice::from_ref(&nine), AT + 86_400, true).unwrap();
 		assert!(said.contains("stays") && said.contains("unpaired itself"), "{said}");
 		let config = place.load().unwrap();
-		let warned = unowned_tables(&place, &[galaxy.clone(), other], &config);
+		let warned = unowned_tables(&place, &[nine.clone(), other], &config);
 		assert_eq!(
 			warned,
-			["elamond.d/phones.toml: [profiles.pixel-9] is no paired phone's (unpaired 2026-11-13): elamond pair offers it to a phone named \"Pixel 9\", or take it out"]
+			["elamond.d/phones.toml: [profiles.pixel-8] is no paired phone's (unpaired 2026-11-13): elamond pair offers it to a phone named \"Pixel 8\", or take it out"]
 				.map(|w| w.replace("elamond.d/phones.toml", &store::shown(&path(&place))))
 		);
 		// The one pairing by that name takes it, and then it is no longer named.
-		let paired = client("89abcdef", "Pixel 9", Some(&b), Some(&b));
-		assert!(unowned_tables(&place, &[galaxy, paired], &config).iter().all(|w| !w.contains("pixel-9")));
+		let paired = client("89abcdef", "Pixel 8", Some(&b), Some(&b));
+		assert!(unowned_tables(&place, &[nine, paired], &config).iter().all(|w| !w.contains("pixel-8")));
 		fs::remove_dir_all(&place.dir).unwrap();
 	}
 
@@ -589,21 +589,21 @@ mod tests {
 	fn the_same_phone_paired_again_keeps_its_table() {
 		let place = scratch();
 		settings(&place, OWNER);
-		let own = add(&place, "Galaxy S25", Some("owner"), "0123abcd", AT).unwrap();
-		let old = client("0123abcd", "Galaxy S25", Some(&own), Some("owner"));
-		let (given, notes) = give(&place, &[], Some(&old), None, None, "Galaxy S25", "89ab0123", AT + 86_400);
+		let own = add(&place, "Pixel 9", Some("owner"), "0123abcd", AT).unwrap();
+		let old = client("0123abcd", "Pixel 9", Some(&own), Some("owner"));
+		let (given, notes) = give(&place, &[], Some(&old), None, None, "Pixel 9", "89ab0123", AT + 86_400);
 		assert_eq!(given, Profiles { profile: Some("owner".into()), own: Some(own.clone()) });
 		assert!(notes.is_empty(), "{notes:?}");
 		// Its line says which phone has it now.
 		let text = phones(&place);
-		assert!(text.contains("# Galaxy S25, paired 2026-11-13 (89ab0123)\n[profiles.galaxy-s25]") && !text.contains("0123abcd"), "{text}");
+		assert!(text.contains("# Pixel 9, paired 2026-11-13 (89ab0123)\n[profiles.pixel-9]") && !text.contains("0123abcd"), "{text}");
 		// With --profile: that profile decides, and the old table goes as revoking would take it.
-		let again = client("89ab0123", "Galaxy S25", Some(&own), Some(&own));
-		let (given, notes) = give(&place, &[], Some(&again), None, Some("default"), "Galaxy S25", "cdef4567", AT);
-		assert_eq!(given, Profiles { profile: Some("galaxy-s25-2".into()), own: Some("galaxy-s25-2".into()) });
-		assert!(notes[0].contains("galaxy-s25 is taken out"), "{notes:?}");
+		let again = client("89ab0123", "Pixel 9", Some(&own), Some(&own));
+		let (given, notes) = give(&place, &[], Some(&again), None, Some("default"), "Pixel 9", "cdef4567", AT);
+		assert_eq!(given, Profiles { profile: Some("pixel-9-2".into()), own: Some("pixel-9-2".into()) });
+		assert!(notes[0].contains("pixel-9 is taken out"), "{notes:?}");
 		let text = phones(&place);
-		assert!(!text.contains("[profiles.galaxy-s25]\n") && text.contains("[profiles.galaxy-s25-2]\nname = \"Galaxy S25\"\nuse = \"default\"\n"), "{text}");
+		assert!(!text.contains("[profiles.pixel-9]\n") && text.contains("[profiles.pixel-9-2]\nname = \"Pixel 9\"\nuse = \"default\"\n"), "{text}");
 		// The file's header stays, above the table that is left.
 		assert!(text.starts_with(HEADER), "{text}");
 		fs::remove_dir_all(&place.dir).unwrap();
@@ -613,21 +613,21 @@ mod tests {
 	fn unpairing_takes_an_untouched_table_out_and_keeps_one_changed_or_used() {
 		let place = scratch();
 		settings(&place, OWNER);
-		let a = add(&place, "Galaxy S25", Some("owner"), "0123abcd", AT).unwrap();
-		let b = add(&place, "Pixel 9", None, "4567cdef", AT).unwrap();
+		let a = add(&place, "Pixel 9", Some("owner"), "0123abcd", AT).unwrap();
+		let b = add(&place, "Pixel 8", None, "4567cdef", AT).unwrap();
 		let c = add(&place, "Tab", None, "89ab0123", AT).unwrap();
 		let d = add(&place, "Watch", None, "cdef4567", AT).unwrap();
 		// b changed by hand, c used by another profile, d another phone's profile.
-		let text = phones(&place).replace("name = \"Pixel 9\"\n", "name = \"Pixel 9\"\ntheme = \"light\"\n");
+		let text = phones(&place).replace("name = \"Pixel 8\"\n", "name = \"Pixel 8\"\ntheme = \"light\"\n");
 		fs::write(path(&place), text + "\n[profiles.kids]\nuse = \"tab\"\n").unwrap();
 		let watch = client("cdef4567", "Watch", Some(&d), Some(&d));
 		let other = client("01234567", "Other", None, Some(&d));
 		let remaining = [other.clone()];
 		let gone = |id: &str, name: &str, own: &str| client(id, name, Some(own), Some(own));
 
-		let said = release(&place, &gone("0123abcd", "Galaxy S25", &a), &remaining, AT, false).unwrap();
-		assert!(said.contains("galaxy-s25 is taken out"), "{said}");
-		let said = release(&place, &gone("4567cdef", "Pixel 9", &b), &remaining, AT, false).unwrap();
+		let said = release(&place, &gone("0123abcd", "Pixel 9", &a), &remaining, AT, false).unwrap();
+		assert!(said.contains("pixel-9 is taken out"), "{said}");
+		let said = release(&place, &gone("4567cdef", "Pixel 8", &b), &remaining, AT, false).unwrap();
 		assert!(said.contains("stays") && said.contains("changed since pairing"), "{said}");
 		let said = release(&place, &gone("89ab0123", "Tab", &c), &remaining, AT, false).unwrap();
 		assert!(said.contains("kids uses it"), "{said}");
@@ -635,26 +635,26 @@ mod tests {
 		assert!(said.contains("\"Other\" (01234567) has it as its profile"), "{said}");
 
 		let text = phones(&place);
-		assert!(text.starts_with(HEADER) && !text.contains("galaxy-s25"), "{text}");
+		assert!(text.starts_with(HEADER) && !text.contains("pixel-9"), "{text}");
 		assert!(
 			text.contains(
-				"# Pixel 9, paired 2026-11-12 (4567cdef)\n# Unpaired 2026-11-12; kept for a phone paired again (elamond pair offers it to one named \"Pixel 9\").\n[profiles.pixel-9]"
+				"# Pixel 8, paired 2026-11-12 (4567cdef)\n# Unpaired 2026-11-12; kept for a phone paired again (elamond pair offers it to one named \"Pixel 8\").\n[profiles.pixel-8]"
 			),
 			"{text}"
 		);
 		// Kept live: the settings still read them, and a phone of the name is offered one.
 		let config = place.load().unwrap();
-		assert!(config.profiles.contains_key("pixel-9") && config.profiles.contains_key("tab"));
-		assert_eq!(unowned_named(&place, "PIXEL 9", &remaining).as_deref(), Some("pixel-9"));
+		assert!(config.profiles.contains_key("pixel-8") && config.profiles.contains_key("tab"));
+		assert_eq!(unowned_named(&place, "PIXEL 8", &remaining).as_deref(), Some("pixel-8"));
 		assert_eq!(unowned_named(&place, "Watch", &[watch]), None);
 		// Given to it, the note gives way to the line of the phone that has it now.
-		let (given, _) = give(&place, &remaining, None, Some("pixel-9"), None, "Pixel 9", "aaaa0000", AT);
-		assert_eq!(given.own.as_deref(), Some("pixel-9"));
+		let (given, _) = give(&place, &remaining, None, Some("pixel-8"), None, "Pixel 8", "aaaa0000", AT);
+		assert_eq!(given.own.as_deref(), Some("pixel-8"));
 		let text = phones(&place);
-		assert!(text.contains("\n# Pixel 9, paired 2026-11-12 (aaaa0000)\n[profiles.pixel-9]") && !text.contains("offers it to one named \"Pixel 9\""), "{text}");
+		assert!(text.contains("\n# Pixel 8, paired 2026-11-12 (aaaa0000)\n[profiles.pixel-8]") && !text.contains("offers it to one named \"Pixel 8\""), "{text}");
 		// A table offered that someone took meanwhile isn't given twice.
-		let (given, _) = give(&place, &[client("aaaa0000", "Pixel 9", Some("pixel-9"), None)], None, Some("pixel-9"), None, "Pixel 9", "bbbb0000", AT);
-		assert_eq!(given.own.as_deref(), Some("pixel-9-2"));
+		let (given, _) = give(&place, &[client("aaaa0000", "Pixel 8", Some("pixel-8"), None)], None, Some("pixel-8"), None, "Pixel 8", "bbbb0000", AT);
+		assert_eq!(given.own.as_deref(), Some("pixel-8-2"));
 		fs::remove_dir_all(&place.dir).unwrap();
 	}
 
@@ -662,14 +662,14 @@ mod tests {
 	fn a_table_named_in_pair_profile_that_no_phone_has_is_taken_as_it_is() {
 		let place = scratch();
 		settings(&place, OWNER);
-		let a = add(&place, "Galaxy S25", Some("owner"), "0123abcd", AT).unwrap();
+		let a = add(&place, "Pixel 9", Some("owner"), "0123abcd", AT).unwrap();
 		let (given, _) = give(&place, &[], None, None, Some(&a), "New phone", "4567cdef", AT);
-		assert_eq!(given.own.as_deref(), Some("galaxy-s25"));
+		assert_eq!(given.own.as_deref(), Some("pixel-9"));
 		// One a phone has: a new table using it.
 		let has = [client("4567cdef", "New phone", Some(&a), Some(&a))];
 		let (given, _) = give(&place, &has, None, None, Some(&a), "Third", "89ab0123", AT);
 		assert_eq!(given.own.as_deref(), Some("third"));
-		assert_eq!(place.load().unwrap().profiles["third"].base.as_deref(), Some("galaxy-s25"));
+		assert_eq!(place.load().unwrap().profiles["third"].base.as_deref(), Some("pixel-9"));
 		fs::remove_dir_all(&place.dir).unwrap();
 	}
 }

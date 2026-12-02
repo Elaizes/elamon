@@ -296,7 +296,7 @@ const FEATURES: [&str; 6] = ["displays", "media", "power", "power_profiles", "pr
 
 #[test]
 fn paired() {
-	let body = paired_body("token", "0123abcd", "0123456789abcdef0123456789abcdef", "fixture", Role::Admin, "galaxy-s25", &endpoints());
+	let body = paired_body("token", "0123abcd", "0123456789abcdef0123456789abcdef", "fixture", Role::Admin, "pixel-9", &endpoints());
 	check_compact("pair", &body);
 }
 
@@ -481,7 +481,7 @@ fn requests() {
 		assert!(crate::stream::sorts_by(&ui, table, field.as_deref()), "{table} by {field:?}");
 	}
 	let pair: crate::server::PairRequest = serde_json::from_slice(&read("pair-request.json")).unwrap();
-	assert_eq!((pair.code.as_str(), pair.device.as_str()), ("123456", "Galaxy S25"));
+	assert_eq!((pair.code.as_str(), pair.device.as_str()), ("123456", "Pixel 9"));
 	assert_eq!(pair.previous, Some(crate::server::Previous { client_id: "0123abcd".into(), token: "token".into() }));
 	let request: crate::control::ActionRequest = serde_json::from_slice(&read("action-request.json")).unwrap();
 	let mode = ui.actions.iter().find(|a| a.id == "mode").unwrap();

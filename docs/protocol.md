@@ -353,7 +353,7 @@ that computer, never to one it is still to trust. With the right code, a `previo
 that entry's makes the new entry take the old one's own profile (its table in phones.toml, and the
 profile it had), and unpairs the old entry once the new one is added: it is the same phone, whose
 old token the app drops. The person at `elamond pair` is told so in its question
-(`It replaces "Galaxy S25" (0123abcd) and keeps its profile galaxy-s25.`). The role is still the one
+(`It replaces "Pixel 9" (0123abcd) and keeps its profile pixel-9.`). The role is still the one
 `elamond pair` gives, never the old entry's; `elamond pair --profile` still decides, when given. A
 `previous` that proves nothing (an entry not paired, a token not its own) changes nothing, and the
 pairing goes on as without it: no profile is taken and nothing unpaired. Without a `previous`, a
@@ -558,7 +558,7 @@ goes. Query: `widgets`, the widget types the client draws, comma-separated
                "endpoints": ["192.0.2.10", "100.64.0.7", "desk.example.net"] },
   "role": "admin",
   "control": { "enabled": true, "off_reason": null },
-  "profile": { "id": "galaxy-s25", "name": "Galaxy S25", "theme": "dark", "pure_black": true, "animations": true,
+  "profile": { "id": "pixel-9", "name": "Pixel 9", "theme": "dark", "pure_black": true, "animations": true,
                "interval_ms": 1000, "fahrenheit": false, "network_bits": false, "confirm_actions": true,
                "unlock": { "for": ["power", "signal", "actions", "units"], "grace": "every_time" },
                "android": { "dynamic_color": true, "blur": true, "haptics": true, "keep_screen_on": false },

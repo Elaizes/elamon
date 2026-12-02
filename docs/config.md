@@ -140,27 +140,27 @@ phone's table changes how that phone looks, at once; `use` names the profile it 
 # Profiles of the paired phones, one each: elamond pair adds them (docs/config.md#phones).
 # Change how a phone looks here, key by key; `use` is the profile it starts from.
 
-# Galaxy S25, paired 2026-11-12 (0123abcd)
-[profiles.galaxy-s25]
-name = "Galaxy S25"
+# Pixel 9, paired 2026-11-12 (0123abcd)
+[profiles.pixel-9]
+name = "Pixel 9"
 use = "owner"
 theme = "dark"
 
-# Pixel 9, paired 2026-11-12 (4567cdef)
-[profiles.pixel-9]
-name = "Pixel 9"
+# Pixel 8, paired 2026-11-12 (4567cdef)
+[profiles.pixel-8]
+name = "Pixel 8"
 use = "default"
 ```
 
 | when | phones.toml |
 |---|---|
-| `elamond pair` | a table for the phone, its id from the phone's name (`Galaxy S25` → `galaxy-s25`; one taken already gets `-2`, `-3`…; a name without a letter or digit of `a-z`, `0-9` → `phone`), with `name` (the phone's) and `use`: the profile `--profile` names, or `default_profile`; a comment above says which phone it is. The phone's entry among the paired ones (`elamond clients`) has it as its profile. |
+| `elamond pair` | a table for the phone, its id from the phone's name (`Pixel 9` → `pixel-9`; one taken already gets `-2`, `-3`…; a name without a letter or digit of `a-z`, `0-9` → `phone`), with `name` (the phone's) and `use`: the profile `--profile` names, or `default_profile`; a comment above says which phone it is. The phone's entry among the paired ones (`elamond clients`) has it as its profile. |
 | `elamond pair --profile ID`, ID a phone's table that no paired phone has | the phone takes that table as its own, as it is, instead of a new one |
 | the same phone pairs again, with its key still good | the new entry takes the table the old one had, and the old entry is unpaired: the app shows its key to the service ([protocol](protocol.md#post-apiv1pair-no-token)) |
 | a phone pairs whose key is gone (the phone was reset, or its entry unpaired), and an unpaired phone of the same name had a table | `elamond pair` asks whether to give that table to it; `--yes` gives it none by name, nor does `--profile`, which decides |
 | a phone on Elamon 0.6.1 gets a key of its own after Import pairings | a table for it, using the profile of the phone the key came from |
 | `elamond revoke` | the phone's table goes when it is as pairing wrote it (`name` and `use` alone) and nothing else has it: no profile uses it, it isn't `default_profile`, no other phone has it as its profile; otherwise it stays, with a note, for a phone paired again to take |
-| the phone forgets the computer (*Forget computer* in the app, [`unpair`](protocol.md#post-apiv1unpair)) | its entry is unpaired, and its table stays, always, with a note above it (`# Unpaired 2026-11-15; kept for a phone paired again (elamond pair offers it to one named "Galaxy S25").`): paired again, the phone is offered it by name |
+| the phone forgets the computer (*Forget computer* in the app, [`unpair`](protocol.md#post-apiv1unpair)) | its entry is unpaired, and its table stays, always, with a note above it (`# Unpaired 2026-11-15; kept for a phone paired again (elamond pair offers it to one named "Pixel 9").`): paired again, the phone is offered it by name |
 
 `elamond check` names each table of phones.toml that no paired phone has as its own: when it was
 unpaired (from its note), and that `elamond pair` offers it to a phone of the same name, or that it
