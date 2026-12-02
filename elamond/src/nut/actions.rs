@@ -50,6 +50,9 @@ fn outlet_of(cmd: &str) -> Option<(u32, &str)> {
 /// asked as any action is.
 pub fn typed(src: &NutSource, cmd: &str) -> bool {
 	match outlet_of(cmd) {
+		// `outlet.0` is all of them, as NUT has it: as the station's own command, and as a critical
+		// outlet's when one is (G159).
+		Some((0, what)) => dangerous(what) || (what != "load.on" && src.outlets.keys().filter_map(|k| k.parse().ok()).any(|n| src.critical(n))),
 		Some((n, what)) => src.critical(n) && what != "load.on",
 		None => dangerous(cmd),
 	}
@@ -350,6 +353,8 @@ pub mod tests {
 		}
 		// Not an outlet's number: counted as a whole station's.
 		assert!(typed(&eco, "outlet.x.load.off") && typed(&eco, "outlet.99999999999.load.off"));
+		// Outlet 0 is every outlet (G159).
+		assert!(typed(&eco, "outlet.0.load.off") && typed(&eco, "outlet.0.load.cycle") && !typed(&eco, "outlet.0.load.on"));
 		let plain = src("[sources.eco]\nkind = \"nut\"\nups = \"ups\"\n");
 		assert!(!typed(&plain, "outlet.1.load.off") && typed(&plain, "load.off"));
 	}
