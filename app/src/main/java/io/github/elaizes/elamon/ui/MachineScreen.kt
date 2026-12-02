@@ -135,7 +135,10 @@ fun MachineScreen(
 	var confirmForget by rememberSaveable { mutableStateOf(false) }
 	val haze = remember { HazeState() }
 	val snackbar = remember { SnackbarHostState() }
-	val lists = kept.lists
+	// The lists' states are this screen's own; how far each was scrolled is kept as the screen
+	// leaves, for when it shows again (A141, A160).
+	val lists = remember { mutableMapOf<OnScreen, LazyListState>() }
+	DisposableEffect(kept) { onDispose { kept.keep(lists) } }
 	val shapes = remember { Kept() }
 	val folds = remember(machine.id) { Folds(Settings.get(ctx), machine.id) }
 	val tables = kept.tables
@@ -187,7 +190,7 @@ fun MachineScreen(
 	// a notice the bar is the computer's, and Back leaves it.
 	val page = pageShown(current, shownPages, turnedAway)
 	BackHandler(enabled = page != null) { pages = shownPages.dropLast(1) }
-	val currentList = lists.getOrPut(OnScreen(current ?: "", page != null)) { LazyListState() }
+	val currentList = lists.getOrPut(OnScreen(current ?: "", page != null)) { kept.listAt(OnScreen(current ?: "", page != null)) }
 	val collapsed = rememberCollapsed(currentList)
 	val haptics = LocalHapticFeedback.current
 	val launcher = ui?.let {
@@ -294,7 +297,7 @@ fun MachineScreen(
 							label = "dashboard",
 						) { shown ->
 							val (d, isPage) = shown
-							val list = lists.getOrPut(shown) { LazyListState() }
+							val list = lists.getOrPut(shown) { kept.listAt(shown) }
 							val scope = DashScope(
 								machine.id, ui, d, state.data[d]?.widgets.orEmpty(), vm, state, name,
 								open = { target -> if (target != d && ui.dashboard(target) != null) pages = shownPages + target },
@@ -415,8 +418,19 @@ class MachineDialogs : ViewModel() {
 	val tab = mutableStateOf<String?>(null)
 	/** The pages open over the tab, the last on top. */
 	val pages = mutableStateOf(listOf<String>())
-	/** How far each list on screen is scrolled. */
-	internal val lists = mutableMapOf<OnScreen, LazyListState>()
+	/**
+	 * How far each list was scrolled as the screen left it: the first item and its offset, not the
+	 * lists' states, which hold on to the activity they were last drawn in (A160).
+	 */
+	private val scrolled = mutableMapOf<OnScreen, Pair<Int, Int>>()
+
+	/** A list's state where it was left, or at its top. */
+	internal fun listAt(k: OnScreen): LazyListState = scrolled[k]?.let { (i, o) -> LazyListState(i, o) } ?: LazyListState()
+
+	/** Where each of [lists] is scrolled, as the screen leaves. */
+	internal fun keep(lists: Map<OnScreen, LazyListState>) {
+		for ((k, s) in lists) scrolled[k] = s.firstVisibleItemIndex to s.firstVisibleItemScrollOffset
+	}
 	private var started = false
 
 	/** The tab the screen starts on, the first time only: [last], the one this computer showed last. */
