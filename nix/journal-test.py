@@ -2,6 +2,7 @@
 # Every request says which app it is, and which widget types it draws, as the 0.8 app does.
 APP = "-H 'Elamon-Client: android/0.8.0'"
 WIDGETS = "value,gauge,meter,status,graph,list,bars,table,button,toggle,select,slider,text,group,media,timeline,log"
+UI = f"/api/v1/ui?widgets={WIDGETS}"
 
 machine.wait_for_unit("multi-user.target")
 machine.wait_for_unit("token-echo.service")

@@ -3,6 +3,7 @@ import base64
 # Every request says which app it is, and which widget types it draws, as the 0.7 app does.
 APP = "-H 'Elamon-Client: android/0.7.0'"
 WIDGETS = "value,gauge,meter,status,graph,list,bars,table,button,toggle,select,slider,text,group,media,timeline"
+UI = f"/api/v1/ui?widgets={WIDGETS}"
 
 machine.wait_for_unit("multi-user.target")
 machine.wait_for_unit("nutflow.service")

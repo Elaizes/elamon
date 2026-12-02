@@ -3,6 +3,7 @@ import re
 # Every request says which app it is, and which widget types it draws, as the 0.9 app does.
 APP = "-H 'Elamon-Client: android/0.9.0'"
 WIDGETS = "value,gauge,meter,status,graph,list,bars,table,button,toggle,select,slider,text,group,media,timeline,log"
+UI = f"/api/v1/ui?widgets={WIDGETS}"
 DONE = (200, {"ok": True, "output": "done"})
 
 machine.wait_for_unit("multi-user.target")

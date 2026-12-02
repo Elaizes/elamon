@@ -1,5 +1,5 @@
 # What the VM tests of the service's API share: put before each one's own script (flake.nix), whose
-# `APP` (the app a request says it is), `WIDGETS` (the types it draws; none: unsaid) and `AS_ALICE`
+# `APP` (the app a request says it is), `UI` (the address of its `ui`, with the types it draws) and `AS_ALICE`
 # (systemd-run's options to run as the user) these use.
 import json
 
@@ -15,7 +15,7 @@ def call(method, path, auth="", body=None):
 	return int(status), json.loads(text) if text.strip() else None
 
 def ui(auth):
-	status, doc = call("GET", f"/api/v1/ui?widgets={WIDGETS}" if WIDGETS else "/api/v1/ui", auth)
+	status, doc = call("GET", UI, auth)
 	assert status == 200, (status, doc)
 	return doc
 

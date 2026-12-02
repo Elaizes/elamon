@@ -4,7 +4,8 @@ machine.wait_for_unit("multi-user.target")
 
 # Every request says which app it is, as the app does.
 APP = "-H 'Elamon-Client: android/0.6.0'"
-WIDGETS = ""
+# The ui as an app that names no widget types asks for it.
+UI = "/api/v1/ui"
 
 # Journal checks count with grep -c, which reads all journalctl writes: grep -q would stop at a
 # match and journalctl, cut off mid-write, fail the pipe.
@@ -224,10 +225,10 @@ with subtest("elamond clients role takes effect at once, and the log shows what 
 	assert doc["role"] == "monitor" and doc["actions"] == [] and "processes" in doc["tabs"], doc
 	assert call("POST", "/api/v1/actions/greet", glance, {"params": {"who": "nix"}}) == (403, {"error": "not_allowed"})
 	rows = activity(glance, ("Glance phone", "action Greet nix", "not_allowed"))
-	seen = {(r.get("phone"), r["what"], r["result"]) for r in rows}
-	assert ("Test phone", "action Greet nix", "control_disabled") in seen, rows
-	assert ("Test phone", "action Greet nix", "ok") in seen, rows
-	assert ("Test phone", "action Greet world", "control_disabled") in seen, rows
+	logged = {(r.get("phone"), r["what"], r["result"]) for r in rows}
+	assert ("Test phone", "action Greet nix", "control_disabled") in logged, rows
+	assert ("Test phone", "action Greet nix", "ok") in logged, rows
+	assert ("Test phone", "action Greet world", "control_disabled") in logged, rows
 	assert rows[0]["t"] >= rows[-1]["t"], rows
 	machine.succeed("journalctl _UID=1000 -o cat | grep -c '\"Glance phone\" (.*) is now monitor'")
 
