@@ -1,5 +1,4 @@
 import base64
-import json
 
 # Every request says which app it is, and which widget types it draws, as the 0.7 app does.
 APP = "-H 'Elamon-Client: android/0.7.0'"
@@ -17,31 +16,6 @@ AS_ALICE = f"--uid=alice -p Environment=HOME=/home/alice -p Environment=ELAMON_C
 # The NUT user's password, made at boot: looked for below everywhere elamond writes.
 PASSWORD = machine.succeed("cat /var/lib/secrets/nut-elamon").strip()
 assert PASSWORD.startswith("nut-") and len(PASSWORD) == 28, PASSWORD
-seen = []
-
-def call(method, path, auth="", body=None):
-	"""The status and the JSON body of a request to the service."""
-	data = f"-H 'Content-Type: application/json' -d '{json.dumps(body)}'" if body is not None else ""
-	out = machine.succeed(f"curl -sk -X {method} {APP} {auth} {data} -w '\\n%{{http_code}}' 'https://localhost:47823{path}'")
-	text, status = out.rsplit("\n", 1)
-	seen.append(text)
-	return int(status), json.loads(text) if text.strip() else None
-
-def ui(auth):
-	status, doc = call("GET", f"/api/v1/ui?widgets={WIDGETS}", auth)
-	assert status == 200, (status, doc)
-	return doc
-
-def snapshot(auth, dashboard):
-	status, snap = call("GET", f"/api/v1/snapshot?dashboard={dashboard}", auth)
-	assert status == 200 and snap["dashboard"] == dashboard, (status, snap)
-	return snap["widgets"]
-
-def act(auth, id, params, confirm_text=None):
-	body = {"params": params}
-	if confirm_text is not None:
-		body["confirm_text"] = confirm_text
-	return call("POST", f"/api/v1/actions/{id}", auth, body)
 
 def upsc(var):
 	return machine.succeed(f"upsc ups@localhost {var} 2>/dev/null").strip()
@@ -60,13 +34,6 @@ def widget(dashboard, wid):
 			return w
 		todo += w.get("widgets", [])
 	return None
-
-def pair_code(unit, *args):
-	"""Runs `elamond pair --yes` as alice in a unit of its own and returns the code it prints."""
-	machine.succeed(f"systemd-run {AS_ALICE} --unit={unit} /run/current-system/sw/bin/timeout 120 /run/current-system/sw/bin/elamond pair --yes {' '.join(args)}")
-	pattern = "'^ +[0-9]{3} [0-9]{3} *$'"
-	machine.wait_until_succeeds(f"journalctl -u {unit} -o cat | grep -Ec {pattern}", timeout=30)
-	return machine.succeed(f"journalctl -u {unit} -o cat | grep -E {pattern} | sed -n 1p | tr -d ' \\n'")
 
 def stream_lines(out):
 	"""A stream's lines, but the last when it was cut off mid-line."""

@@ -1,4 +1,3 @@
-import json
 import re
 
 # Every request says which app it is, and which widget types it draws, as the 0.9 app does.
@@ -14,24 +13,6 @@ assert ELAMON_CONFIG.startswith("/nix/store/"), ELAMON_CONFIG
 AS_ALICE = f"--uid=alice -p Environment=HOME=/home/alice -p Environment=ELAMON_CONFIG={ELAMON_CONFIG}"
 # Hyprland's own hyprctl as alice, beside her Hyprland's sockets.
 HYPRCTL = "runuser -u alice -- env XDG_RUNTIME_DIR=/run/user/1000 /run/current-system/sw/bin/hyprctl"
-
-def call(method, path, auth="", body=None):
-	"""The status and the JSON body of a request to the service."""
-	data = f"-H 'Content-Type: application/json' -d '{json.dumps(body)}'" if body is not None else ""
-	out = machine.succeed(f"curl -sk -X {method} {APP} {auth} {data} -w '\\n%{{http_code}}' 'https://localhost:47823{path}'")
-	text, status = out.rsplit("\n", 1)
-	return int(status), json.loads(text) if text.strip() else None
-
-def ui(auth):
-	status, doc = call("GET", f"/api/v1/ui?widgets={WIDGETS}", auth)
-	assert status == 200, (status, doc)
-	return doc
-
-def act(auth, id, params, confirm_text=None):
-	body = {"params": params}
-	if confirm_text is not None:
-		body["confirm_text"] = confirm_text
-	return call("POST", f"/api/v1/actions/{id}", auth, body)
 
 def actions(doc):
 	"""The monitors' actions a ui offers, by id, in its order."""

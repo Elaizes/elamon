@@ -474,7 +474,7 @@
 					users.groups.greeter = { };
 					environment.systemPackages = [ pkgs.curl pkgs.jq pkgs.openssl ];
 				};
-				testScript = builtins.readFile ./nix/module-test.py;
+				testScript = builtins.readFile ./nix/common.py + builtins.readFile ./nix/module-test.py;
 			};
 
 			# A widget with an address no computer has, in the module's settings: the settings fail to
@@ -563,7 +563,7 @@
 					users.users.alice = { isNormalUser = true; uid = 1000; linger = true; };
 					environment.systemPackages = [ pkgs.curl pkgs.jq pkgs.nut ];
 				};
-				testScript = builtins.readFile ./nix/ups-test.py;
+				testScript = builtins.readFile ./nix/common.py + builtins.readFile ./nix/ups-test.py;
 			};
 
 			# elamond with sources of its own and the journal, on one machine: a command's, a file's and a
@@ -620,7 +620,7 @@
 					users.users.alice = { isNormalUser = true; uid = 1000; linger = true; };
 					environment.systemPackages = [ pkgs.curl pkgs.jq pkgs.procps pkgs.util-linux ];
 				};
-				testScript = builtins.readFile ./nix/journal-test.py;
+				testScript = builtins.readFile ./nix/common.py + builtins.readFile ./nix/journal-test.py;
 			};
 
 			# elamond's events on one machine, sent to a mock ntfy on loopback that writes down each
@@ -780,7 +780,7 @@
 					users.users.alice = { isNormalUser = true; uid = 1000; linger = true; };
 					environment.systemPackages = [ pkgs.curl pkgs.jq pkgs.hyprland ];
 				};
-				testScript = builtins.readFile ./nix/displays-test.py;
+				testScript = builtins.readFile ./nix/common.py + builtins.readFile ./nix/displays-test.py;
 			};
 
 			# elamond's web page and admin API on one machine: the page with the headers that keep it to

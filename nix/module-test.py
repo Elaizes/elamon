@@ -1,10 +1,10 @@
-import json
 import re
 
 machine.wait_for_unit("multi-user.target")
 
 # Every request says which app it is, as the app does.
 APP = "-H 'Elamon-Client: android/0.6.0'"
+WIDGETS = ""
 
 # Journal checks count with grep -c, which reads all journalctl writes: grep -q would stop at a
 # match and journalctl, cut off mid-write, fail the pipe.
@@ -13,18 +13,6 @@ APP = "-H 'Elamon-Client: android/0.6.0'"
 ELAMON_CONFIG = machine.succeed("grep -oh '/nix/store/[a-z0-9]*-elamond.toml' /etc/set-environment /etc/systemd/user/elamond.service | head -1").strip()
 assert ELAMON_CONFIG.startswith("/nix/store/"), ELAMON_CONFIG
 AS_ALICE = f"--uid=alice -p Environment=HOME=/home/alice -p Environment=ELAMON_CONFIG={ELAMON_CONFIG}"
-
-def call(method, path, auth="", body=None):
-	"""The status and the JSON body of a request to the service."""
-	data = f"-H 'Content-Type: application/json' -d '{json.dumps(body)}'" if body is not None else ""
-	out = machine.succeed(f"curl -sk -X {method} {APP} {auth} {data} -w '\\n%{{http_code}}' https://localhost:47823{path}")
-	text, status = out.rsplit("\n", 1)
-	return int(status), json.loads(text) if text.strip() else None
-
-def ui(auth):
-	status, doc = call("GET", "/api/v1/ui", auth)
-	assert status == 200, (status, doc)
-	return doc
 
 def activity(auth, entry):
 	"""The activity log's rows as the role of `auth` reads them, once `entry` (phone, what, result) is
@@ -37,13 +25,6 @@ def activity(auth, entry):
 		machine.sleep(1)
 	now = machine.succeed("date +%s%3N").strip()
 	raise AssertionError(f"{entry} not in the activity log; the reading is of {snap['t']}, now {now}: {rows}")
-
-def pair_code(unit, *args):
-	"""Runs `elamond pair --yes` as alice in a unit of its own and returns the code it prints."""
-	machine.succeed(f"systemd-run {AS_ALICE} --unit={unit} /run/current-system/sw/bin/timeout 120 /run/current-system/sw/bin/elamond pair --yes {' '.join(args)}")
-	pattern = "'^ +[0-9]{3} [0-9]{3} *$'"
-	machine.wait_until_succeeds(f"journalctl -u {unit} -o cat | grep -Ec {pattern}", timeout=30)
-	return machine.succeed(f"journalctl -u {unit} -o cat | grep -E {pattern} | sed -n 1p | tr -d ' \\n'")
 
 with subtest("the greeter and users not listed run no service"):
 	machine.succeed("systemctl start user@990.service user@1001.service")
