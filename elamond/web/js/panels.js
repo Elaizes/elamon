@@ -10,7 +10,7 @@ import { columns } from './layout.js';
 import { onLayout } from './arrange.js';
 import { mountFrame, tabsOf } from './shell.js';
 import { makeGrid } from './widgets/grid.js';
-import { make } from './widgets/index.js';
+import { make, TYPES } from './widgets/index.js';
 import { setLevel } from './widgets/common.js';
 import { Stream, keptAsked, offlineAfter } from './stream.js';
 import { actionRunner } from './actions.js';
@@ -19,8 +19,8 @@ import { isFingerprint, colonFingerprint, printedFingerprint } from './cert.js';
 import * as F from './format.js';
 import { intervalOf, historyMsOf, PAIR_WAIT_MS, ADOPT_MS } from './consts.js';
 
-/** Every widget type this page draws, as `ui`, the stream and a preview ask for them: keep it to the types widgets/ has. */
-export const DRAWS = 'value,gauge,meter,status,graph,list,bars,table,button,toggle,select,slider,text,group,media,timeline,log';
+/** Every widget type this page draws, as `ui`, the stream and a preview ask for them. */
+export const DRAWS = TYPES.join(',');
 
 const P = S.panels;
 
