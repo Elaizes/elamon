@@ -293,7 +293,7 @@
 								# pactl, and actions may run sudo, pkexec or what the user installed.
 								enableDefaultPath = false;
 								environment = {
-									PATH = lib.optionalString cfg.ddcutil "${pkgs.ddcutil}/bin:" + "/run/wrappers/bin:%h/.nix-profile/bin:/etc/profiles/per-user/%u/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin";
+									PATH = lib.optionalString cfg.ddcutil "${pkgs.ddcutil}/bin:" + "/run/wrappers/bin:%h/.nix-profile/bin:%h/.local/state/nix/profile/bin:/etc/profiles/per-user/%u/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin";
 									ELAMON_CONFIG = "${configFile}";
 								};
 								restartTriggers = [ configFile ];

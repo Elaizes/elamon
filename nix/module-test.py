@@ -147,7 +147,7 @@ with subtest("the unit gives the service room for its connections, and a PATH wi
 	limits = machine.succeed(f"grep 'Max open files' /proc/{pid}/limits")
 	assert limits.split()[3] == "8192", limits
 	path = machine.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ | grep ^PATH=")
-	for d in ["/run/wrappers/bin", "/etc/profiles/per-user/alice/bin", "/run/current-system/sw/bin", "/home/alice/.nix-profile/bin"]:
+	for d in ["/run/wrappers/bin", "/etc/profiles/per-user/alice/bin", "/run/current-system/sw/bin", "/home/alice/.nix-profile/bin", "/home/alice/.local/state/nix/profile/bin"]:
 		assert d in path.split("=", 1)[1].strip().split(":"), path
 
 with subtest("a link from a drop-in shows in the links table"):
