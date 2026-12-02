@@ -8,8 +8,12 @@ appId: io.github.elaizes.elamon.debug
     direction: RIGHT
     timeout: 10000
 - tapOn: "Events"
-# The page to the log's end at once: with the simulated UPS's events of a long run, the newest
-# lines are below the screen's edge. Swiped on the header, so the page moves, not the log.
+# The page to the log's end: with the simulated UPS's events of a long run, the newest
+# lines are below the screen's edge (once the log has its lines). Swiped on the header, so the
+# page moves, not the log.
+- extendedWaitUntil:
+    visible: ".*ups-.*"
+    timeout: 20000
 - swipe:
     start: 50%, 24%
     end: 50%, 6%
