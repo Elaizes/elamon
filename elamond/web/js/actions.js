@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 import { errorText } from './errors.js';
 import { S, fill } from './strings.js';
 import * as F from './format.js';
+import { chips } from './widgets/common.js';
 
 const P = S.panels;
 
@@ -253,18 +254,12 @@ function paramDialog(action, params, title) {
 		const name = p.label || p.id;
 		const named = !(params.length === 1 && name.trim().toLowerCase() === title.trim().toLowerCase());
 		if (p.kind === 'choice') {
-			const group = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': name });
-			for (const c of p.choices || []) {
-				const b = h('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(values[p.id] === c.value) }, c.label || c.value);
-				b.addEventListener('click', () => {
-					values[p.id] = c.value;
-					for (const x of group.children) x.setAttribute('aria-checked', String(x === b));
-					d.update();
-				});
-				group.append(b);
-			}
+			const group = chips(name, (p.choices || []).map((c) => ({ value: c.value, text: c.label || c.value })), /** @type {string} */ (values[p.id]), (v) => {
+				values[p.id] = v;
+				d.update();
+			});
 			if (named) body.push(h('p', { class: 'param-name' }, name));
-			body.push(group);
+			body.push(group.el);
 		} else if (p.kind === 'bool') {
 			const box = h('input', { type: 'checkbox', role: 'switch' });
 			box.checked = values[p.id] === true;

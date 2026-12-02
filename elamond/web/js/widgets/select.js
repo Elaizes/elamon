@@ -1,7 +1,7 @@
 // `select`: one of an action's choices, side by side, the one now marked: as the power profiles.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { card, captionLine, stateEnabled, captionOf } from './common.js';
+import { card, captionLine, stateEnabled, captionOf, arrowKey } from './common.js';
 import { S } from '../strings.js';
 
 /** The power profiles' pictures, as the app draws them. @param {string} p */
@@ -35,12 +35,8 @@ export function create(w, env) {
 			running = false;
 			show();
 		});
-		b.addEventListener('keydown', (e) => {
-			const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-			if (!d) return;
-			e.preventDefault();
-			buttons[(i + d + buttons.length) % buttons.length].focus();
-		});
+		// The arrow keys move the focus alone: a choice runs the action.
+		b.addEventListener('keydown', (e) => arrowKey(buttons.map((x) => x.b), i, e));
 		group.append(b);
 		return { b, value: c.value };
 	});

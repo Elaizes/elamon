@@ -247,19 +247,26 @@ export function chips(label, items, selected, onPick) {
 			select(item.value);
 			onPick(item.value);
 		});
-		b.addEventListener('keydown', (e) => {
-			const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-			if (!d) return;
-			e.preventDefault();
-			const next = buttons[(i + d + buttons.length) % buttons.length];
-			next.focus();
-			next.click();
-		});
+		b.addEventListener('keydown', (e) => arrowKey(buttons, i, e)?.click());
 		buttons.push(b);
 		el.append(b);
 	});
 	select(selected);
 	return { el, select };
+}
+
+/**
+ * An arrow key on the `i`th of a radio group's `buttons`: the focus to the next one or the one
+ * before, round. @param {HTMLElement[]} buttons @param {number} i @param {KeyboardEvent} e
+ * @returns {HTMLElement | null} the one it moved to; null for another key
+ */
+export function arrowKey(buttons, i, e) {
+	const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+	if (!d) return null;
+	e.preventDefault();
+	const next = buttons[(i + d + buttons.length) % buttons.length];
+	next.focus();
+	return next;
 }
 
 /** Whether a widget's state says it shows nothing to act on (a control the service turned off). @param {WidgetState | undefined} s */
