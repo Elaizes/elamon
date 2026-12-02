@@ -1229,7 +1229,7 @@ only `elamond control on` lets go of it.
 
 - `GET /api/v1/admin/activity?limit=200` — `{ "entries": [ … ] }`, the [activity log](#activity-log), newest first
 - `GET /api/v1/admin/events?limit=200` — `{ "events": [ … ] }`, the kept events, newest first, as `elamond events` lists them
-- `GET /api/v1/admin/values` — `{ "sources": [{ "id": "ups", "kind": "nut" }, …], "values": [{ "address": "cpu.usage", "now": "12 %", "unit": "%", "format": "percent" }, …] }`: the sources of the settings, and the computer's values now that the role sees; with `?source=<id>` (or `displays`), what `elamond values <id>` prints, line by line: `{ "id": "ups", "kind": "nut", "lines": ["…"], "error": null }`
+- `GET /api/v1/admin/values` — `{ "sources": [{ "id": "ups", "kind": "nut" }, …], "values": [{ "address": "cpu.usage", "now": "12 %", "unit": "%", "format": "percent" }, …] }`: the sources of the settings and the computer's values now that the role sees (each source by its own `role`); with `?source=<id>` (or `displays`), what `elamond values <id>` prints, line by line: `{ "id": "ups", "kind": "nut", "lines": ["…"], "error": null }`, `not_found` for a source the role doesn't see
 
 ### The settings files
 

@@ -647,7 +647,7 @@ struct ValuesQuery {
 async fn values(State(hub): State<Arc<Hub>>, Extension(who): Extension<Caller>, Query(q): Query<ValuesQuery>) -> Response {
 	let config = hub.config();
 	let Some(id) = q.source else {
-		return Json(json!({ "sources": sources_of(&config), "values": values_now(&hub, who.role) })).into_response();
+		return Json(json!({ "sources": sources_of(&config, who.role), "values": values_now(&hub, who.role) })).into_response();
 	};
 	// The least role that may see what is printed: a source's own (G138).
 	let (kind, role) = if let Some(f) = config.feeds.get(&id) {
@@ -681,9 +681,11 @@ async fn values(State(hub): State<Arc<Hub>>, Extension(who): Extension<Caller>, 
 }
 
 /// The sources of the settings, by id and kind.
-pub(crate) fn sources_of(config: &settings::Config) -> Vec<Value> {
-	let mut out: Vec<Value> = config.sources.keys().map(|id| json!({ "id": id, "kind": "nut" })).collect();
-	out.extend(config.feeds.iter().map(|(id, f)| json!({ "id": id, "kind": f.kind.as_str() })));
+/// The settings' sources `role` may ask for what they print: by each one's own `role`, as
+/// `?source=` answers (G192).
+pub(crate) fn sources_of(config: &settings::Config, role: Role) -> Vec<Value> {
+	let mut out: Vec<Value> = config.sources.iter().filter(|(_, s)| s.role <= role).map(|(id, _)| json!({ "id": id, "kind": "nut" })).collect();
+	out.extend(config.feeds.iter().filter(|(_, f)| f.role <= role).map(|(id, f)| json!({ "id": id, "kind": f.kind.as_str() })));
 	out.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
 	out
 }

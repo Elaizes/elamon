@@ -633,6 +633,9 @@ async fn a_source_s_values_are_for_its_role_in_the_admin_api() {
 	assert_eq!(status, StatusCode::OK, "{admin}");
 	assert_eq!(backup(&admin), 0);
 	assert!(backup(&call(&hub, "GET", "/api/v1/admin/values", "owner", "").await.1) > 0);
+	// Nor in the list of sources (G192).
+	let listed = |v: &Value| v["sources"].as_array().unwrap().iter().any(|s| s["id"] == "backup");
+	assert!(!listed(&admin) && listed(&call(&hub, "GET", "/api/v1/admin/values", "owner", "").await.1));
 	assert_eq!(call(&hub, "GET", "/api/v1/admin/values?source=backup", "admin", "").await.0, StatusCode::NOT_FOUND);
 	// `[web] editor = false`: no preview of the editor's draft either.
 	let mut c = config.clone();

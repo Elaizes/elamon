@@ -731,7 +731,7 @@ fn describe_now(hub: &Arc<Hub>, who: &Caller, q: DescribeQuery) -> Response {
 		"collections": collections,
 		"actions": actions.iter().map(|a| json!({ "id": a.id, "name": a.name, "kind": a.kind })).collect::<Vec<_>>(),
 		"links": config.links.iter().map(|(id, l)| json!({ "id": id, "name": l.name })).collect::<Vec<_>>(),
-		"sources": sources_of(&config),
+		"sources": sources_of(&config, who.role),
 		"dashboards": dashboards,
 		"profiles": profiles,
 	}))
