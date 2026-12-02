@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +59,8 @@ import io.github.elaizes.elamon.data.Widget
 fun MediaWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val s = scope.state(w)
 	val players = s?.players.orEmpty()
-	var chosen by remember { mutableStateOf<String?>(null) }
+	// Kept through a turn of the phone (A152).
+	var chosen by rememberSaveable { mutableStateOf<String?>(null) }
 	val player = players.find { it.id == chosen } ?: players.firstOrNull()
 	Section(
 		player?.name ?: w.label ?: stringResource(R.string.control_media),
