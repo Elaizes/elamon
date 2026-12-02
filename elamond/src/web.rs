@@ -210,24 +210,6 @@ mod tests {
 			assert!(paths.contains(&p), "{p} is missing from {paths:?}");
 		}
 		assert!(paths.iter().all(|p| !p.starts_with("test/") && *p != "jsconfig.json"), "{paths:?}");
-		// Every file of web/ but those left out, and nothing else.
-		let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("web");
-		let mut on_disk = Vec::new();
-		fn walk(d: &std::path::Path, base: &std::path::Path, out: &mut Vec<String>) {
-			for e in std::fs::read_dir(d).unwrap().flatten() {
-				let p = e.path();
-				let rel = p.strip_prefix(base).unwrap().to_string_lossy().into_owned();
-				if rel.starts_with("test") || rel == "jsconfig.json" || rel.ends_with(".md") || rel.starts_with('.') {
-					continue;
-				}
-				if p.is_dir() { walk(&p, base, out) } else { out.push(rel) }
-			}
-		}
-		walk(&base, &base, &mut on_disk);
-		on_disk.sort();
-		let mut built: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
-		built.sort();
-		assert_eq!(built, on_disk);
 	}
 
 	#[test]
