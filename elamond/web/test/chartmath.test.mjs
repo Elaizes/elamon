@@ -45,6 +45,22 @@ test('time ticks at round moments, no more than asked', () => {
 	assert.deepEqual(timeTicks(0, 10, 0).times, []);
 });
 
+test('round hours across a change of the clocks', () => {
+	// G178: in a zone that sets its clocks back, a day's labels every three hours stay on 0, 3, 6…
+	process.env.TZ = 'America/New_York';
+	try {
+		const start = new Date(2026, 9, 31, 20, 30).getTime();
+		const ticks = timeTicks(start, start + 24 * 3_600_000, 8);
+		assert.equal(ticks.unit, 'time');
+		assert.deepEqual(ticks.times.map((t) => new Date(t).getHours()), [21, 0, 3, 6, 9, 12, 15, 18]);
+		const spring = new Date(2026, 2, 7, 20, 30).getTime();
+		// A day an hour short: 24 hours from 20:30 end at 21:30.
+		assert.deepEqual(timeTicks(spring, spring + 24 * 3_600_000, 9).times.map((t) => new Date(t).getHours()), [21, 0, 3, 6, 9, 12, 15, 18, 21]);
+	} finally {
+		process.env.TZ = 'UTC';
+	}
+});
+
 test('axis labels that would touch are left out', () => {
 	assert.deepEqual(axisLabels([10, 20, 100], [30, 30, 30], 200, 4), [[0, 0], [2, 85]]);
 	assert.equal(tooltipLeft(5, 40, 200), 0);

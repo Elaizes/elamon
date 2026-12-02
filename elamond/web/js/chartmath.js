@@ -148,8 +148,12 @@ function plus(d, unit, n) {
 	switch (unit) {
 		case 'minute':
 			return new Date(y, m, day, d.getHours(), d.getMinutes() + n);
-		case 'hour':
-			return new Date(d.getTime() + n * 3_600_000);
+		case 'hour': {
+			// By the local clock, so labels stay on round hours across a change of the clocks (G178);
+			// an hour the clocks repeat or skip goes on in time all the same.
+			const next = new Date(y, m, day, d.getHours() + n);
+			return next.getTime() > d.getTime() ? next : new Date(d.getTime() + n * 3_600_000);
+		}
 		case 'day':
 			return new Date(y, m, day + n);
 		case 'week':
