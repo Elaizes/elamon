@@ -3,7 +3,7 @@
 // defaults; the warnings of `elamond check`.
 import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
-import { loadInto, head, button, card, chip, whereLink, mistakeLinks, debounce } from './ui.js';
+import { loadInto, head, button, card, chip, whereLink, mistakeList, debounce } from './ui.js';
 import { buildTree, filterTree, countNodes, countHits } from './tree.js';
 import { FILTER_DEBOUNCE_MS } from '../consts.js';
 
@@ -70,7 +70,7 @@ function broken(main, st, reload) {
 	const mistakes = Array.isArray(st.mistakes) ? st.mistakes : [];
 	main.append(
 		head(S.admin.nav.settings, button(S.admin.refresh, reload)),
-		h('div', { class: 'note critical', role: 'alert' }, h('p', null, T.unsound), mistakes.length ? mistakeLinks(mistakes) : null),
+		h('div', { class: 'note critical', role: 'alert' }, h('p', null, T.unsound), mistakes.length ? mistakeList(mistakes) : null),
 		filesLine(st.files),
 		warningsCard(st.warnings),
 	);

@@ -4,13 +4,13 @@
 // drop-ins; a preview of the drafts. File text goes in as text only: a textarea's value, a <pre>'s.
 import { h, append } from '../dom.js';
 import { S, fill } from '../strings.js';
-import { loadInto, head, button, card, chip, table, diffView, dialog, confirmed, debounce, failure, loading } from './ui.js';
+import { loadInto, head, button, card, chip, table, diffView, dialog, confirmed, debounce, failure, loading, mistakeList } from './ui.js';
 import { errorSentence, isRefusal, mistakesOf } from './errors.js';
 import { dropinName, dropinStem, isDropin, fileHref, fileRoute, DROPIN_DIR, SUFFIX } from './names.js';
 import { lineCount, offsetOfLine, endOfLine, lineAt, sizeText } from './text.js';
 import { dateTime } from './time.js';
 import { filesCard } from './overview.js';
-import { openPreview, mistakesList } from './preview.js';
+import { openPreview } from './preview.js';
 import { CHECK_DEBOUNCE_MS } from '../consts.js';
 
 /** @typedef {import('./types.js').Env} Env */
@@ -344,7 +344,7 @@ function mountEditor(main, env, name, startLine) {
 		mistakesBox.replaceChildren();
 		if (sound === null) mistakesBox.append(h('p', { class: 'muted' }, T.notChecked));
 		else if (!mistakes.length) mistakesBox.append(h('p', { class: 'muted' }, T.noMistakes));
-		else mistakesBox.append(mistakesList(mistakes, openMistake));
+		else mistakesBox.append(mistakeList(mistakes, openMistake));
 		if (warnings.length) mistakesBox.append(h('ul', { class: 'adm-warnings' }, ...warnings.map((w) => h('li', { class: 'note warning' }, w))));
 		diffBox.replaceChildren();
 		diffBox.append(diff.length ? diffView(diff, goToLine) : h('p', { class: 'muted' }, sound === null ? T.diffNotYet : T.noDiff));

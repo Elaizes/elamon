@@ -5,7 +5,7 @@
 import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { dashboardView, DRAWS } from '../panels.js';
-import { failure } from './ui.js';
+import { failure, mistakeList } from './ui.js';
 import { errorSentence, isRefusal, mistakesOf } from './errors.js';
 import { draftDashboards } from './text.js';
 import { dateTimeMs } from './time.js';
@@ -178,7 +178,7 @@ export function openPreview(env, files, openMistake) {
 			status.textContent = '';
 			if (isRefusal(e) && e.code === 'bad_settings') {
 				// The drafts don't change while the preview is open: asking again would say the same.
-				stage.append(h('p', { class: 'note critical' }, errorSentence(e)), mistakesList(mistakesOf(e), (file, line) => {
+				stage.append(h('p', { class: 'note critical' }, errorSentence(e)), mistakeList(mistakesOf(e), (file, line) => {
 					dlg.close();
 					openMistake(file, line);
 				}));
@@ -218,28 +218,3 @@ export function openPreview(env, files, openMistake) {
 		if (!closed) dlg.close();
 	};
 }
-
-/**
- * Mistakes, each going to its file and line when chosen.
- * @param {import('./types.js').Mistake[]} mistakes @param {(file: string, line: number | null) => void} go
- */
-export function mistakesList(mistakes, go) {
-	return h(
-		'ul',
-		{ class: 'adm-mistakes' },
-		...mistakes.map((m) =>
-			h(
-				'li',
-				null,
-				h(
-					'button',
-					{ type: 'button', class: 'adm-mistake', onclick: () => go(m.file, m.line ?? null) },
-					h('span', { class: 'mono adm-where' }, m.line ? `${m.file}:${m.line}` : m.file),
-					m.path ? h('span', { class: 'mono adm-path' }, m.path) : null,
-					h('span', { class: 'adm-msg' }, m.message),
-				),
-			),
-		),
-	);
-}
-

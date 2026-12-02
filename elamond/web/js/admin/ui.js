@@ -154,26 +154,28 @@ export function whereLink(file, line) {
 }
 
 /**
- * The settings' mistakes, each its file:line, the path it names and what is wrong, opening the
- * files editor at that line. @param {import('./types.js').Mistake[] | null | undefined} mistakes
+ * The settings' mistakes, each its file:line, the path it names and what is wrong: chosen, it
+ * opens the files editor at that line, or is handed to `go` where there is one.
+ * @param {import('./types.js').Mistake[] | null | undefined} mistakes @param {(file: string, line: number | null) => void} [go]
  */
-export function mistakeLinks(mistakes) {
+export function mistakeList(mistakes, go) {
 	return h(
 		'ul',
 		{ class: 'adm-mistakes' },
-		...(mistakes || []).map((m) =>
-			h(
+		...(mistakes || []).map((m) => {
+			const said = [
+				h('span', { class: 'mono adm-where' }, m.line ? `${m.file}:${m.line}` : m.file),
+				m.path ? h('span', { class: 'mono adm-path' }, m.path) : null,
+				h('span', { class: 'adm-msg' }, m.message),
+			];
+			return h(
 				'li',
 				null,
-				h(
-					'a',
-					{ class: 'adm-mistake', href: fileHref(m.file, m.line ?? null) },
-					h('span', { class: 'mono adm-where' }, m.line ? `${m.file}:${m.line}` : m.file),
-					m.path ? h('span', { class: 'mono adm-path' }, m.path) : null,
-					h('span', { class: 'adm-msg' }, m.message),
-				),
-			),
-		),
+				go
+					? h('button', { type: 'button', class: 'adm-mistake', onclick: () => go(m.file, m.line ?? null) }, ...said)
+					: h('a', { class: 'adm-mistake', href: fileHref(m.file, m.line ?? null) }, ...said),
+			);
+		}),
 	);
 }
 
