@@ -20,6 +20,9 @@ interface Points {
 
 	/** A step longer than this is a gap (the screen was off, the computer asleep): no line across it. */
 	val gapMs: Long
+
+	/** The step before point [i] longer than this is a gap: by the steps around it where they are known. */
+	fun gapMs(i: Int): Long = gapMs
 }
 
 fun Points.lastTime(): Long = if (size == 0) Long.MIN_VALUE else t(size - 1)
@@ -78,6 +81,32 @@ class Hist(val seriesCount: Int, windowMs: Long = DEFAULT_HISTORY_SECONDS * 1000
 	}
 
 	val gapMs: Long get() = GAP_FACTOR * max(medianStepMs(), stepHintMs)
+
+	private var gapsVersion = -1L
+	private var gapsHint = -1L
+	private var gaps = LongArray(0)
+
+	/**
+	 * The step before point [i] longer than this is a gap: [GAP_FACTOR] times the usual step around it
+	 * (the lower median of the [GAP_AROUND] steps on either side), never less than [stepHintMs]. The
+	 * service's history has two steps (10 s further back, a tick near now): one bound for the whole
+	 * chart broke the older part into dots, as the page's did before 0.11.4 (A137).
+	 */
+	fun gapMsAt(i: Int): Long {
+		if (i <= 0 || i >= size) return Long.MAX_VALUE
+		if (gapsVersion != version || gapsHint != stepHintMs) {
+			val steps = LongArray(size - 1) { t(it + 1) - t(it) }
+			gaps = LongArray(size)
+			gaps[0] = Long.MAX_VALUE
+			for (k in steps.indices) {
+				val around = steps.copyOfRange(max(0, k - GAP_AROUND), min(steps.size, k + GAP_AROUND + 1)).apply { sort() }
+				gaps[k + 1] = GAP_FACTOR * max(around[(around.size - 1) / 2], stepHintMs)
+			}
+			gapsVersion = version
+			gapsHint = stepHintMs
+		}
+		return gaps[i]
+	}
 
 	fun clear() {
 		size = 0
@@ -176,12 +205,15 @@ class Hist(val seriesCount: Int, windowMs: Long = DEFAULT_HISTORY_SECONDS * 1000
 		override fun v(i: Int): Float = if (k < seriesCount) columns[k][slot(i)] else Float.NaN
 		override val windowMs: Long get() = this@Hist.windowMs
 		override val gapMs: Long get() = this@Hist.gapMs
+		override fun gapMs(i: Int): Long = this@Hist.gapMsAt(i)
 	}
 
 	companion object {
 		/** Only a memory guard: two hours at a point a second. The window decides what stays. */
 		const val MAX_POINTS = 7200
 		const val GAP_FACTOR = 3L
+		/** The usual step around a point is the median of this many steps on either side. */
+		const val GAP_AROUND = 5
 		private const val MIN_WINDOW_MS = 10_000L
 		private const val INITIAL_CAPACITY = 64
 	}

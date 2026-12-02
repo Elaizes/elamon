@@ -301,7 +301,6 @@ private class Tracer {
 private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, range: ChartRange, tLast: Long, window: Long, w: Float, h: Float) {
 	val p = s.points
 	if (p.size == 0) return
-	val gap = p.gapMs
 	tr.begin(h, s.fill)
 	var pt = 0L
 	for (i in firstVisibleIndex(p, tLast - window) until p.size) {
@@ -311,7 +310,7 @@ private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, ran
 			tr.end()
 			continue
 		}
-		if (tr.isOpen && isGap(pt, t, gap)) tr.end()
+		if (tr.isOpen && isGap(pt, t, p.gapMs(i))) tr.end()
 		tr.point(chartX(t, tLast, window, w), range.y(value, h))
 		pt = t
 	}

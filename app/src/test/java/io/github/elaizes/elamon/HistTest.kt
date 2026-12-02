@@ -8,6 +8,7 @@ import io.github.elaizes.elamon.data.DataLine
 import io.github.elaizes.elamon.data.HistoryEntry
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
+import io.github.elaizes.elamon.ui.isGap
 
 /** A graph's points: the service's history, then each data line's values appended, what falls out of the range dropped. */
 class HistTest {
@@ -168,6 +169,21 @@ class HistTest {
 		h.stepHintMs = 5000
 		assertEquals(15_000L, h.gapMs)
 		assertEquals(15_000L, h.points(0).gapMs)
+	}
+
+	@Test
+	fun eachStepIsJudgedByTheStepsAroundIt() {
+		// A137: the service's history 10 s apart further back and a tick apart near now, a pause in it,
+		// then the stream's points: a line through each part, a break at the pause alone.
+		val h = Hist(1, windowMs = 3_600_000)
+		h.stepHintMs = 1000
+		val times = (0 until 30).map { it * 10_000L } + (330_000L until 360_000L step 10_000) + (360_000L until 420_000L step 1000)
+		for (t in times) h.add(t, 1.0)
+		val p = h.points(0)
+		val breaks = (1 until p.size).filter { isGap(p.t(it - 1), p.t(it), p.gapMs(it)) }.map { p.t(it) }
+		assertEquals(listOf(330_000L), breaks)
+		// One bound for the whole chart (its median step, a second) made every 10-second step a break.
+		assertTrue((1 until p.size).count { isGap(p.t(it - 1), p.t(it), p.gapMs) } > 30)
 	}
 
 	@Test
