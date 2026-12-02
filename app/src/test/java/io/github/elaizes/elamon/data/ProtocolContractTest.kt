@@ -65,6 +65,10 @@ class ProtocolContractTest {
 		"0.8/log" to LogPage.serializer(),
 		// And what 0.8.1 adds.
 		"0.8.1/ui-legend" to UiDoc.serializer(),
+		// And what 0.9 adds: the events, as a log and in a stream (A140).
+		"0.9/ui-events" to UiDoc.serializer(),
+		"0.9/stream-events" to StreamLine.serializer(),
+		"0.9/log-events" to LogPage.serializer(),
 		// And what 0.10 adds.
 		"0.10/ui-displays" to UiDoc.serializer(),
 		"0.10/stream-displays" to StreamLine.serializer(),
@@ -77,12 +81,14 @@ class ProtocolContractTest {
 	)
 
 	/** The folders of fixtures under [dir], "" for itself. */
-	private val folders = listOf("", "0.7/", "0.8/", "0.8.1/", "0.10/", "0.11/")
+	private val folders = listOf("", "0.7/", "0.8/", "0.8.1/", "0.9/", "0.10/", "0.11/")
 
 	/** Fixtures that aren't a body the app decodes, and the test that reads them. */
 	private val checkedElsewhere = mapOf(
 		"errors" to "ErrorsTest: every error code and its status",
 		"formats" to "FormatTest: every case the service formats",
+		"chart-range" to "ChartMathTest: a chart's bottom and top, as the page has them",
+		"0.9/ntfy" to "a message to ntfy, which the app never reads; elamond's own tests",
 		"0.10/actions-displays" to "MonitorsTest: the answers to a monitor's action, by case",
 		"0.11/admin-preview" to "EditorTest: the preview's request as the app writes it, its answer read as a ui and a data line",
 		"0.11/editor-dashboard" to "EditorTest: a dashboard's write as the app sends it, and a mistake in it",
@@ -101,7 +107,7 @@ class ProtocolContractTest {
 	/** Objects keyed by ids rather than by field names: their values are checked together, as a list's items are. */
 	private val maps = setOf(
 		"stream-data.widgets", "stream-data.history", "stream-data-detail.widgets", "stream-data-detail.history", "0.7/stream-ups.widgets",
-		"0.8/stream-sources.widgets", "0.8/stream-log-next.widgets", "0.8/subscribe-log.log", "0.10/stream-displays.widgets",
+		"0.8/stream-sources.widgets", "0.8/stream-log-next.widgets", "0.8/subscribe-log.log", "0.9/stream-events.widgets", "0.10/stream-displays.widgets",
 		"0.10/snapshot-widget.widgets", "0.11/editor.templates", "0.11/editor.records", "0.11/editor.dashboards[].below",
 	)
 
@@ -126,6 +132,8 @@ class ProtocolContractTest {
 		"0.8/stream-log-next" to "its fields count as stream-data's (alsoSent)",
 		"0.8/subscribe-log" to "its fields count as subscribe's (alsoSent)",
 		"0.8.1/ui-legend" to "its fields count as ui's (alsoSent)",
+		"0.9/ui-events" to "its fields count as ui's (alsoSent)",
+		"0.9/stream-events" to "its fields count as stream-data's (alsoSent)",
 		"0.10/ui-displays" to "its fields count as ui's (alsoSent)",
 		"0.10/stream-displays" to "its fields count as stream-data's (alsoSent)",
 		"0.10/snapshot-widget" to "a data line without its type: its fields count as stream-data's (alsoSent)",
@@ -151,10 +159,12 @@ class ProtocolContractTest {
 	private val alsoSent = mapOf(
 		"hello" to listOf("0.11/hello"),
 		"0.8/hello" to listOf("0.11/hello"),
-		"ui" to listOf("0.7/ui-ups", "0.8/ui-sources", "0.8.1/ui-legend", "0.10/ui-displays"),
-		"stream-data" to listOf("0.7/stream-ups", "0.8/stream-sources", "0.8/stream-log-next", "0.10/stream-displays", "0.10/snapshot-widget"),
+		"ui" to listOf("0.7/ui-ups", "0.8/ui-sources", "0.8.1/ui-legend", "0.9/ui-events", "0.10/ui-displays"),
+		"stream-data" to listOf("0.7/stream-ups", "0.8/stream-sources", "0.8/stream-log-next", "0.9/stream-events", "0.10/stream-displays", "0.10/snapshot-widget"),
 		"action-request" to listOf("0.7/action-request-typed", "0.10/action-display-typed"),
 		"subscribe" to listOf("0.8/subscribe-log"),
+		// An events log's lines have no unit: those of the journal do.
+		"0.9/log-events" to listOf("0.8/log"),
 	)
 
 	/**
