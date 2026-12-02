@@ -144,7 +144,11 @@ private val LOG_CHIPS = listOf("debug", "info", "notice", "warning", "error")
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-/** A line's time of day on the phone's clock, [t] in Unix ms. */
+/**
+ * A line's time of day on the phone's clock, [t] in Unix ms: 24 hours with seconds whatever the
+ * phone's 12- or 24-hour setting, as journalctl writes it, so lines line up and copy as they are
+ * read there (A154: so meant).
+ */
 fun logClock(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = CLOCK.format(Instant.ofEpochMilli(t).atZone(zone))
 
 /** A line as it is copied: "14:02:01 warning sshd: Connection closed", its unit where it has no program's name. */
