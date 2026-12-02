@@ -176,6 +176,9 @@ pub struct Hub {
 	pub activity: Activity,
 	/// The settings' actions running now, by id: one run of each at a time (G158).
 	pub running: Mutex<BTreeSet<String>>,
+	/// The settings files as they were when last read: what the watcher compares with, and the
+	/// one lock every read of them takes, so an older read never lands over a newer one (R12).
+	settings_seen: Mutex<store::Stamp>,
 	/// Unix time the computer booted, as read when the service started: process start times
 	/// count from it.
 	pub boot_time: u64,
@@ -264,6 +267,7 @@ impl Hub {
 	) -> Self {
 		let long = crate::history::Store::new(dir.join(crate::history::disk::DIR));
 		long.set_keep(config.history.keep);
+		let seen = place.stamp();
 		Hub {
 			id,
 			name,
@@ -290,6 +294,7 @@ impl Hub {
 			settings_broken: Mutex::new(None),
 			activity: Activity::load(&dir),
 			running: Mutex::new(BTreeSet::new()),
+			settings_seen: Mutex::new(seen),
 			boot_time: sysinfo::System::boot_time().unwrap_or(0),
 			first_lines: Mutex::new(HashMap::new()),
 			wants: Mutex::new(HashMap::new()),
@@ -446,13 +451,26 @@ impl Hub {
 	}
 
 	/// Takes the settings up again from the files now, rather than at the next look: after a write
-	/// of the admin API. A reread that fails is the watcher's to report.
+	/// of the admin API, a pairing or an unpairing. The watcher then has nothing new to read.
 	pub fn reload_now(&self) -> u64 {
+		self.reread(true);
+		self.config_gen()
+	}
+
+	/// Reads the settings again if the files changed since they were last read, or `always`;
+	/// whether it did.
+	pub fn reread(&self, always: bool) -> bool {
+		let mut seen = self.settings_seen.lock().unwrap_or_else(|p| p.into_inner());
+		let now = self.place.stamp();
+		if !always && now == *seen {
+			return false;
+		}
+		*seen = now;
 		match self.place.load() {
 			Ok(c) => self.set_config(c),
 			Err(why) => self.settings_failed(why),
 		}
-		self.config_gen()
+		true
 	}
 
 	/// The settings as last read.
@@ -915,12 +933,6 @@ fn answered_profile(hub: &Hub, client: &store::Client) -> String {
 
 /// Takes up the settings again after phones.toml changed, so the answer and the phone's first `ui`
 /// have its table; a reread that fails is the watcher's to report.
-fn reload(hub: &Hub) {
-	if let Ok(c) = hub.place.load() {
-		hub.set_config(c);
-	}
-}
-
 
 #[derive(Deserialize)]
 pub(crate) struct PairRequest {
@@ -1144,7 +1156,7 @@ async fn pair(
 	match added {
 		Ok((store::Added { client, token, replaced }, notes)) => {
 			store::clear_pairing_code(&hub.dir, &code);
-			reload(&hub);
+			hub.reload_now();
 			let profile = answered_profile(&hub, &client);
 			eprintln!("pairing: added \"{}\" ({}) as {} with the profile {profile} from {ip}", client.name, client.id, client.role.as_str());
 			if let Some(old) = replaced {
@@ -1228,7 +1240,7 @@ async fn rekey(
 				for n in notes {
 					eprintln!("pairing: \"{}\" ({}): {n}", client.name, client.id);
 				}
-				reload(&hub);
+				hub.reload_now();
 				let profile = answered_profile(&hub, &client);
 				let response = Json(paired_body(&token, &client.id, &hub.id, &hub.name, client.role, &profile, &hub.endpoints())).into_response();
 				Ok(Acted { response, note: Some(format!("id {}, {}", client.id, client.role.as_str())) })
@@ -1276,7 +1288,7 @@ async fn unpair_self(hub: &Arc<Hub>, who: &Caller) -> Response {
 				if let Some(n) = said {
 					eprintln!("pairing: \"{}\" ({}): {n}", who.name, who.id);
 				}
-				reload(hub);
+				hub.reload_now();
 				Ok(Json(json!({ "ok": true })).into_response().into())
 			}
 			// Unpaired meanwhile, by `elamond revoke`: its token is no one's now.
@@ -1927,6 +1939,24 @@ dashboards = ["overview", "control"]
 		assert_eq!(ui().await["control"]["enabled"], true);
 		hub.set_config(settings(false));
 		assert_eq!(ui().await["control"]["off_reason"], "settings");
+		remove_test_dir(&hub.dir);
+	}
+
+	#[test]
+	fn settings_the_service_wrote_and_took_up_are_not_read_again() {
+		// R12: the watcher looked at the files with a mark of its own, which a write of the admin
+		// API (or a pairing) didn't move, and read them all again a few seconds later.
+		let (hub, _tx) = hub(true);
+		assert!(!hub.reread(false), "nothing changed since the start");
+		let generation = hub.config_gen();
+		std::fs::write(hub.place.dropins().join("more.toml"), "name = \"Elsewhere\"\n").unwrap();
+		assert!(hub.reload_now() > generation);
+		assert_eq!(hub.config().name, "Elsewhere");
+		assert!(!hub.reread(false), "the watcher read again what the service had just read");
+		// An edit by hand is read once.
+		std::fs::write(hub.place.dropins().join("more.toml"), "name = \"Desk\"\n").unwrap();
+		assert!(hub.reread(false) && !hub.reread(false));
+		assert_eq!(hub.config().name, "Desk");
 		remove_test_dir(&hub.dir);
 	}
 

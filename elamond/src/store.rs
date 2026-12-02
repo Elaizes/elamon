@@ -108,7 +108,7 @@ impl Place {
 
 	/// What the settings files look like on disk now, to notice an edit. The resolved path is
 	/// part of it: a store file keeps the same mtime, its symlink gets a new target.
-	pub fn stamp(&self) -> Vec<(PathBuf, Option<PathBuf>, Option<SystemTime>, u64)> {
+	pub fn stamp(&self) -> Stamp {
 		self.files()
 			.into_iter()
 			.map(|p| {
@@ -121,6 +121,9 @@ impl Place {
 			.collect()
 	}
 }
+
+/// Each settings file, its target, when it was changed and its length.
+pub type Stamp = Vec<(PathBuf, Option<PathBuf>, Option<SystemTime>, u64)>;
 
 /// The main file is the one ELAMON_CONFIG names (the NixOS module points it into the store), or
 /// elamond.toml in the config directory `dir`. Drop-ins are always in the user's own config

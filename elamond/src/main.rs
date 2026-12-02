@@ -519,7 +519,6 @@ async fn watch_settings(hub: Arc<server::Hub>) {
 			None
 		}
 	};
-	let mut stamp = hub.place.stamp();
 	loop {
 		let hup = async {
 			match hangup.as_mut() {
@@ -532,17 +531,9 @@ async fn watch_settings(hub: Arc<server::Hub>) {
 			_ = tokio::time::sleep(cadence::SETTINGS_POLL) => false,
 		};
 		hub.sync_control_off();
-		let now = hub.place.stamp();
-		if !asked && now == stamp {
-			continue;
-		}
-		stamp = hub.place.stamp();
-		match hub.place.load() {
-			Ok(c) => {
-				eprintln!("settings: reread");
-				hub.set_config(c);
-			}
-			Err(e) => hub.settings_failed(e),
+		// What the service read itself after writing (`Hub::reload_now`) isn't read again.
+		if hub.reread(asked) {
+			eprintln!("settings: reread");
 		}
 	}
 }
