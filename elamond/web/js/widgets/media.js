@@ -80,17 +80,30 @@ export function create(w, env) {
 		await env.run(a, params, w, phrase);
 	}
 
+	/** A button's press is one: another before it is done (a double click) is let go (G177). */
+	let pressing = false;
+	/** @param {string} id @param {Record<string, unknown>} params @param {string} phrase */
+	async function press(id, params, phrase) {
+		if (pressing) return;
+		pressing = true;
+		try {
+			await run(id, params, phrase);
+		} finally {
+			pressing = false;
+		}
+	}
+
 	previous.addEventListener('click', () => {
 		const p = player();
-		if (p) run(PREVIOUS, { player: p.id }, S.panels.previous);
+		if (p) press(PREVIOUS, { player: p.id }, S.panels.previous);
 	});
 	next.addEventListener('click', () => {
 		const p = player();
-		if (p) run(NEXT, { player: p.id }, S.panels.next);
+		if (p) press(NEXT, { player: p.id }, S.panels.next);
 	});
 	play.addEventListener('click', () => {
 		const p = player();
-		if (p) run(PLAY_PAUSE, { player: p.id }, p.status === 'Playing' ? S.panels.pause : S.panels.play);
+		if (p) press(PLAY_PAUSE, { player: p.id }, p.status === 'Playing' ? S.panels.pause : S.panels.play);
 	});
 	position.addEventListener('input', () => {
 		seeking = true;
@@ -103,7 +116,7 @@ export function create(w, env) {
 	});
 	mute.addEventListener('click', () => {
 		const v = last && last.volume;
-		if (v) run(VOLUME, { muted: !v.muted }, v.muted ? S.panels.unmute : S.panels.mute);
+		if (v) press(VOLUME, { muted: !v.muted }, v.muted ? S.panels.unmute : S.panels.mute);
 	});
 	volume.addEventListener('input', () => {
 		draggingVolume = true;
