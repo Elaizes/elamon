@@ -134,7 +134,9 @@ private fun LogList(scope: DashScope, w: Widget, log: LogLines) {
 		follow = true
 		moved = false
 	}
-	val open = remember { mutableStateMapOf<Long, Boolean>() }
+	// Lines opened whole, by key: anew with each reset (another level, a search), whose keys start
+	// again from 0 and would open the third line of the new result (A148).
+	val open = remember(log.generation) { mutableStateMapOf<Long, Boolean>() }
 	val older = log.canLoadOlder || log.loadingOlder
 	// The list's last item: the newest line, after the row that loads older ones.
 	val last = (if (older) 1 else 0) + log.items.size - 1
