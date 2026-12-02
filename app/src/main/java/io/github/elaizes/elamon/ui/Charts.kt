@@ -82,7 +82,7 @@ class ChartSeries(
  * point sits where its moment falls whatever the update interval. A long pause breaks the line.
  * Dragging a finger along it shows the values at the nearest moment. [maxValue] fixes the scale
  * (100 for percentages); otherwise it follows the data with headroom, to round numbers ([binary]
- * for bytes) unless [round] is off. [minValue] is its bottom; without it 0, or under 0 the least of
+ * for bytes). [minValue] is its bottom; without it 0, or under 0 the least of
  * the data ([chartRange]). A screen reader hears each named series' newest value and peak,
  * over [span] (the window's length unless given). A touch reads the moment as [moment] says (how
  * long ago, unless given).
@@ -90,13 +90,11 @@ class ChartSeries(
 @Composable
 fun LineChart(
 	series: List<ChartSeries>,
-	modifier: Modifier = Modifier,
 	maxValue: Float? = null,
 	minValue: Float? = null,
 	minScale: Float = 1f,
 	binary: Boolean = false,
-	round: Boolean = true,
-	height: Dp = ChartStyle.height,
+	height: Dp,
 	grid: Boolean = true,
 	label: ((Float) -> String)? = null,
 	interactive: Boolean = true,
@@ -137,7 +135,7 @@ fun LineChart(
 	// Worked out only when something asks, so a phone without a screen reader doesn't pay for it.
 	val summary = Modifier.semantics { chartDescription(res, series, span)?.let { contentDescription = it } }
 
-	Canvas(modifier.fillMaxWidth().height(height).then(touch).then(summary)) {
+	Canvas(Modifier.fillMaxWidth().height(height).then(touch).then(summary)) {
 		// The newest point's halo ends at the right edge, as the line starts at the left one.
 		val w = size.width - ChartStyle.halo.toPx()
 		val h = size.height
@@ -157,7 +155,7 @@ fun LineChart(
 				}
 			}
 		}
-		val range = chartRange(least, top, minValue, maxValue, minScale, binary, round)
+		val range = chartRange(least, top, minValue, maxValue, minScale, binary)
 		val scale = range.top
 		if (grid) {
 			val rows = Thresholds.CHART_GRID_ROWS
@@ -347,10 +345,7 @@ private fun chartDescription(res: Resources, series: List<ChartSeries>, span: St
 fun Sparkline(
 	points: Points,
 	color: Color,
-	modifier: Modifier = Modifier,
 	maxValue: Float? = null,
-	minScale: Float = 1f,
-	round: Boolean = true,
 	binary: Boolean = false,
 	height: Dp = ChartStyle.sparkline,
 	name: String? = null,
@@ -358,11 +353,8 @@ fun Sparkline(
 ) {
 	LineChart(
 		listOf(ChartSeries(points, color, name = name, value = value)),
-		modifier,
 		maxValue = maxValue,
-		minScale = minScale,
 		binary = binary,
-		round = round,
 		height = height,
 		grid = false,
 		interactive = false,
@@ -375,7 +367,7 @@ fun RingGauge(
 	fraction: Float,
 	color: Color,
 	modifier: Modifier = Modifier,
-	size: Dp = Gauge.size,
+	size: Dp,
 	thickness: Dp = Gauge.thickness,
 	/** What a screen reader hears instead of what's inside the ring. */
 	description: String? = null,
@@ -472,7 +464,7 @@ fun UsageBar(fraction: Float, color: Color, modifier: Modifier = Modifier, heigh
  * hears [description].
  */
 @Composable
-fun CoreBars(fractions: List<Float>, colors: List<Color>, modifier: Modifier = Modifier, height: Dp = ChartStyle.cores, description: String? = null) {
+fun CoreBars(fractions: List<Float>, colors: List<Color>, modifier: Modifier = Modifier, height: Dp, description: String? = null) {
 	val track = MaterialTheme.colorScheme.surfaceContainerHighest
 	val animate = LocalPrefs.current.animations
 	val summary = Modifier.semantics { if (description != null) contentDescription = description }

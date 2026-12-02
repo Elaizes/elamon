@@ -303,9 +303,6 @@ object Blur {
 
 /** The parts of charts, gauges and the monitors' arrangement. */
 object ChartStyle {
-	/** A chart's height unless given. */
-	val height = 120.dp
-
 	/** A graph's heights: "medium", as on 0.5's detail pages, and "large". "small" is a tile's. */
 	val detail = 200.dp
 	val large = 280.dp
@@ -317,8 +314,7 @@ object ChartStyle {
 	/** A spark on a computer's card on the home screen. */
 	val sparkMini = 24.dp
 
-	/** Core bars in the CPU tile's place and on the CPU page, and the gap between them. */
-	val cores = 44.dp
+	/** Core bars on the CPU page, and the gap between them. */
 	val coresDetail = 56.dp
 	val coreGap = 4.dp
 
@@ -363,7 +359,6 @@ object ChartStyle {
 
 /** The three-quarter ring of the CPU and memory tiles. */
 object Gauge {
-	val size = 112.dp
 	val tile = 116.dp
 	val thickness = 11.dp
 

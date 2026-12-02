@@ -324,8 +324,8 @@ fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primary, modifie
 }
 
 @Composable
-fun Legend(color: Color, text: String, modifier: Modifier = Modifier) {
-	Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+fun Legend(color: Color, text: String) {
+	Row(verticalAlignment = Alignment.CenterVertically) {
 		Box(Modifier.size(Sizes.legendDot).clip(CircleShape).background(color))
 		Spacer(Modifier.width(Space.s))
 		Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

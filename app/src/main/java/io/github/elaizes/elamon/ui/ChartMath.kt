@@ -106,13 +106,13 @@ data class ChartRange(val bottom: Float, val top: Float) {
  * the bottom (a `min` over all the data) goes up to the next round number over it. The page's
  * `chartRange` is the same: elamond/fixtures/chart-range.json holds the cases both are tested on (A142).
  */
-fun chartRange(least: Float, top: Float, minValue: Float?, maxValue: Float?, minScale: Float, binary: Boolean, round: Boolean = true): ChartRange {
+fun chartRange(least: Float, top: Float, minValue: Float?, maxValue: Float?, minScale: Float, binary: Boolean): ChartRange {
 	val bottom = when {
 		minValue != null && minValue.isFinite() -> minValue
 		least < 0f -> -niceCeiling(-least * Thresholds.CHART_HEADROOM)
 		else -> 0f
 	}
-	var up = chartScale(top, maxValue, minScale, binary, round)
+	var up = chartScale(top, maxValue, minScale, binary)
 	if (up <= bottom) up = if (bottom > 0f) niceCeiling(bottom * Thresholds.CHART_HEADROOM) else bottom + 1f
 	return ChartRange(bottom, up)
 }
