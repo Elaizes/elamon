@@ -183,12 +183,7 @@ class EditorViewModel(app: Application, private val machineId: String, private v
 	private suspend fun client(): ElamondClient {
 		client?.let { return it }
 		val machine = store.get(machineId) ?: throw ElamondException(Kind.Unauthorized)
-		return when (val r = reach(machine, store)) {
-			is Reach.Reached -> r.client.also { client = it }
-			Reach.Unpaired -> throw ElamondException(Kind.Unauthorized)
-			Reach.Outdated -> throw ElamondException(Kind.Protocol)
-			Reach.Offline -> throw ElamondException(Kind.Unreachable)
-		}
+		return reach(machine, store).client().also { client = it }
 	}
 
 	/** [e] from a request: an address that stopped answering is looked for again next time. */

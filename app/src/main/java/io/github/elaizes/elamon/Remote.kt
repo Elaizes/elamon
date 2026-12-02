@@ -25,6 +25,14 @@ import io.github.elaizes.elamon.data.reachPaired
  * and done.
  */
 sealed interface Reach {
+	/** Its client, or why there is none as the request that wanted one fails with it. */
+	fun client(): ElamondClient = when (this) {
+		is Reached -> client
+		Unpaired -> throw ElamondException(ElamondException.Kind.Unauthorized)
+		Outdated -> throw ElamondException(ElamondException.Kind.Protocol)
+		Offline -> throw ElamondException(ElamondException.Kind.Unreachable)
+	}
+
 	/** It answers, as itself, over the certificate pinned for it; [client] carries this phone's token. */
 	data class Reached(val client: ElamondClient) : Reach
 
@@ -148,12 +156,7 @@ suspend fun runAction(
 	deadline: Long = SystemClock.elapsedRealtime() + OUTSIDE_DEADLINE_MS,
 ): ActionResult {
 	val ticket = cache.ticket(machine.id)
-	val client = when (val r = withTimeoutOrNull(OUTSIDE_DEADLINE_MS) { reach(machine, store) }) {
-		is Reach.Reached -> r.client
-		Reach.Unpaired -> throw ElamondException(ElamondException.Kind.Unauthorized)
-		Reach.Outdated -> throw ElamondException(ElamondException.Kind.Protocol)
-		Reach.Offline, null -> throw ElamondException(ElamondException.Kind.Unreachable)
-	}
+	val client = (withTimeoutOrNull(OUTSIDE_DEADLINE_MS) { reach(machine, store) } ?: Reach.Offline).client()
 	if (SystemClock.elapsedRealtime() > deadline) throw ElamondException(ElamondException.Kind.Unreachable)
 	return try {
 		client.action(action.id, params, typed)

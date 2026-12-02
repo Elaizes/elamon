@@ -11,7 +11,6 @@ import android.service.quicksettings.TileService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -20,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.data.ElamondException
 import io.github.elaizes.elamon.messageFor
-import io.github.elaizes.elamon.Reach
+import io.github.elaizes.elamon.Outside
 import io.github.elaizes.elamon.Reading
 import io.github.elaizes.elamon.data.Machine
 import io.github.elaizes.elamon.data.MachineStore
@@ -103,10 +102,13 @@ abstract class ElamonTile : TileService() {
 	 */
 	private fun act(machine: Machine, widget: String) {
 		fresh?.let { return tap(machine, widget, it) }
-		(scope ?: MainScope()).launch {
+		// Outside's: a tile's own scope ends as it stops listening, and one made here would never end.
+		(scope ?: Outside.scope).launch(Dispatchers.Main) {
 			val ui = TileReading.read(this@ElamonTile, machine)?.ui
 			if (ui == null) {
-				TileMemory.notes[tileKey(machine.id, widget)] = TileNote(messageFor(ElamondException(ElamondException.Kind.Unreachable)), System.currentTimeMillis(), failed = true)
+				// Why, as the home-screen widget says it: unpaired, an app too old, or out of reach (A145).
+				val why = TileReading.failure ?: ElamondException(ElamondException.Kind.Unreachable)
+				TileMemory.notes[tileKey(machine.id, widget)] = TileNote(messageFor(why), System.currentTimeMillis(), failed = true)
 				TileMemory.changed()
 				return@launch
 			}
@@ -212,6 +214,10 @@ object TileReading {
 	/** A reading as fresh as this is shared rather than asked for again. */
 	private const val SHARED_MS = 5_000L
 
+	/** Why the last reading gave none, when it didn't. */
+	var failure: ElamondException? = null
+		private set
+
 	/** The next tile asks again: an action ran, which may change what the computer says. */
 	fun forget() {
 		last = null
@@ -240,8 +246,9 @@ object TileReading {
 		val cache = UiCache.get(context)
 		// Taken before asking: forgotten meanwhile, the computer's answer isn't kept.
 		val ticket = cache.ticket(machine.id)
+		failure = null
 		return try {
-			val client = (reach(machine, store) as? Reach.Reached)?.client ?: return null
+			val client = reach(machine, store).client()
 			readDashboard(
 				ui = { fresh -> uiOf(machine, client, cache, store, fresh, ticket) },
 				pick = ::tilesDashboard,
@@ -252,6 +259,9 @@ object TileReading {
 			)
 		} catch (e: CancellationException) {
 			throw e
+		} catch (e: ElamondException) {
+			failure = e
+			null
 		} catch (e: Exception) {
 			null
 		}
