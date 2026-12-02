@@ -27,7 +27,7 @@ use crate::store::{self, Place};
 pub const BACKUPS_DIR: &str = "backups";
 
 /// What a main file in the Nix store is said to be.
-const FROM_NIX: &str = "set in Nix: change it in your NixOS or Home Manager configuration";
+pub(crate) const FROM_NIX: &str = "set in Nix: change it in your NixOS or Home Manager configuration";
 
 /// A file of the set, as the API names it.
 #[derive(Clone, Debug, PartialEq)]

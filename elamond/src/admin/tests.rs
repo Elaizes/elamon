@@ -368,7 +368,8 @@ async fn a_drop_in_written_from_the_page() {
 	}
 	// Refusals of their own, as the service words them (each asserted in a test of its own).
 	for (case, status, body) in [
-		("read_only", 403, json!({ "error": "read_only", "message": "set in Nix: change it in your NixOS or Home Manager configuration" })),
+		// Its words as the service has them, so the fixture can't keep old ones (D23).
+		("read_only", 403, json!({ "error": "read_only", "message": crate::admin::files::FROM_NIX })),
 		("writes_off", 403, json!({ "error": "writes_off", "message": "held_off" })),
 		("writes_off_control", 403, json!({ "error": "writes_off", "message": "control" })),
 		("not_allowed", 403, json!({ "error": "not_allowed" })),
