@@ -304,6 +304,10 @@
 	<!-- One line of a chart: its name, its newest value and its highest: "CPU 34%, peak 80%". -->
 	<string name="a11y_chart_series">%1$s %2$s, peak %3$s</string>
 	<string name="a11y_chart_series_empty">%1$s, no readings yet</string>
+	<!-- A chart zoomed in: the part shown, of the time it spans, then each line in that part: "3 h of 24 h: CPU 34%, peak 80%". -->
+	<string name="a11y_chart_zoomed">%1$s of %2$s: %3$s</string>
+	<!-- Over a corner of a chart or a timeline zoomed in: shows all of its range again. -->
+	<string name="chart_reset_zoom">Reset zoom</string>
 	<!-- Between the lines of a chart, or a header's title and the parts of its summary, read aloud. -->
 	<string name="a11y_list_separator">"; "</string>
 	<!-- A question in the guide, the Displays section or a monitor in it, open or closed. -->

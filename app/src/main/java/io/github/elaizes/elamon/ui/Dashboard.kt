@@ -475,6 +475,8 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val shown = if (long == null) chart else chart.mapIndexed { i, c ->
 		ChartSeries(lh?.points(i) ?: NoPoints(long.range.ms ?: window), c.color, name = c.name, value = c.value, format = c.format)
 	}
+	// A part of the range shown, by two fingers or a double tap: the range's own, none once another is picked.
+	val zoom = rememberChartZoom(w.id, long?.range?.key.orEmpty())
 	WidgetSection(
 		scope,
 		w,
@@ -484,7 +486,12 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			{ now.firstOrNull()?.let { RollingText(Fmt.number(it, first.format, first.unit), MaterialTheme.typography.titleLarge, color = ink(colors[0])) } }
 		} else null,
 	) {
-		if (chips.isNotEmpty()) RangeChips(chips, long?.range) { scope.vm.showRange(w, it) }
+		if (chips.isNotEmpty()) {
+			RangeChips(chips, long?.range) {
+				zoom.reset()
+				scope.vm.showRange(w, it)
+			}
+		}
 		if (empty != null) Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 		RangeNote(view, chips, has = lh != null)
 		LineChart(
@@ -497,8 +504,14 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			label = { v -> Fmt.number(v.toDouble(), first.format, first.unit) },
 			span = long?.let { v -> rangeLabel(chips.first { it.range == v.range }) },
 			moment = if (long != null) ::moment else null,
+			zoom = zoom,
 		)
-		if (lh != null && lh.size > 0) TimeAxis(lh.lastTime - lh.windowMs, lh.lastTime, inset = ChartStyle.halo)
+		// Under a long range, its moments; zoomed, those of the part shown. A live graph has none, zoomed or not:
+		// one coming with a zoom would make the card taller.
+		if (lh != null && lh.size > 0) {
+			val start = lh.lastTime - lh.windowMs
+			TimeAxis(zoom.window.firstShown(start, lh.lastTime), zoom.window.lastShown(start, lh.lastTime), inset = ChartStyle.halo)
+		}
 		if (!single) {
 			@OptIn(ExperimentalLayoutApi::class)
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xs)) {

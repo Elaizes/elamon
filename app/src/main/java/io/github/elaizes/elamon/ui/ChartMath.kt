@@ -34,6 +34,20 @@ fun nearestIndex(p: Points, t: Long): Int {
 	return if (lo > 0 && abs(t - p.t(lo - 1)) <= abs(p.t(lo) - t)) lo - 1 else lo
 }
 
+/**
+ * The point closest in time to [t] of those from [from] to [to], the part of a chart a zoom shows;
+ * of all of them when none is in it (the line only crosses it); -1 when there are none.
+ */
+fun nearestIndexIn(p: Points, t: Long, from: Long, to: Long): Int {
+	val i = nearestIndex(p, t)
+	if (i < 0) return i
+	var first = firstVisibleIndex(p, from)
+	if (p.t(first) < from) first++
+	var last = lastVisibleIndex(p, to)
+	if (p.t(last) > to) last--
+	return if (first <= last) i.coerceIn(first, last) else i
+}
+
 /** The first point to draw from [tStart] on: the last one at or before it, so the line enters from the edge. */
 fun firstVisibleIndex(p: Points, tStart: Long): Int {
 	if (p.size == 0) return 0
@@ -134,19 +148,21 @@ fun chartRange(least: Float, top: Float, minValue: Float?, maxValue: Float?, min
 	return ChartRange(bottom, up)
 }
 
-/** The newest value that isn't missing, or NaN when there is none. */
-fun Points.latest(): Float {
-	for (i in size - 1 downTo 0) {
+/** The newest value that isn't missing, at [tEnd] or before it; NaN when there is none. */
+fun Points.latest(tEnd: Long = Long.MAX_VALUE): Float {
+	var last = size - 1
+	while (last >= 0 && t(last) > tEnd) last--
+	for (i in last downTo 0) {
 		val v = v(i)
 		if (!v.isNaN()) return v
 	}
 	return Float.NaN
 }
 
-/** The highest value from [tStart] on, or NaN when there is none. */
-fun Points.peak(tStart: Long): Float {
+/** The highest value from [tStart] to [tEnd] as a chart draws it (a point past each edge), or NaN when there is none. */
+fun Points.peak(tStart: Long, tEnd: Long = Long.MAX_VALUE): Float {
 	var top = Float.NaN
-	for (i in firstVisibleIndex(this, tStart) until size) {
+	for (i in firstVisibleIndex(this, tStart)..lastVisibleIndex(this, tEnd)) {
 		val v = v(i)
 		if (!v.isNaN() && (top.isNaN() || v > top)) top = v
 	}
@@ -189,10 +205,13 @@ data class Zoom(val start: Double = 0.0, val end: Double = 1.0) {
 	}
 
 	/** The moments it shows of a range from [start] to [end] (Unix ms), the first and the last. */
-	fun shown(start: Long, end: Long): Pair<Long, Long> {
-		val span = (end - start).toDouble()
-		return (start + this.start * span).roundToLong() to (start + this.end * span).roundToLong()
-	}
+	fun shown(start: Long, end: Long): Pair<Long, Long> = firstShown(start, end) to lastShown(start, end)
+
+	/** The first moment it shows of a range from [start] to [end]: [start] when it isn't zoomed. */
+	fun firstShown(start: Long, end: Long): Long = (start + this.start * (end - start).toDouble()).roundToLong()
+
+	/** The last moment it shows of that range: [end] when it isn't zoomed. */
+	fun lastShown(start: Long, end: Long): Long = (start + this.end * (end - start).toDouble()).roundToLong()
 
 	companion object {
 		/** Not zoomed: all of the range. */

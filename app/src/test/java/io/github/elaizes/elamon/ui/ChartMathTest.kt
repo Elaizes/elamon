@@ -199,6 +199,35 @@ class ChartMathTest {
 	}
 
 	@Test
+	fun aZoomedChartReadsThePartShown() {
+		val p = Values(longArrayOf(1000, 2000, 3000, 4000, 5000), floatArrayOf(90f, 20f, 50f, Float.NaN, 10f))
+		// The newest and the peak from 2500 to 3500: the point past each edge counts, as the line crosses it.
+		assertEquals(50f, p.latest(3500))
+		assertEquals(50f, p.peak(2500, 3500))
+		assertEquals(90f, p.peak(1500, 3500))
+		// Not zoomed, as before.
+		assertEquals(10f, p.latest())
+		assertEquals(90f, p.peak(0))
+		assertTrue(p.latest(500).isNaN())
+		// A finger reads the points in the part shown, not the ones past its edges.
+		assertEquals(1, nearestIndexIn(p, 1900, 1800, 3500))
+		assertEquals(1, nearestIndexIn(p, 1100, 1800, 3500))
+		assertEquals(2, nearestIndexIn(p, 3900, 1800, 3500))
+		// None in it, the line only crossing: the nearest of all.
+		assertEquals(1, nearestIndexIn(p, 2300, 2200, 2400))
+		assertEquals(2, nearestIndexIn(p, 2700, 2200, 2800))
+		assertEquals(-1, nearestIndexIn(Values(longArrayOf(), floatArrayOf()), 5, 0, 9))
+	}
+
+	@Test
+	fun theMomentsAZoomShows() {
+		// Not zoomed: the range itself, to the millisecond.
+		assertEquals(1_699_913_600_000L to 1_700_000_000_000L, Zoom.WHOLE.shown(1_699_913_600_000L, 1_700_000_000_000L))
+		assertEquals(1_000L, Zoom(0.25, 0.75).firstShown(0, 4000))
+		assertEquals(3_000L, Zoom(0.25, 0.75).lastShown(0, 4000))
+	}
+
+	@Test
 	fun zoomedOrNot() {
 		assertFalse(Zoom.WHOLE.isZoomed)
 		assertTrue(Zoom(0.0, 0.5).isZoomed)

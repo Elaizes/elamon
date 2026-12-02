@@ -6,10 +6,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -176,7 +179,8 @@ private fun stateLabel(state: String): String = stringResource(
 /**
  * When a source was on line, on battery, or nothing was known, as a bar over its range: live, the
  * stream's segments; or a long range, the computer's, carried on to now by the stream's. Under
- * it, the time and how long each state lasted; a finger on it reads one stretch.
+ * it, the time and how long each state lasted; a finger on it reads one stretch. Two fingers and a
+ * double tap show a part of the range, the time under it and the legend that part's.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -196,18 +200,38 @@ fun TimelineWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val end = maxOf(segments.lastOrNull()?.to ?: 0L, history?.to ?: 0L)
 	val start = if (history != null && long.range.unit == RangeUnit.All) history.from else end - (long?.range?.ms ?: liveMs)
 	val span = long?.let { v -> chips.firstOrNull { it.range == v.range }?.let { rangeLabel(it) } } ?: spanLabel(liveMs)
-	val totals = if (segments.isEmpty()) emptyMap() else timeIn(segments, start, end)
+	// The part shown, by two fingers or a double tap: the range's own, none once another is picked.
+	val zoom = rememberChartZoom(w.id, long?.range?.key.orEmpty())
+	val from = zoom.window.firstShown(start, end)
+	val to = zoom.window.lastShown(start, end)
+	val totals = if (segments.isEmpty()) emptyMap() else timeIn(segments, from, to)
 	var touched by remember { mutableStateOf<Segment?>(null) }
 	val res = resources()
 	WidgetSection(scope, w, accent(w.color), modifier) {
-		if (chips.isNotEmpty()) RangeChips(chips, long?.range) { scope.vm.showRange(w, it) }
+		if (chips.isNotEmpty()) {
+			RangeChips(chips, long?.range) {
+				zoom.reset()
+				scope.vm.showRange(w, it)
+			}
+		}
 		RangeNote(view, chips, has = history != null)
 		// Each state there is in the range, and how long it lasted, its share of the known time, or
 		// both, as the settings' `legend` says: "On battery · 12 min", "On battery · 4%".
 		val legend = legendEntries(totals, LegendMode.of(w.legend), TIMELINE_STATES).map { it.state to legendText(it) }
-		val description = stringResource(R.string.a11y_chart, span, legend.joinToString(res.getString(R.string.a11y_list_separator)) { it.second })
-		TimelineBar(segments, start, end, description) { touched = it }
-		if (segments.isNotEmpty()) TimeAxis(start, end)
+		val told = legend.joinToString(res.getString(R.string.a11y_list_separator)) { it.second }
+		val description = if (zoom.isZoomed) stringResource(R.string.a11y_chart_zoomed, spanLabel(to - from), span, told) else stringResource(R.string.a11y_chart, span, told)
+		// Nothing to show, nothing to zoom: the button to undo it would have no place under the bar.
+		TimelineBar(segments, from, to, description, zoom.takeIf { segments.isNotEmpty() }) { touched = it }
+		if (segments.isNotEmpty()) {
+			// "Reset zoom" over the time's right end, between the bar and the legend, neither of which it covers;
+			// as tall as a chip, it reaches into the room around the time without taking any.
+			Box {
+				TimeAxis(from, to)
+				Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+					ResetZoom(zoom, Modifier.wrapContentSize(Alignment.CenterEnd, unbounded = true))
+				}
+			}
+		}
 		val t = touched
 		if (t != null) {
 			Text(stretchText(t), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -244,9 +268,10 @@ private fun stretchText(s: Segment): String {
 /**
  * The bar itself: [segments] from [start] to [end], each stretch at least a hair wide; [onTouch]
  * hears the stretch under a finger, and null when it lifts. A screen reader hears [description].
+ * With a [zoom], two fingers and a double tap move it.
  */
 @Composable
-private fun TimelineBar(segments: List<Segment>, start: Long, end: Long, description: String, onTouch: (Segment?) -> Unit) {
+private fun TimelineBar(segments: List<Segment>, start: Long, end: Long, description: String, zoom: ChartZoom?, onTouch: (Segment?) -> Unit) {
 	val colors = TIMELINE_STATES.associateWith { stateColor(it) }
 	val muted = stateColor("none")
 	val cross = MaterialTheme.colorScheme.onSurface.copy(alpha = Alpha.CROSSHAIR)
@@ -260,11 +285,13 @@ private fun TimelineBar(segments: List<Segment>, start: Long, end: Long, descrip
 		val (segs, a, b) = current
 		report(x?.let { stretches(segs, a, b, width, minPx).let { all -> all.getOrNull(stretchAt(all, it))?.segment } })
 	}
+	val zooming = if (zoom != null) Modifier.zoomGestures(zoom, Space.none, doubleTapSlop()) else Modifier
 	Canvas(
 		Modifier
 			.fillMaxWidth()
 			.height(ChartStyle.timeline)
 			.clip(RoundedCornerShape(Radius.xs))
+			.then(zooming)
 			.pointerInput(Unit) {
 				detectHorizontalDragGestures(
 					onDragStart = { at(it.x, size.width.toFloat()) },

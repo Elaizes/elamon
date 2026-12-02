@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import io.github.elaizes.elamon.Points
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.lastTime
@@ -85,7 +86,8 @@ class ChartSeries(
  * for bytes). [minValue] is its bottom; without it 0, or under 0 the least of
  * the data ([chartRange]). A screen reader hears each named series' newest value and peak,
  * over [span] (the window's length unless given). A touch reads the moment as [moment] says (how
- * long ago, unless given).
+ * long ago, unless given). With a [zoom], two fingers and a double tap show a part of the window
+ * (its scale, the reading and the summary that part's), and "Reset zoom" all of it again.
  */
 @Composable
 fun LineChart(
@@ -100,6 +102,7 @@ fun LineChart(
 	interactive: Boolean = true,
 	span: String? = null,
 	moment: ((Long) -> String)? = null,
+	zoom: ChartZoom? = null,
 ) {
 	val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = Alpha.GRID)
 	val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -112,7 +115,14 @@ fun LineChart(
 	val density = LocalDensity.current
 	val cache = remember(density) { ChartCache(density) }
 	var touchX by remember { mutableStateOf<Float?>(null) }
+	val reading by remember { derivedStateOf { touchX != null } }
+	val shown = zoom?.window ?: Zoom.WHOLE
+	val windowMs = series.firstOrNull()?.points?.windowMs ?: 1L
+	// "3 h" of "24 h", as a screen reader hears it.
+	val part = if (shown.isZoomed) spanLabel(((shown.end - shown.start) * windowMs).roundToLong()) else null
+	val whole = if (part != null) span ?: spanLabel(windowMs) else span
 
+	val zooming = if (interactive && zoom != null) Modifier.zoomGestures(zoom, ChartStyle.halo, doubleTapSlop()) else Modifier
 	val touch = if (interactive) {
 		Modifier
 			.pointerInput(Unit) {
@@ -133,80 +143,94 @@ fun LineChart(
 	} else Modifier
 
 	// Worked out only when something asks, so a phone without a screen reader doesn't pay for it.
-	val summary = Modifier.semantics { chartDescription(res, series, span)?.let { contentDescription = it } }
+	val summary = Modifier.semantics { chartDescription(res, series, whole, shown, part)?.let { contentDescription = it } }
 
-	Canvas(Modifier.fillMaxWidth().height(height).then(touch).then(summary)) {
-		// The newest point's halo ends at the right edge, as the line starts at the left one.
-		val w = size.width - ChartStyle.halo.toPx()
-		val h = size.height
-		var tLast = Long.MIN_VALUE
-		for (k in series.indices) tLast = maxOf(tLast, series[k].points.lastTime())
-		val window = series.firstOrNull()?.points?.windowMs ?: 1L
-		val tStart = tLast - window
-		var top = 0f
-		var least = 0f
-		if (tLast != Long.MIN_VALUE) {
-			for (k in series.indices) {
-				val p = series[k].points
-				for (i in firstVisibleIndex(p, tStart) until p.size) {
-					val v = p.v(i)
-					if (!v.isNaN() && v > top) top = v
-					if (!v.isNaN() && v < least) least = v
+	// The button over the chart's corner takes no room of its own: the chart is as tall zoomed as not (A161).
+	Box(Modifier.fillMaxWidth().height(height)) {
+		Canvas(Modifier.matchParentSize().then(zooming).then(touch).then(summary)) {
+			// The newest point's halo ends at the right edge, as the line starts at the left one.
+			val w = size.width - ChartStyle.halo.toPx()
+			val h = size.height
+			var tLast = Long.MIN_VALUE
+			for (k in series.indices) tLast = maxOf(tLast, series[k].points.lastTime())
+			val window = series.firstOrNull()?.points?.windowMs ?: 1L
+			val tStart = tLast - window
+			// The part of the window shown: all of it, or a zoom's, which over a live range moves on with it.
+			val zoomed = shown.isZoomed && tLast != Long.MIN_VALUE
+			val from = if (zoomed) shown.firstShown(tStart, tLast) else tStart
+			val to = if (zoomed) shown.lastShown(tStart, tLast) else tLast
+			val shownMs = if (zoomed) (to - from).coerceAtLeast(1L) else window
+			var top = 0f
+			var least = 0f
+			if (tLast != Long.MIN_VALUE) {
+				for (k in series.indices) {
+					val p = series[k].points
+					for (i in firstVisibleIndex(p, from)..lastVisibleIndex(p, to)) {
+						val v = p.v(i)
+						if (!v.isNaN() && v > top) top = v
+						if (!v.isNaN() && v < least) least = v
+					}
 				}
 			}
-		}
-		val range = chartRange(least, top, minValue, maxValue, minScale, binary)
-		val scale = range.top
-		if (grid) {
-			val rows = Thresholds.CHART_GRID_ROWS
-			for (i in 1 until rows) {
-				val y = h * i / rows
-				drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = ChartStyle.grid.toPx(), pathEffect = cache.dash)
+			val range = chartRange(least, top, minValue, maxValue, minScale, binary)
+			val scale = range.top
+			if (grid) {
+				val rows = Thresholds.CHART_GRID_ROWS
+				for (i in 1 until rows) {
+					val y = h * i / rows
+					drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = ChartStyle.grid.toPx(), pathEffect = cache.dash)
+				}
 			}
-		}
-		if (tLast != Long.MIN_VALUE) {
-			// The line entering from the left stops at the edge; the newest dot's halo may stick out above and below.
-			val room = ChartStyle.haloRoom.toPx()
-			clipRect(top = -room, right = size.width + room, bottom = h + room) {
-				for (k in series.indices) drawSeries(series[k], cache.tracer(k), cache.line, range, tLast, window, w, h)
+			if (tLast != Long.MIN_VALUE) {
+				// The line entering from the left stops at the edge; the newest dot's halo may stick out above and
+				// below, and right while it is shown. Zoomed in before it, the line leaves through the right edge.
+				val room = ChartStyle.haloRoom.toPx()
+				val right = if (tLast <= to) size.width + room else size.width
+				clipRect(top = -room, right = right, bottom = h + room) {
+					for (k in series.indices) drawSeries(series[k], cache.tracer(k), cache.line, range, from, to, shownMs, zoomed, w, h)
+				}
 			}
-		}
-		if (label != null && grid) {
-			drawText(measurer, label(scale), topLeft = Offset(ChartStyle.labelInset.toPx(), 0f), style = axisStyle)
-		}
+			if (label != null && grid) {
+				drawText(measurer, label(scale), topLeft = Offset(ChartStyle.labelInset.toPx(), 0f), style = axisStyle)
+			}
 
-		val tx = touchX ?: return@Canvas
-		val ref = series.firstOrNull { it.points.size > 0 }?.points ?: return@Canvas
-		val i = nearestIndex(ref, timeAtX(tx, tLast, window, w))
-		val t = ref.t(i)
-		val x = chartX(t, tLast, window, w).coerceIn(0f, w)
-		drawLine(labelColor.copy(alpha = Alpha.CROSSHAIR), Offset(x, 0f), Offset(x, h), strokeWidth = ChartStyle.crosshair.toPx())
-		val tip = cache.tip
-		tip.setLength(0)
-		tip.append(moment?.invoke(t) ?: Fmt.ago(res, ((tLast - t) / 1000).coerceAtLeast(0)))
-		for (k in series.indices) {
-			val s = series[k]
-			val p = s.points
-			val j = if (p === ref) i else nearestIndex(p, t)
-			if (j < 0 || p.t(j) != t) continue
-			val v = p.v(j)
-			if (v.isNaN()) continue
-			val y = range.y(v, h)
-			drawCircle(s.color, ChartStyle.touchDot.toPx(), Offset(x, y))
-			drawCircle(tipFg, ChartStyle.touchDotCore.toPx(), Offset(x, y))
-			s.format?.let { tip.append(TIP_SEPARATOR).append(it(v)) }
+			val tx = touchX ?: return@Canvas
+			val ref = series.firstOrNull { it.points.size > 0 }?.points ?: return@Canvas
+			val at = timeAtX(tx, to, shownMs, w)
+			// Zoomed, a finger reads what the part shown has.
+			val i = if (zoomed) nearestIndexIn(ref, at, from, to) else nearestIndex(ref, at)
+			val t = ref.t(i)
+			val x = chartX(t, to, shownMs, w).coerceIn(0f, w)
+			drawLine(labelColor.copy(alpha = Alpha.CROSSHAIR), Offset(x, 0f), Offset(x, h), strokeWidth = ChartStyle.crosshair.toPx())
+			val tip = cache.tip
+			tip.setLength(0)
+			tip.append(moment?.invoke(t) ?: Fmt.ago(res, ((tLast - t) / 1000).coerceAtLeast(0)))
+			for (k in series.indices) {
+				val s = series[k]
+				val p = s.points
+				val j = if (p === ref) i else nearestIndex(p, t)
+				if (j < 0 || p.t(j) != t) continue
+				val v = p.v(j)
+				if (v.isNaN()) continue
+				val y = range.y(v, h)
+				drawCircle(s.color, ChartStyle.touchDot.toPx(), Offset(x, y))
+				drawCircle(tipFg, ChartStyle.touchDotCore.toPx(), Offset(x, y))
+				s.format?.let { tip.append(TIP_SEPARATOR).append(it(v)) }
+			}
+			val pad = ChartStyle.tooltipPadding.toPx()
+			// At a large font the label may not fit on one line: it wraps inside the chart instead.
+			val text = measurer.measure(
+				tip.toString(),
+				tipStyle,
+				constraints = Constraints(maxWidth = (size.width - pad * 2).toInt().coerceAtLeast(1)),
+			)
+			val bw = text.size.width + pad * 2
+			val bx = tooltipLeft(x, bw, size.width)
+			drawRoundRect(tipBg, Offset(bx, 0f), Size(bw, text.size.height + pad * TIP_HEIGHT_PADS), CornerRadius(Radius.s.toPx()))
+			drawText(text, topLeft = Offset(bx + pad, pad * TIP_TEXT_TOP))
 		}
-		val pad = ChartStyle.tooltipPadding.toPx()
-		// At a large font the label may not fit on one line: it wraps inside the chart instead.
-		val text = measurer.measure(
-			tip.toString(),
-			tipStyle,
-			constraints = Constraints(maxWidth = (size.width - pad * 2).toInt().coerceAtLeast(1)),
-		)
-		val bw = text.size.width + pad * 2
-		val bx = tooltipLeft(x, bw, size.width)
-		drawRoundRect(tipBg, Offset(bx, 0f), Size(bw, text.size.height + pad * TIP_HEIGHT_PADS), CornerRadius(Radius.s.toPx()))
-		drawText(text, topLeft = Offset(bx + pad, pad * TIP_TEXT_TOP))
+		// Over the top right corner, away from the scale's label; hidden while a finger reads, as the label it reads may be there.
+		if (zoom != null && !reading) ResetZoom(zoom, Modifier.align(Alignment.TopEnd))
 	}
 }
 
@@ -296,12 +320,17 @@ private class Tracer {
 	}
 }
 
-private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, range: ChartRange, tLast: Long, window: Long, w: Float, h: Float) {
+/**
+ * [s]'s line from [from] to [to], [shownMs] apart, a point past each edge so that it crosses them; its
+ * newest point a dot, unless [zoomed] to a part without it.
+ */
+private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, range: ChartRange, from: Long, to: Long, shownMs: Long, zoomed: Boolean, w: Float, h: Float) {
 	val p = s.points
 	if (p.size == 0) return
 	tr.begin(h, s.fill)
 	var pt = 0L
-	for (i in firstVisibleIndex(p, tLast - window) until p.size) {
+	// Up to the first point past the right edge, and no further.
+	for (i in firstVisibleIndex(p, from)..lastVisibleIndex(p, to)) {
 		val t = p.t(i)
 		val value = p.v(i)
 		if (value.isNaN()) {
@@ -309,35 +338,45 @@ private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, ran
 			continue
 		}
 		if (tr.isOpen && isGap(pt, t, p.gapMs(i))) tr.end()
-		tr.point(chartX(t, tLast, window, w), range.y(value, h))
+		tr.point(chartX(t, to, shownMs, w), range.y(value, h))
 		pt = t
 	}
 	tr.end()
 	if (s.fill) drawPath(tr.area, tr.fillFor(s.color))
 	drawPath(tr.line, s.color, style = stroke)
+	val newest = p.t(p.size - 1)
 	val last = p.v(p.size - 1)
-	if (!last.isNaN()) {
-		val x = chartX(p.t(p.size - 1), tLast, window, w)
+	if (!last.isNaN() && (!zoomed || newest in from..to)) {
+		val x = chartX(newest, to, shownMs, w)
 		val y = range.y(last, h)
 		drawCircle(s.color.copy(alpha = Alpha.HALO), ChartStyle.halo.toPx(), Offset(x, y))
 		drawCircle(s.color, ChartStyle.dot.toPx(), Offset(x, y))
 	}
 }
 
-/** What a chart says to a screen reader: each named series' newest value and its peak, over the time it spans. */
-private fun chartDescription(res: Resources, series: List<ChartSeries>, span: String?): String? {
+/**
+ * What a chart says to a screen reader: each named series' newest value and its peak, over the time
+ * it spans, [whole]; zoomed to [part] of it ("3 h" of "24 h"), the newest and the peak of the part
+ * [shown].
+ */
+private fun chartDescription(res: Resources, series: List<ChartSeries>, whole: String?, shown: Zoom, part: String?): String? {
 	val first = series.firstOrNull() ?: return null
 	val tLast = series.maxOf { it.points.lastTime() }
 	val window = first.points.windowMs
+	val zoomed = part != null && tLast != Long.MIN_VALUE
+	val from = if (zoomed) shown.firstShown(tLast - window, tLast) else tLast - window
+	val to = if (zoomed) shown.lastShown(tLast - window, tLast) else Long.MAX_VALUE
 	val parts = series.mapNotNull { s ->
 		val name = s.name ?: return@mapNotNull null
 		val value = s.value ?: return@mapNotNull null
-		val now = s.points.latest()
+		val now = s.points.latest(to)
 		if (now.isNaN()) res.getString(R.string.a11y_chart_series_empty, name)
-		else res.getString(R.string.a11y_chart_series, name, value(now), value(s.points.peak(tLast - window)))
+		else res.getString(R.string.a11y_chart_series, name, value(now), value(s.points.peak(from, to)))
 	}
 	if (parts.isEmpty()) return null
-	return res.getString(R.string.a11y_chart, span ?: Fmt.duration(window / 1000), parts.joinToString(res.getString(R.string.a11y_list_separator)))
+	val said = parts.joinToString(res.getString(R.string.a11y_list_separator))
+	val span = whole ?: Fmt.duration(window / 1000)
+	return if (part != null) res.getString(R.string.a11y_chart_zoomed, part, span, said) else res.getString(R.string.a11y_chart, span, said)
 }
 
 /** A compact chart without grid or labels, for tiles; [name] and [value] are what a screen reader hears. */
