@@ -641,8 +641,9 @@ fn collect_loop(
 		let stamp = Some((hub.config_gen(), shape));
 		if tracked.0 != stamp {
 			let first = tracked.0.is_none();
-			tracked = (stamp, ui::tracked(&config, &values));
-			timelines = ui::timelines(&config, &values);
+			let (kept, shown) = ui::tracked(&config, &values);
+			tracked = (stamp, kept);
+			timelines = shown;
 			// Graphs reach back past a restart: the ring starts from the long history's 10-second points.
 			if first && let Ok(mut h) = hub.history.lock() {
 				let span = hub.interval.as_millis() as u64 * h.capacity() as u64;

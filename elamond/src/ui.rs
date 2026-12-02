@@ -911,29 +911,22 @@ pub fn all_dashboards(config: &Config, values: &Values) -> Vec<Dashboard> {
 	config.dashboards.keys().flat_map(|id| ctx.expand(id)).filter_map(|id| ctx.dashboard(&id)).collect()
 }
 
-/// The addresses whose history some graph or spark of the settings shows: what the history ring
-/// keeps.
-pub fn tracked(config: &Config, values: &Values) -> BTreeSet<String> {
-	let mut out = BTreeSet::new();
+/// The addresses whose history some graph or spark of the settings shows (what the history ring
+/// keeps), and the sources the timelines of any dashboard show (asked in the background, as graphs'
+/// are): one pass over every dashboard.
+pub fn tracked(config: &Config, values: &Values) -> (BTreeSet<String>, BTreeSet<String>) {
+	let (mut kept, mut timelines) = (BTreeSet::new(), BTreeSet::new());
 	for d in all_dashboards(config, values) {
 		for w in d.all_widgets() {
 			match w.kind.as_str() {
-				"graph" => out.extend(w.def.values.iter().flatten().cloned()),
-				"value" if w.def.spark == Some(true) => out.extend(w.def.value.clone()),
+				"graph" => kept.extend(w.def.values.iter().flatten().cloned()),
+				"value" if w.def.spark == Some(true) => kept.extend(w.def.value.clone()),
+				"timeline" => timelines.extend(w.def.source.clone()),
 				_ => {}
 			}
 		}
 	}
-	out
-}
-
-/// The sources the timelines of any dashboard show: asked in the background, as graphs' are.
-pub fn timelines(config: &Config, values: &Values) -> BTreeSet<String> {
-	let mut out = BTreeSet::new();
-	for d in all_dashboards(config, values) {
-		out.extend(d.all_widgets().into_iter().filter(|w| w.kind == "timeline").filter_map(|w| w.def.source.clone()));
-	}
-	out
+	(kept, timelines)
 }
 
 fn service_json(s: &Service) -> Obj {
@@ -1558,7 +1551,7 @@ label = "{item.label} {item.value:temp}"
 	fn the_history_keeps_what_graphs_and_sparks_show() {
 		let config = Config::default();
 		let values = crate::fixtures::values(&config);
-		let tracked = tracked(&config, &values);
+		let tracked = tracked(&config, &values).0;
 		for a in ["cpu.usage", "cpu.temp", "net.rx", "net.tx", "gpu.nvidia.usage", "gpu.nvidia.temp", "mem.used", "swap.used", "disk.read", "battery.power"] {
 			assert!(tracked.contains(a), "{a}");
 		}

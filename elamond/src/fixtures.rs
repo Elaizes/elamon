@@ -817,7 +817,7 @@ fn the_starter_ups_dashboard_shows_what_a_station_has() {
 		assert_eq!(rows("ups.eco/details"), ["Model", "Firmware", "Rated power", "Low battery at", "Low runtime at"]);
 	}
 	// Its graphs keep their history.
-	let tracked = crate::ui::tracked(&config, &values);
+	let tracked = crate::ui::tracked(&config, &values).0;
 	for a in ["eco.battery.charge", "eco.input.realpower", "eco.ups.realpower", "cpu.usage"] {
 		assert!(tracked.contains(a), "{a}");
 	}
@@ -971,7 +971,7 @@ fn the_sources_widgets_ui_and_states() {
 	}
 	// The dashboard on screen needs its three sources read; no graph does, and `zone`'s history is kept.
 	assert_eq!(sources.heads.iter().collect::<Vec<_>>(), ["app", "backup", "zone"]);
-	assert!(crate::ui::tracked(&config, &values).iter().all(|a| !a.contains('.') || crate::values::known_prefix(a)));
+	assert!(crate::ui::tracked(&config, &values).0.iter().all(|a| !a.contains('.') || crate::values::known_prefix(a)));
 	assert_eq!(values.kept.iter().collect::<Vec<_>>(), ["zone.text"]);
 }
 
