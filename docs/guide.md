@@ -1434,8 +1434,8 @@ and is tried again for half an hour. All of these are keys of the target.
 Seven are on: `disk` (a filesystem above 90%), `cpu-temp` (the CPU as hot as its sensor calls
 critical), `unit` (a [link](#links)'s unit that failed), `battery` (the laptop's, below 15% and not
 on AC), and for a UPS `ups-battery`, `ups-low` and `ups-link` (on battery and the power back, its
-battery low, upsd not answering). Three are off: `gpu-temp` (reading an NVIDIA card's values wakes
-it), `power-saver` and `boot`. How long each waits and when it calls the trouble over:
+battery low, upsd not answering). Three are off: `gpu-temp` (it never wakes a sleeping card, but
+reads an awake NVIDIA one every `background` seconds), `power-saver` and `boot`. How long each waits and when it calls the trouble over:
 [docs/config.md](config.md#rules).
 
 A new install has them in `~/.config/elamon/elamond.d/events.toml`; under Nix they are the

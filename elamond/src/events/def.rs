@@ -392,6 +392,8 @@ pub struct Needs {
 	pub heads: std::collections::BTreeSet<String>,
 	pub links: bool,
 	pub gpus: bool,
+	/// A disk's own temperature (`temp.drivetemp_…`, or any by a pattern).
+	pub drives: bool,
 	pub ups: std::collections::BTreeSet<String>,
 }
 
@@ -403,6 +405,7 @@ impl Needs {
 				let head = a.split('.').next().unwrap_or_default();
 				n.links |= head == "link";
 				n.gpus |= head == "gpu";
+				n.drives |= head == "temp" && a.split_once('.').is_some_and(|(_, rest)| rest.starts_with(crate::collect::sysfs::DRIVETEMP) || rest.contains('*'));
 				n.heads.insert(head.to_string());
 				if c.sources.contains_key(head) {
 					n.ups.insert(head.to_string());

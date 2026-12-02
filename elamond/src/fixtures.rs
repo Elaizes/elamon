@@ -152,6 +152,7 @@ pub fn sample() -> Sample {
 			fan: Some(40),
 		}],
 		temps: vec![Temp {
+			key: "nvme_composite".into(),
 			chip: "nvme".into(),
 			kind: "storage",
 			device: some("Some SSD"),

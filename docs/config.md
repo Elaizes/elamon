@@ -570,7 +570,7 @@ The rules elamond starts with:
 |---|---|---|
 | `disk` | yes | a filesystem above 90% for a minute, calm again at 88% |
 | `cpu-temp` | yes | the CPU at its sensor's `critical` for 30 seconds |
-| `gpu-temp` | no | the same of a GPU: reading an NVIDIA card's values wakes it, every `background` seconds |
+| `gpu-temp` | no | the same of a GPU, every `background` seconds; a sleeping card is left asleep, and an NVIDIA card found idle isn't asked again for a minute |
 | `unit` | yes | a [link](#links)'s unit `failed` |
 | `battery` | yes | the laptop's battery `critical` (below 15%) while not on AC |
 | `power-saver` | no | the power profile is `power-saver` (`info`) |
@@ -1090,7 +1090,7 @@ units and formats.
 | `gpu.<key>.fan` | % | `percent` | |
 | `gpu.<key>.state` | | `text` | `active`, `sleeping` or `unknown` |
 | `gpu.<key>.name`, `.short_name`, `.vendor`, `.driver` | | `text` | `short_name` as the `gpus` collection has it |
-| `temp.<key>` | °C | `temp` | `.high` and `.crit`, the sensor's limits |
+| `temp.<key>` | °C | `temp` | `.high` and `.crit`, the sensor's limits; a SATA or SAS disk's own (`drivetemp`, each read a command to the disk) is read only while a client looks or a rule wants it, then every `background` seconds |
 | `fan.<key>` | RPM | `rpm` | |
 | `disk.<key>.used`, `.available`, `.total` | B | `bytes` | |
 | `disk.<key>.percent` | % | `percent` | |

@@ -401,10 +401,10 @@ pub fn key_of(name: &str) -> String {
 
 /// Keys for things that may share a name: the second `x` is `x2`, the third `x3`.
 #[derive(Default)]
-struct Keys(HashMap<String, usize>);
+pub(crate) struct Keys(HashMap<String, usize>);
 
 impl Keys {
-	fn take(&mut self, base: String) -> String {
+	pub(crate) fn take(&mut self, base: String) -> String {
 		let n = self.0.entry(base.clone()).or_insert(0);
 		*n += 1;
 		if *n == 1 { base } else { format!("{base}{n}") }
@@ -1019,11 +1019,15 @@ fn read_gpus(v: &mut Values, r: &Reading) {
 	v.collections.insert("gpus", items);
 }
 
+/// A temperature sensor's key, before another of the same name makes it `…2`.
+pub fn temp_base(chip: &str, label: &str) -> String {
+	key_of(format!("{chip}_{label}").trim_end_matches('_'))
+}
+
 fn read_sensors(v: &mut Values, s: &Sample) {
-	let mut keys = Keys::default();
 	let mut temps = Vec::new();
 	for t in &s.temps {
-		let key = keys.take(key_of(format!("{}_{}", t.chip, t.label).trim_end_matches('_')));
+		let key = t.key.clone();
 		let limits = Limits::temp(t.high.map(f64::from), t.crit.map(f64::from));
 		v.put(format!("temp.{key}"), Some(float(t.value)));
 		v.limit(&format!("temp.{key}"), limits.clone());

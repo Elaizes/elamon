@@ -102,7 +102,7 @@ impl Collector {
 			cached_disks: Vec::new(),
 			cached_displays: Vec::new(),
 			displays_fresh: false,
-			sensor_set: sysfs::SensorSet::scan(),
+			sensor_set: sysfs::SensorSet::scan(None),
 			sensors: sysfs::Sensors::default(),
 			battery: None,
 			power: Power::default(),
@@ -164,7 +164,7 @@ impl Collector {
 		self.last = now;
 		let slow = self.tick.is_multiple_of(self.every.slow);
 		if self.tick % self.every.rescan == self.every.rescan - 1 {
-			self.sensor_set = sysfs::SensorSet::scan();
+			self.sensor_set = sysfs::SensorSet::scan(Some(&self.sensor_set));
 		}
 		// A driver loaded late, an eGPU or a DisplayLink dock: looked for now and then, and found
 		// within seconds of its card appearing.
@@ -178,7 +178,7 @@ impl Collector {
 				cards_changed = before != self.cards.iter().map(|c| c.info.id.clone()).collect::<Vec<_>>();
 				if cards_changed {
 					self.displays_fresh = false;
-					self.sensor_set = sysfs::SensorSet::scan();
+					self.sensor_set = sysfs::SensorSet::scan(Some(&self.sensor_set));
 				}
 			}
 		}
@@ -192,10 +192,11 @@ impl Collector {
 		}
 		self.sys.refresh_memory();
 
-		if watched || slow {
+		// A disk's sensors only while a client looks, or a rule wants them (G15).
+		if watched || slow || need.drives {
 			let sleeping: Vec<PathBuf> =
 				self.cards.iter().filter(|c| c.sleeping()).map(|c| c.device.clone()).collect();
-			self.sensors = self.sensor_set.read(&sleeping);
+			self.sensors = self.sensor_set.read(&sleeping, watched || need.drives, &self.sensors);
 			self.battery = sysfs::battery();
 			self.power = sysfs::power();
 		}

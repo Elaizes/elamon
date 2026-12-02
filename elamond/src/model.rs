@@ -100,6 +100,10 @@ pub struct Gpu {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Temp {
+	/// Its address's key, `temp.<key>`: given as the sensors are found, among all of them, so a
+	/// sensor not read (its GPU asleep) moves no other's (G165).
+	#[serde(skip)]
+	pub key: String,
 	/// The hwmon driver, like "coretemp" or "nvme".
 	pub chip: String,
 	/// "cpu", "gpu", "storage", "wireless", "battery", "board" or "other".

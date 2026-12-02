@@ -10,11 +10,13 @@ use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
 use nvml_wrapper::Nvml;
 
 use super::sysfs::{dir_entries, link_name, read, read_num, runtime_status};
+use crate::consts::cadence;
 use crate::model::{r1, Gpu, GpuInfo};
 
 pub struct Card {
@@ -118,11 +120,14 @@ pub struct GpuReader {
 	nvml: Option<Nvml>,
 	nvml_failed: bool,
 	nvml_names: HashMap<String, String>,
+	/// NVIDIA cards found idle, by slot: until when they are let be, and what was read of them then
+	/// (G15).
+	resting: HashMap<String, (Instant, Gpu)>,
 }
 
 impl GpuReader {
 	pub fn new() -> Self {
-		GpuReader { nvml: None, nvml_failed: false, nvml_names: HashMap::new() }
+		GpuReader { nvml: None, nvml_failed: false, nvml_names: HashMap::new(), resting: HashMap::new() }
 	}
 
 	/// Lets NVIDIA GPUs sleep again; called when no app is connected.
@@ -152,10 +157,21 @@ impl GpuReader {
 		}
 		match card.info.driver.as_str() {
 			"nvidia" => {
-				if watched {
-					self.read_nvidia(card, &mut gpu);
-				} else {
+				if !watched {
 					gpu.state = "unknown";
+				} else if let Some((_, last)) = self.resting.get(&card.info.id).filter(|(until, _)| Instant::now() < *until) {
+					// Idle when last read: NVML closed, the card left to fall asleep if it will.
+					return last.clone();
+				} else {
+					self.read_nvidia(card, &mut gpu);
+					// An open NVML may keep the card awake: closed while it idles, and not
+					// opened for it again for a while.
+					if gpu.usage == Some(0.0) {
+						self.nvml = None;
+						self.resting.insert(card.info.id.clone(), (Instant::now() + cadence::NVML_REST, gpu.clone()));
+					} else {
+						self.resting.remove(&card.info.id);
+					}
 				}
 			}
 			"amdgpu" => read_amd(card, &mut gpu),

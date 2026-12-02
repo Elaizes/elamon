@@ -73,9 +73,14 @@ pub struct SensorSet {
 	fans: Vec<(PathBuf, Fan)>,
 }
 
+/// The chip of SATA and SAS disks' sensors: each read is a command sent to the disk, so they are
+/// read only while a client looks or a rule wants them (G15).
+pub const DRIVETEMP: &str = "drivetemp";
+
 impl SensorSet {
-	pub fn scan() -> Self {
-		let mut temps = Vec::new();
+	/// The sensors there are now; what `before` found of a disk's is taken as it was, not asked again.
+	pub fn scan(before: Option<&SensorSet>) -> Self {
+		let mut temps: Vec<(PathBuf, Option<PathBuf>, Temp)> = Vec::new();
 		let mut fans = Vec::new();
 		for (_, hw) in dir_entries("/sys/class/hwmon") {
 			let Some(chip) = read(hw.join("name")) else { continue };
@@ -84,6 +89,11 @@ impl SensorSet {
 			let model = device.as_ref().and_then(|d| read(d.join("model")));
 			for (file, path) in dir_entries(&hw) {
 				if let Some(n) = file.strip_prefix("temp").and_then(|s| s.strip_suffix("_input")) {
+					let known = before.filter(|_| chip == DRIVETEMP).and_then(|b| b.temps.iter().find(|(p, ..)| *p == path));
+					if let Some((_, _, t)) = known {
+						temps.push((path, device.clone(), t.clone()));
+						continue;
+					}
 					let label = read(hw.join(format!("temp{n}_label"))).unwrap_or_else(|| format!("temp{n}"));
 					let limit = |suffix: &str| {
 						read_num::<i64>(hw.join(format!("temp{n}_{suffix}")))
@@ -91,6 +101,7 @@ impl SensorSet {
 							.filter(|v| *v > 0.0 && *v < 200.0)
 					};
 					let temp = Temp {
+						key: String::new(),
 						chip: chip.clone(),
 						kind,
 						device: model.clone(),
@@ -106,12 +117,13 @@ impl SensorSet {
 				}
 			}
 		}
-		SensorSet { temps, fans }
+		SensorSet { temps: keyed(temps), fans }
 	}
 
 	/// GPUs read their own hwmon chips (amdgpu); those are skipped while that GPU sleeps,
-	/// since reading them would wake it.
-	pub fn read(&self, sleeping_devices: &[PathBuf]) -> Sensors {
+	/// since reading them would wake it. A disk's (`drivetemp`) are read only with `drives`; else
+	/// they are as `last` had them.
+	pub fn read(&self, sleeping_devices: &[PathBuf], drives: bool, last: &Sensors) -> Sensors {
 		let mut temps = Vec::new();
 		let mut cpu_temp = None;
 		let mut cpu_fallback = None;
@@ -119,6 +131,10 @@ impl SensorSet {
 			if let Some(dev) = device
 				&& sleeping_devices.iter().any(|s| dev.starts_with(s))
 			{
+				continue;
+			}
+			if t.chip == DRIVETEMP && !drives {
+				temps.extend(last.temps.iter().find(|l| l.key == t.key).cloned());
 				continue;
 			}
 			let Some(milli) = read_num::<i64>(path) else { continue };
@@ -147,6 +163,15 @@ impl SensorSet {
 		});
 		Sensors { temps, fans, cpu_temp: cpu_temp.map(r1) }
 	}
+}
+
+/// The sensors with their keys, given among every one found, read later or not (G165).
+fn keyed(mut temps: Vec<(PathBuf, Option<PathBuf>, Temp)>) -> Vec<(PathBuf, Option<PathBuf>, Temp)> {
+	let mut keys = crate::values::Keys::default();
+	for (_, _, t) in &mut temps {
+		t.key = keys.take(crate::values::temp_base(&t.chip, &t.label));
+	}
+	temps
 }
 
 fn chip_kind(chip: &str, device: Option<&Path>) -> &'static str {
@@ -250,8 +275,41 @@ pub fn os_name() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-	use super::natural_cmp;
+	use super::*;
 	use std::cmp::Ordering::*;
+
+	fn sensor(dir: &Path, name: &str, chip: &str, label: &str, device: &str, milli: i64) -> (PathBuf, Option<PathBuf>, Temp) {
+		let path = dir.join(name);
+		fs::write(&path, format!("{milli}\n")).unwrap();
+		let t = Temp { key: String::new(), chip: chip.into(), kind: "other", device: None, label: label.into(), value: 0.0, high: None, crit: None };
+		(path, Some(PathBuf::from(device)), t)
+	}
+
+	#[test]
+	fn a_sensor_not_read_moves_no_other_s_key_and_a_disk_s_is_read_only_when_wanted() {
+		let dir = std::env::temp_dir().join(format!("elamond-sensors-{}", std::process::id()));
+		fs::create_dir_all(&dir).unwrap();
+		// G165: two amdgpu cards; the first asleep, the second keeps its own key.
+		let set = SensorSet {
+			temps: keyed(vec![
+				sensor(&dir, "a", "amdgpu", "edge", "/sys/devices/gpu0", 40_000),
+				sensor(&dir, "b", "amdgpu", "edge", "/sys/devices/gpu1", 50_000),
+				sensor(&dir, "c", DRIVETEMP, "", "/sys/devices/sda", 30_000),
+			]),
+			fans: Vec::new(),
+		};
+		let keys = |s: &Sensors| s.temps.iter().map(|t| (t.key.clone(), t.value)).collect::<Vec<_>>();
+		let all = set.read(&[], true, &Sensors::default());
+		assert_eq!(keys(&all), [("amdgpu_edge".into(), 40.0), ("amdgpu_edge2".into(), 50.0), ("drivetemp".into(), 30.0)]);
+		let asleep = set.read(&[PathBuf::from("/sys/devices/gpu0")], true, &all);
+		assert_eq!(keys(&asleep), [("amdgpu_edge2".into(), 50.0), ("drivetemp".into(), 30.0)]);
+		// G15: the disk's sensor isn't read without `drives`: what was read last stays.
+		fs::write(dir.join("c"), "35000\n").unwrap();
+		assert_eq!(keys(&set.read(&[], false, &all))[2], ("drivetemp".into(), 30.0));
+		assert_eq!(keys(&set.read(&[], false, &Sensors::default())).len(), 2);
+		assert_eq!(keys(&set.read(&[], true, &all))[2], ("drivetemp".into(), 35.0));
+		fs::remove_dir_all(&dir).unwrap();
+	}
 
 	#[test]
 	fn numbers_in_names_sort_as_numbers() {

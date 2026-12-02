@@ -596,10 +596,11 @@ fn collect_loop(
 			rule_needs = (Some(hub.config_gen()), events::def::Needs::of(&config));
 		}
 		// A link's unit or a GPU that only a rule looks at is read every `background` seconds.
-		if (rule_needs.1.links || rule_needs.1.gpus) && background.is_none_or(|at| at.elapsed() >= Duration::from_secs(config.events.background)) {
+		if (rule_needs.1.links || rule_needs.1.gpus || rule_needs.1.drives) && background.is_none_or(|at| at.elapsed() >= Duration::from_secs(config.events.background)) {
 			background = Some(started);
 			need.links |= rule_needs.1.links;
 			need.gpus |= rule_needs.1.gpus;
+			need.drives |= rule_needs.1.drives;
 		}
 		let mut reading = collector.read(wanted.is_some(), need);
 		// Hyprland's word on the monitors, from its own thread: read while a client shows them.

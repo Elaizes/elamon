@@ -304,6 +304,11 @@ fn what_the_settings_say_is_what_the_rules_do() {
 	let needs = def::Needs::of(&c);
 	assert!(needs.heads.contains("queue") && needs.links && !needs.gpus);
 	assert!(def::Needs::of(&config("[rules.gpu-temp]\nenabled = true\n")).gpus);
+	// A disk's own temperature, by its address or a pattern that may name it (G15); the defaults don't.
+	assert!(!needs.drives);
+	assert!(def::Needs::of(&config("[rules.hot-disk]\nvalue = \"temp.drivetemp\"\nabove = 50\n")).drives);
+	assert!(def::Needs::of(&config("[rules.hot]\nvalue = \"temp.*\"\nabove = 90\n")).drives);
+	assert!(!def::Needs::of(&config("[rules.hot]\nvalue = \"temp.nvme_composite\"\nabove = 70\n")).drives);
 	std::fs::remove_dir_all(dir).unwrap();
 }
 

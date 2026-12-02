@@ -184,11 +184,14 @@ pub struct Sources {
 	pub links: bool,
 	/// Some source's values: which sources, `Dashboard::heads` says.
 	pub sources: bool,
+	/// The disks' own temperatures (`drivetemp`), each read a command to the disk: for a rule, now
+	/// and then; a client looking reads them anyway.
+	pub drives: bool,
 }
 
 impl Sources {
 	/// Every source.
-	pub const ALL: Sources = Sources { processes: true, media: true, volume: true, gpus: true, displays: true, links: true, sources: true };
+	pub const ALL: Sources = Sources { processes: true, media: true, volume: true, gpus: true, displays: true, links: true, sources: true, drives: true };
 
 	/// What either needs.
 	pub fn union(self, o: Sources) -> Sources {
@@ -200,6 +203,7 @@ impl Sources {
 			displays: self.displays || o.displays,
 			links: self.links || o.links,
 			sources: self.sources || o.sources,
+			drives: self.drives || o.drives,
 		}
 	}
 

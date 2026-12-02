@@ -99,6 +99,8 @@ pub mod cadence {
 	pub const DISPLAYS_LINGER: Duration = Duration::from_secs(3);
 	/// How often a monitor's action looks whether Hyprland did it.
 	pub const DISPLAYS_VERIFY: Duration = Duration::from_millis(200);
+	/// How long an NVIDIA card found idle is let be, NVML closed, before it is asked again (G15).
+	pub const NVML_REST: Duration = Duration::from_secs(60);
 	/// How far back a timeline reaches unless its `range` says, in seconds: a day.
 	pub const TIMELINE_RANGE: u64 = 86_400;
 	/// What of a recorder's journal a source starts from, as if it had read it, in seconds: its
