@@ -1032,14 +1032,28 @@ fn action_json(s: &Spec, p: &Profile) -> Obj {
 	o
 }
 
-fn bound_num(b: &Option<Bound>) -> Option<Value> {
-	match b {
-		Some(Bound::Num(n)) => Some(Value::Number(n.clone())),
-		_ => None,
+/// A number of the settings', in the client's units when `converted` says it is another there: as
+/// written otherwise, so a plain 85 stays 85.
+fn written(n: &serde_json::Number, converted: Option<f64>) -> Value {
+	match converted {
+		Some(y) if Some(y) != n.as_f64() => Value::from(format::round(y, 6)),
+		_ => Value::Number(n.clone()),
 	}
 }
 
 impl Ctx<'_> {
+	/// A widget's number (`min`, `max`), given in `address`'s own unit, in the client's (G133).
+	fn number_of(&self, b: &Option<Bound>, address: Option<&str>) -> Option<Value> {
+		match b {
+			Some(Bound::Num(n)) => Some(self.in_units_of(n, address)),
+			_ => None,
+		}
+	}
+
+	fn in_units_of(&self, n: &serde_json::Number, address: Option<&str>) -> Value {
+		written(n, n.as_f64().zip(address).map(|(x, a)| self.view.number_in_units(a, x)))
+	}
+
 	fn dashboard_json(&self, d: &Dashboard) -> Obj {
 		let mut o = Obj::new();
 		o.put("id", d.id.as_str());
@@ -1085,25 +1099,27 @@ impl Ctx<'_> {
 				o.opt("unit", self.unit_of(&d.unit, value));
 				o.put("format", self.format_of(&d.format, value, if w.kind == "status" { "text" } else { "number" }));
 				if w.kind == "gauge" || w.kind == "meter" {
-					o.put("min", bound_num(&d.min).unwrap_or(Value::from(0u64)));
+					o.put("min", self.number_of(&d.min, value).unwrap_or(Value::from(0u64)));
 					let own = value.and_then(|a| self.view.values.scalars.get(a)).and_then(|s| match &s.max {
 						Some(values::Max::Num(n)) => Some(Value::Number(n.clone())),
 						_ => None,
 					});
 					match &d.max {
-						Some(Bound::Num(n)) => o.put("max", Value::Number(n.clone())),
+						Some(Bound::Num(_)) => o.opt("max", self.number_of(&d.max, value)),
 						Some(Bound::Name(_)) => {}
 						None => o.opt("max", own.or_else(|| value.and_then(|a| self.view.def(a)).filter(|a| a.unit == "%").map(|_| Value::from(100u64)))),
 					}
 				} else {
-					o.opt("min", bound_num(&d.min));
-					o.opt("max", bound_num(&d.max));
+					o.opt("min", self.number_of(&d.min, value));
+					o.opt("max", self.number_of(&d.max, value));
 				}
 				if w.kind == "value" && d.spark == Some(true) {
 					o.put("spark", true);
 				}
 			}
 			"graph" => {
+				// Its numbers are in its first value's unit, as its scale is.
+				let first = d.values.as_ref().and_then(|v| v.first()).map(String::as_str);
 				let labels = match &d.labels {
 					Some(Labels::List(l)) => l.clone(),
 					_ => Vec::new(),
@@ -1125,9 +1141,9 @@ impl Ctx<'_> {
 				o.put("series", Value::Array(series));
 				o.put("range", d.range.unwrap_or(self.history_seconds).min(self.history_seconds));
 				o.put("height", d.height.clone().unwrap_or_else(|| "medium".into()));
-				o.opt("min", bound_num(&d.min));
-				o.opt("max", bound_num(&d.max));
-				o.opt("floor", d.floor.clone());
+				o.opt("min", self.number_of(&d.min, first));
+				o.opt("max", self.number_of(&d.max, first));
+				o.opt("floor", d.floor.as_ref().map(|n| self.in_units_of(n, first)));
 				// The long history behind it, but for a small graph's.
 				if d.ranges != Some(false) && d.height.as_deref() != Some("small") {
 					o.put("ranges", Value::Array(crate::history::api::RANGES.iter().map(|r| Value::from(*r)).collect()));
@@ -1168,7 +1184,10 @@ impl Ctx<'_> {
 				let unit = if unit.is_empty() { "" } else { self.view.field_unit(source, field) };
 				o.opt("unit", d.unit.clone().or_else(|| Some(unit.to_string())).filter(|u| !u.is_empty()));
 				o.put("format", d.format.clone().unwrap_or_else(|| fmt.to_string()));
-				o.opt("max", bound_num(&d.max));
+				o.opt("max", match &d.max {
+					Some(Bound::Num(n)) => Some(written(n, n.as_f64().map(|x| self.view.field_number_in_units(source, field, x)))),
+					_ => None,
+				});
 			}
 			"table" => self.table_json(d, &mut o),
 			"button" => {

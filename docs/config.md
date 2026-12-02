@@ -763,8 +763,8 @@ The part every client reads:
 | `pure_black` | bool | `false` | black instead of dark grey in the dark theme |
 | `animations` | bool | `true` | whether anything moves: rolling numbers, gauges and bars, pages coming in, highlights and notes; off, all of it is instant (spinners still turn) |
 | `interval_ms` | integer, 250–60 000 | 1000 | how often the client asks for readings; never faster than the service's tick |
-| `fahrenheit` | bool | `false` | temperatures in °F: the service sends them so |
-| `network_bits` | bool | `false` | network rates in bits per second: the service sends them so |
+| `fahrenheit` | bool | `false` | temperatures in °F: the service sends them so, and a widget's numbers with them |
+| `network_bits` | bool | `false` | network rates in bits per second: the service sends them so, and a widget's numbers with them |
 | `confirm_actions` | bool | `true` | ask before actions that ask (`confirm`); off, only unlocking still asks |
 | `unlock.for` | list of kinds | `["power", "nut", "signal", "actions", "units"]` | action kinds the client unlocks the phone for first: `power`, `nut` (a station's), `signal`, `actions`, `units`, `display` (a monitor's), `profile`, `media`; settings written before 0.7 list theirs without `nut`, which a station's actions then don't unlock for until it is added |
 | `unlock.grace` | `every_time` \| `1m` \| `5m` | `every_time` | how long an unlock covers later actions of its kind or a lesser one |
@@ -1127,7 +1127,9 @@ units and formats.
 | `display.<key>.brightness` | % | `percent` | where it can be read ([monitors](#monitors)) |
 
 With `fahrenheit` in the client's profile, temperatures come in °F; with `network_bits`, network
-rates in bit/s.
+rates in bit/s. The numbers a widget gives (`warning_above` and the other thresholds, `soft`, `min`,
+`max`, a graph's `floor`) are written in the address's own unit, °C and B/s, whatever the
+profile: the service turns them as it turns the value.
 
 Keys name a thing by what it is, not by where it is in a list: lower case, `a-z`, `0-9` and `_`,
 anything else becoming `_`.

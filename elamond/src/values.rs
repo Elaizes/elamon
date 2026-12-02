@@ -1328,6 +1328,18 @@ impl<'a> View<'a> {
 		}
 	}
 
+	/// A number a widget gives in `address`'s own unit (a limit, a scale's end), in this client's,
+	/// as the value itself is (G133).
+	pub fn number_in_units(&self, address: &str, x: f64) -> f64 {
+		in_units(self.values, address, x, self.units)
+	}
+
+	/// A number a widget gives in the unit of a collection's field, in this client's.
+	pub fn field_number_in_units(&self, collection: &str, field: &str, x: f64) -> f64 {
+		let unit = field_def(collection, field).map_or("", |f| f.1);
+		convert(&V::Float(x), unit, collection == "net", self.units).0.num().unwrap_or(x)
+	}
+
 	/// The unit of a collection's field for this client.
 	pub fn field_unit(&self, collection: &str, field: &str) -> &'static str {
 		let unit = field_def(collection, field).map_or("", |f| f.1);

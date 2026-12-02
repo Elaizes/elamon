@@ -137,8 +137,11 @@ fn level_of(d_levels: Option<&BTreeMap<String, String>>, w: Option<&Widget>, for
 	if let Some(levels) = d_levels.filter(|l| !l.is_empty()) {
 		return Some((levels.get(&scalar.v.map_key()).and_then(|l| Level::parse(l)).unwrap_or(Level::Normal), 0.0));
 	}
+	// A number the widget gives is in its value's own unit; the value is in the client's (G133).
+	let own = w.and_then(|w| w.value.as_deref());
+	let num = |x: f64| own.map_or(x, |a| s.view.number_in_units(a, x));
 	let bound = |b: &Option<Bound>| match b {
-		Some(Bound::Num(n)) => n.as_f64(),
+		Some(Bound::Num(n)) => n.as_f64().map(num),
 		Some(Bound::Name(a)) => s.view.get(a).and_then(|v| v.v.num()),
 		None => None,
 	};
@@ -156,7 +159,8 @@ fn level_of(d_levels: Option<&BTreeMap<String, String>>, w: Option<&Widget>, for
 		l.critical_above = given[1].or(l.critical_above);
 		l.warning_below = given[2].or(l.warning_below);
 		l.critical_below = given[3].or(l.critical_below);
-		l.soft = w.and_then(|w| w.soft).unwrap_or(l.soft);
+		// A distance: scaled as the unit is, not moved (°F: 9/5 of it, without the 32).
+		l.soft = w.and_then(|w| w.soft).map_or(l.soft, |x| num(x) - num(0.0));
 		limits = Some(l);
 	}
 	match limits {
@@ -488,5 +492,61 @@ value = "system.uptime"
 		ring.push_points(1000, [("cpu.temp".to_string(), Some(100.0))]);
 		let h = crate::history::json(d, &ring, &values, ui.units, 2000);
 		assert_eq!(h["t/graph"], serde_json::json!({ "t": [1000], "v": [[null], [212.0]] }));
+	}
+
+	#[test]
+	fn a_widgets_numbers_are_in_its_values_unit() {
+		// G133: thresholds, soft, a scale's ends and a graph's floor, written in °C and B/s, are
+		// turned into °F and bit/s as the value is.
+		let config = crate::settings::read_over_defaults(&[crate::settings::Source::new(
+			"a.toml",
+			r#"
+[profiles.hot]
+use = "default"
+fahrenheit = true
+network_bits = true
+dashboards = ["t"]
+[dashboards.t]
+title = "T"
+[[dashboards.t.widgets]]
+id = "temp"
+type = "gauge"
+value = "cpu.temp"
+warning_above = 50
+critical_above = 85
+soft = 0
+min = 20
+max = 100
+[[dashboards.t.widgets]]
+id = "cool"
+type = "value"
+value = "cpu.temp"
+warning_above = 60
+soft = 10
+[[dashboards.t.widgets]]
+id = "net"
+type = "graph"
+values = ["net.rx"]
+floor = 65536
+max = 1000000
+"#,
+		)])
+		.unwrap();
+		let values = crate::fixtures::values(&config);
+		let caps = Caps::all(&[]);
+		let ui = crate::ui::build(&crate::ui::tests::input(&config, &values, &caps, Role::Admin, "hot", None));
+		let d = ui.dashboard("t").unwrap();
+		let sorts = HashMap::new();
+		let s = States { view: View::new(&values, Role::Admin, ui.units), control: true, sorts: &sorts, read: Sources::ALL };
+		let on = widgets(d, &s);
+		// 55.5 °C (131.9 °F): over 50 °C (122 °F), under 85 °C (185 °F) — not critical against 85.
+		assert_eq!((on["t/temp"]["v"].as_f64(), on["t/temp"]["level"].as_str()), (Some(131.9), Some("warning")));
+		// 60 °C is 140 °F, and 10 °C of soft 18 °F: 131.9 °F is (131.9 - 122) / 18 of the way there.
+		assert_eq!(on["t/cool"]["level"], "normal");
+		assert_eq!(on["t/cool"]["blend"], 0.55);
+		let json = &ui.doc;
+		let widget = |id: &str| json["dashboards"].as_array().unwrap().iter().find(|d| d["id"] == "t").unwrap()["widgets"].as_array().unwrap().iter().find(|w| w["id"] == format!("t/{id}")).unwrap().clone();
+		assert_eq!((widget("temp")["min"].as_f64(), widget("temp")["max"].as_f64()), (Some(68.0), Some(212.0)));
+		assert_eq!((widget("net")["floor"].as_f64(), widget("net")["max"].as_f64()), (Some(524_288.0), Some(8_000_000.0)));
 	}
 }
