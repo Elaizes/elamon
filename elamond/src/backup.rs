@@ -271,23 +271,10 @@ fn settings_name(name: &str) -> bool {
 		&& file.strip_suffix(".toml").is_some_and(|stem| !stem.is_empty())
 }
 
-/// Where restored settings go: the config directory, and the main file, which ELAMON_CONFIG may
-/// name elsewhere.
-pub struct SettingsPlace {
-	pub dir: PathBuf,
-	pub main: PathBuf,
-}
-
-impl SettingsPlace {
-	fn now() -> Self {
-		let dir = store::config_dir();
-		let main = std::env::var_os("ELAMON_CONFIG").map(PathBuf::from).unwrap_or_else(|| dir.join(store::CONFIG_FILE));
-		SettingsPlace { dir, main }
-	}
-
-	fn target(&self, name: &str) -> PathBuf {
-		if name == store::CONFIG_FILE { self.main.clone() } else { self.dir.join(name) }
-	}
+/// Where the backup's settings file `name` goes in `place`: the main file where ELAMON_CONFIG may
+/// name it, the rest in the config directory.
+fn target(place: &store::Place, name: &str) -> PathBuf {
+	if name == store::CONFIG_FILE { place.main() } else { place.dir.join(name) }
 }
 
 /// What a restore did.
@@ -308,7 +295,7 @@ pub struct Restored {
 /// state files the backup doesn't have are taken away, but for `elamond control off`'s: control
 /// held off stays so. The service is stopped (or `--force`d), so nothing is kept to undo a write
 /// that fails halfway: restore again.
-pub fn restore_into(c: &Contents, dir: &Path, settings: Option<&SettingsPlace>) -> Result<Restored, String> {
+pub fn restore_into(c: &Contents, dir: &Path, settings: Option<&store::Place>) -> Result<Restored, String> {
 	let mut restored = Restored::default();
 	let written = (|| -> io::Result<()> {
 		store::private_dir(dir)?;
@@ -328,7 +315,7 @@ pub fn restore_into(c: &Contents, dir: &Path, settings: Option<&SettingsPlace>) 
 		}
 		let Some(place) = settings else { return Ok(()) };
 		for (name, text) in &c.settings {
-			let target = place.target(name);
+			let target = target(place, name);
 			if let Some(why) = managed_elsewhere(&target) {
 				restored.settings_skipped.push(format!("{name}: {} is {why}; left as it is", target.display()));
 				continue;
@@ -504,7 +491,7 @@ pub fn restore(args: &[String]) -> Result<(), String> {
 	if lock.is_none() && !a.force {
 		return Err(still_running("it started while the backup was read", &file));
 	}
-	let place = a.with_settings.then(SettingsPlace::now);
+	let place = a.with_settings.then(store::Place::here);
 	// A running service (--force) doesn't add a phone meanwhile.
 	let clients = store::lock_clients(&dir).map_err(|e| format!("can't lock {}: {e}", dir.join(store::CLIENTS_LOCK_FILE).display()))?;
 	let restored = restore_into(&contents, &dir, place.as_ref())?;
@@ -871,7 +858,7 @@ mod tests {
 
 		// A config directory with a drop-in of its own, which stays.
 		let to = scratch();
-		let place = SettingsPlace { dir: to.join("cfg"), main: to.join("cfg/elamond.toml") };
+		let place = store::Place { dir: to.join("cfg"), named: None };
 		fs::create_dir_all(to.join("cfg/elamond.d")).unwrap();
 		fs::write(to.join("cfg/elamond.d/mine.toml"), "name = \"Mine\"\n").unwrap();
 		let r = restore_into(&c, &to.join("data"), Some(&place)).unwrap();
@@ -882,13 +869,13 @@ mod tests {
 
 		// A fresh install's starter, its dashboards.toml untouched, under a backup without one: the
 		// standard dashboards go, as they would be read over the backup's. Changed, they stay.
-		let fresh = SettingsPlace { dir: to.join("fresh"), main: to.join("fresh/elamond.toml") };
-		crate::migrate::write_starter(&fresh.main).unwrap();
+		let fresh = store::Place { dir: to.join("fresh"), named: None };
+		crate::migrate::write_starter(&fresh.main()).unwrap();
 		let r = restore_into(&c, &to.join("data"), Some(&fresh)).unwrap();
 		assert_eq!(r.settings_removed, [to.join("fresh/elamond.d/dashboards.toml"), to.join("fresh/elamond.d/events.toml")]);
 		assert!(!to.join("fresh/elamond.d/dashboards.toml").exists() && !to.join("fresh/elamond.d/events.toml").exists());
-		let changed = SettingsPlace { dir: to.join("changed"), main: to.join("changed/elamond.toml") };
-		crate::migrate::write_starter(&changed.main).unwrap();
+		let changed = store::Place { dir: to.join("changed"), named: None };
+		crate::migrate::write_starter(&changed.main()).unwrap();
 		fs::write(to.join("changed/elamond.d/dashboards.toml"), "[dashboards.mine]\ntitle = \"Mine\"\n").unwrap();
 		let r = restore_into(&c, &to.join("data"), Some(&changed)).unwrap();
 		// Its untouched events.toml goes all the same: the backup's settings had no rules.
@@ -898,16 +885,16 @@ mod tests {
 		// A main file NixOS or Home Manager make, or one that can't be written, is left alone.
 		let store_like = to.join("store-elamond.toml");
 		fs::write(&store_like, "port = 1\n").unwrap();
-		let linked = SettingsPlace { dir: to.join("cfg2"), main: to.join("cfg2/elamond.toml") };
+		let linked = store::Place { dir: to.join("cfg2"), named: None };
 		fs::create_dir_all(&linked.dir).unwrap();
-		std::os::unix::fs::symlink(&store_like, &linked.main).unwrap();
+		std::os::unix::fs::symlink(&store_like, &linked.main()).unwrap();
 		let r = restore_into(&c, &to.join("data"), Some(&linked)).unwrap();
 		assert!(r.settings_skipped[0].contains("a link"), "{:?}", r.settings_skipped);
 		assert_eq!(fs::read_to_string(&store_like).unwrap(), "port = 1\n");
 		fs::set_permissions(&store_like, fs::Permissions::from_mode(0o444)).unwrap();
 		// SAFETY: geteuid only reads the process's user id. Root may write anywhere.
 		if unsafe { libc::geteuid() } != 0 {
-			let named = SettingsPlace { dir: to.join("cfg3"), main: store_like.clone() };
+			let named = store::Place { dir: to.join("cfg3"), named: Some(store_like.clone()) };
 			let r = restore_into(&c, &to.join("data"), Some(&named)).unwrap();
 			assert!(r.settings_skipped[0].contains("not writable"), "{:?}", r.settings_skipped);
 			assert_eq!(fs::read_to_string(&store_like).unwrap(), "port = 1\n");
