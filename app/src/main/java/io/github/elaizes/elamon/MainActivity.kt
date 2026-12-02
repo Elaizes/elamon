@@ -29,11 +29,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toDrawable
 import androidx.fragment.app.FragmentActivity
 import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import io.github.elaizes.elamon.data.PairLink
 import io.github.elaizes.elamon.data.PairTarget
 import io.github.elaizes.elamon.data.Machine as Paired
@@ -59,25 +63,65 @@ import io.github.elaizes.elamon.ui.isDark
 import io.github.elaizes.elamon.ui.scaledConfiguration
 import io.github.elaizes.elamon.widget.ElamonWidget
 
+@Serializable
 sealed interface Screen {
+	@Serializable
 	data object Home : Screen
+
+	@Serializable
 	data class Machine(val id: String) : Screen
+
+	@Serializable
 	data class Pair(val target: PairTarget) : Screen
+
+	@Serializable
 	data object Help : Screen
+
 	/** The settings in force, those of the computer [machine] or of the first one paired. */
+	@Serializable
 	data class Settings(val machine: String? = null) : Screen
 
 	/**
 	 * The dashboard editor of the computer [machine] (elamond 0.11): on [dashboard] as its screen
 	 * names it, a new one without it, or with [tabs] the tabs of its profile.
 	 */
+	@Serializable
 	data class Editor(val machine: String, val dashboard: String? = null, val tabs: Boolean = false) : Screen
 }
 
-/** The screen stack; lives through rotation, starts over after the process dies. */
-class Nav : ViewModel() {
+/** The saved state's key of the screen stack. */
+private const val STACK = "screens"
+
+/**
+ * The screen stack; lives through rotation, and in the activity's saved state through the process
+ * dying in the background (A14): the app comes back on the screen it showed. A pairing's code is
+ * never kept there; an editor comes back without its draft, as after any leaving of it.
+ */
+class Nav(private val saved: SavedStateHandle) : ViewModel() {
 	val stack = mutableStateListOf<Screen>(Screen.Home)
 	val top get() = stack.last()
+
+	init {
+		val kept = saved.get<String>(STACK)?.let { runCatching { Json.decodeFromString(ListSerializer(Screen.serializer()), it) }.getOrNull() }
+		if (kept != null && kept.firstOrNull() == Screen.Home) {
+			stack.clear()
+			stack.addAll(kept)
+		}
+	}
+
+	/** The stack into the saved state, each pairing without its code. */
+	private fun keep() {
+		val shown = stack.map { if (it is Screen.Pair) Screen.Pair(it.target.copy(code = null)) else it }
+		saved[STACK] = Json.encodeToString(ListSerializer(Screen.serializer()), shown)
+	}
+
+	/** Back after the process died: a pairing done meanwhile (the computer is paired) isn't shown again. */
+	fun cameBack(paired: List<Paired>) {
+		val done = stack.filter { s -> s is Screen.Pair && paired.any { it.fingerprint.equals(s.target.fingerprint, ignoreCase = true) } }
+		if (done.isEmpty()) return
+		stack.removeAll(done.toSet())
+		keep()
+	}
 
 	/** A computer just forgotten that couldn't be told to unpair the phone, by its name: said over home. */
 	var untold by mutableStateOf<String?>(null)
@@ -90,10 +134,12 @@ class Nav : ViewModel() {
 
 	fun push(s: Screen) {
 		stack.add(s)
+		keep()
 	}
 
 	fun pop() {
 		if (stack.size > 1) stack.removeAt(stack.lastIndex)
+		keep()
 		prune()
 	}
 
@@ -101,6 +147,7 @@ class Nav : ViewModel() {
 	fun reset(s: Screen) {
 		while (stack.size > 1) stack.removeAt(stack.lastIndex)
 		if (s != Screen.Home) stack.add(s)
+		keep()
 		prune()
 	}
 
@@ -109,6 +156,7 @@ class Nav : ViewModel() {
 		val at = stack.lastIndexOf(s)
 		if (at < 0) return push(s)
 		while (stack.lastIndex > at) stack.removeAt(stack.lastIndex)
+		keep()
 		prune()
 	}
 
@@ -174,7 +222,7 @@ class MainActivity : FragmentActivity() {
 			val asked = link?.getStringExtra(EXTRA_MACHINE)?.takeIf { id -> store.machines.value.any { it.id == id } }
 			startScreen(asked ?: settings.lastMachine(), store.machines.value, link = asked == null && link?.data != null)?.let(nav::push)
 			handle(link)
-		}
+		} else nav.cameBack(store.machines.value)
 		val start = prefsFor(nav.top, store.machines.value, cache.profiles.value, settings.look.value.theme)
 		window.setBackgroundDrawable(appColorScheme(this, start, isDark(this, start)).surface.toArgb().toDrawable())
 		val guard = Guard(this, guardState)

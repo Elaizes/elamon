@@ -117,9 +117,14 @@ fun MachineScreen(
 	val actionsState by vm.actions.collectAsStateWithLifecycle()
 	val prefs = LocalPrefs.current
 	val ui = state.ui
+	// A row's sheet, an action's form and the forgetting, kept through a rotation as the confirmation is;
+	// and the tab, the pages open over it and how far each list is scrolled, kept while another
+	// screen (Settings, Help, the editor) is over this one and through a rotation (A141).
+	val kept: MachineDialogs = viewModel(viewModelStoreOwner = owner)
 	// The last tab shown here, as kept for this computer, until another is chosen.
-	var tab by rememberSaveable { mutableStateOf(vm.dashboard.value.dashboard) }
-	var pages by rememberSaveable { mutableStateOf(listOf<String>()) }
+	remember(kept) { kept.startOn(vm.dashboard.value.dashboard) }
+	var tab by kept.tab
+	var pages by kept.pages
 	val tabs = tabsShown(ui)
 	val shownTab = tab?.takeIf { it in tabs } ?: tabs.firstOrNull()
 	// A page whose dashboard is gone from the ui (the role changed) closes.
@@ -127,11 +132,9 @@ fun MachineScreen(
 	val current = shownPages.lastOrNull() ?: shownTab
 	LaunchedEffect(current) { current?.let(vm::show) }
 	var confirmForget by rememberSaveable { mutableStateOf(false) }
-	// A row's sheet, an action's form and the forgetting, kept through a rotation as the confirmation is.
-	val kept: MachineDialogs = viewModel(viewModelStoreOwner = owner)
 	val haze = remember { HazeState() }
 	val snackbar = remember { SnackbarHostState() }
-	val lists = remember { mutableMapOf<OnScreen, LazyListState>() }
+	val lists = kept.lists
 	val shapes = remember { Kept() }
 	val folds = remember(machine.id) { Folds(Settings.get(ctx), machine.id) }
 	val tables = kept.tables
@@ -391,7 +394,7 @@ fun MachineScreen(
 }
 
 /** The dashboard on screen: one of the computer's tabs, or a page open over them. */
-private data class OnScreen(val dashboard: String, val page: Boolean)
+internal data class OnScreen(val dashboard: String, val page: Boolean)
 
 /**
  * What is open over a computer's screen: a table's row sheet (with the tables' searches), the form
@@ -402,6 +405,21 @@ private data class OnScreen(val dashboard: String, val page: Boolean)
 class MachineDialogs : ViewModel() {
 	val tables = TableStates()
 	val form = mutableStateOf<FormRequest?>(null)
+
+	/** The tab shown, null until the screen first starts. */
+	val tab = mutableStateOf<String?>(null)
+	/** The pages open over the tab, the last on top. */
+	val pages = mutableStateOf(listOf<String>())
+	/** How far each list on screen is scrolled. */
+	internal val lists = mutableMapOf<OnScreen, LazyListState>()
+	private var started = false
+
+	/** The tab the screen starts on, the first time only: [last], the one this computer showed last. */
+	fun startOn(last: String?) {
+		if (started) return
+		started = true
+		tab.value = last
+	}
 
 	/** The computer is being forgotten: its request runs on in pairingScope, the dialog waits for it. */
 	var forgetting by mutableStateOf(false)

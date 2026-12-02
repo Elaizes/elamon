@@ -219,6 +219,7 @@ fun successorOf(id: String, replacedBy: Map<String, String>, exists: (String) ->
 }
 
 /** What `elamond pair` puts in its QR code, or what the user picked and typed. */
+@Serializable
 data class PairTarget(
 	val hosts: List<String>,
 	val port: Int,

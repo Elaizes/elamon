@@ -1,0 +1,42 @@
+package io.github.elaizes.elamon
+
+import androidx.lifecycle.SavedStateHandle
+import io.github.elaizes.elamon.data.DEFAULT_PORT
+import io.github.elaizes.elamon.data.Machine
+import io.github.elaizes.elamon.data.PairTarget
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** A14: the screen stack in the activity's saved state, through the process dying in the background. */
+class NavTest {
+	private val target = PairTarget(hosts = listOf("192.0.2.7"), port = DEFAULT_PORT, name = "Desk", id = null, fingerprint = "ab".repeat(32), code = "123456")
+
+	/** The saved state as a process brought back has it: what the first Nav left. */
+	private fun cameBack(saved: SavedStateHandle) = Nav(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+
+	@Test
+	fun theStackComesBackAsItWasLeft() {
+		val saved = SavedStateHandle()
+		val nav = Nav(saved)
+		nav.push(Screen.Machine("a"))
+		nav.push(Screen.Settings("a"))
+		assertEquals(listOf(Screen.Home, Screen.Machine("a"), Screen.Settings("a")), cameBack(saved).stack.toList())
+		// Back on the computer, then its editor of a dashboard.
+		nav.pop()
+		nav.push(Screen.Editor("a", "cpu"))
+		assertEquals(Screen.Editor("a", "cpu"), cameBack(saved).top)
+		// Nothing kept: home alone.
+		assertEquals(listOf<Screen>(Screen.Home), Nav(SavedStateHandle()).stack.toList())
+	}
+
+	@Test
+	fun aPairingComesBackWithoutItsCodeAndNotOnceDone() {
+		val saved = SavedStateHandle()
+		Nav(saved).push(Screen.Pair(target))
+		val back = cameBack(saved)
+		assertEquals(Screen.Pair(target.copy(code = null)), back.top)
+		// Paired meanwhile (the request went on as the app was gone): not shown again.
+		back.cameBack(listOf(Machine(id = "a", name = "Desk", hosts = listOf("192.0.2.7"), port = DEFAULT_PORT, fingerprint = "AB".repeat(32))))
+		assertEquals(listOf<Screen>(Screen.Home), back.stack.toList())
+	}
+}
