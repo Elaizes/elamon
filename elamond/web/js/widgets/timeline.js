@@ -3,10 +3,9 @@
 // Under it the time, and each state's duration, share of the known time, or both (`legend`); a
 // pointer on it reads one stretch.
 import { h, setText, setStyle } from '../dom.js';
-import { api } from '../api.js';
-import { card, captionLine, chips, captionOf } from './common.js';
+import { card, captionLine, captionOf } from './common.js';
 import { sharpCanvas, cssColor } from './canvas.js';
-import { rangeLabel, spanLabel, drawAxis } from './graph.js';
+import { rangeLabel, spanLabel, drawAxis, longRange } from './graph.js';
 import { rangeChips } from '../history.js';
 import { stretches, stretchAt, timeIn, legendEntries, legendMode, splice, TIMELINE_STATES } from '../timeline.js';
 import { S, fill } from '../strings.js';
@@ -36,24 +35,19 @@ export function legendText(e) {
 /** @param {import('./common.js').Widget} w @param {import('./common.js').Env} env @returns {import('./common.js').Instance} */
 export function create(w, env) {
 	const liveMs = (typeof w.range === 'number' && w.range > 0 ? w.range : TIMELINE_DEFAULT_S) * 1000;
-	const chipsOf = rangeChips(liveMs, w.ranges);
-	const rangeKey = `${w.id}#range`;
+	const range = longRange(w, env, rangeChips(liveMs, w.ranges), {
+		read: (r) => ({ from: r.from, to: r.to, segments: /** @type {import('../timeline.js').Segment[]} */ (Array.isArray(r.segments) ? r.segments : []) }),
+		shown: () => redraw(),
+	});
 	const mode = legendMode(w.legend);
 	/** @type {import('../timeline.js').Segment[]} */
 	let live = [];
-	/** @type {{ key: string, chip: import('../history.js').RangeChip, history: { from: number, to: number, segments: import('../timeline.js').Segment[] } | null, loading: boolean } | null} */
-	let long = null;
-	let fetches = 0;
-	/** Shown again after a drop or a hidden page: a long range is asked for anew with the next line. */
-	let stale = false;
 	/** @type {{ segments: import('../timeline.js').Segment[], start: number, end: number }} */
 	let view = { segments: [], start: 0, end: 0 };
 	/** @type {number | null} */
 	let pointerX = null;
 
 	const { el, body } = card(w, env);
-	const note = h('p', { class: 'graph-note muted' });
-	note.hidden = true;
 	const touched = h('p', { class: 'timeline-touched' });
 	touched.hidden = true;
 	const legends = h('div', { class: 'legends' });
@@ -97,19 +91,8 @@ export function create(w, env) {
 		bar.redraw();
 	});
 
-	/** @type {ReturnType<typeof chips> | null} */
-	let picker = null;
-	if (chipsOf.length) {
-		picker = chips(S.panels.rangeChips, chipsOf.map((c) => ({ value: c.range ? c.range.key : '', text: rangeLabel(c) })), '', (key) => pick(key));
-		if (!env.live) picker.el.setAttribute('aria-disabled', 'true');
-		body.append(picker.el);
-		const kept = env.memory.get(rangeKey);
-		if (kept && env.live && chipsOf.some((c) => c.range && c.range.key === kept)) {
-			picker.select(kept);
-			queueMicrotask(() => pick(kept));
-		}
-	}
-	body.append(note, bar.el, axis.el, touched, legends, cap.el);
+	if (range.chips) body.append(range.chips);
+	body.append(range.note, bar.el, axis.el, touched, legends, cap.el);
 
 	/** One stretch as a pointer reads it: "On battery · 16/11/2026, 14:02 – 14:14 · 12 min". @param {import('../timeline.js').Segment} s */
 	function stretchText(s) {
@@ -118,59 +101,9 @@ export function create(w, env) {
 		return fill(S.panels.timelineTouched, stateLabel(s.state), F.time(s.from, true), to, F.duration(Math.trunc((s.to - s.from) / 1000)));
 	}
 
-	/** @param {string} key */
-	function pick(key) {
-		if (!env.live) {
-			picker?.select(long ? long.key : '');
-			return;
-		}
-		env.memory.set(rangeKey, key || null);
-		if (!key) {
-			long = null;
-			note.hidden = true;
-			redraw();
-			return;
-		}
-		const chip = chipsOf.find((c) => c.range && c.range.key === key);
-		if (!chip) return;
-		long = { key, chip, history: long && long.key === key ? long.history : null, loading: true };
-		showNote();
-		fetchLong();
-	}
-
-	async function fetchLong() {
-		if (!long) return;
-		const asked = long;
-		const n = ++fetches;
-		try {
-			const r = await api(`/api/v1/history?widget=${encodeURIComponent(w.id)}&range=${encodeURIComponent(asked.key)}`);
-			if (n !== fetches || long !== asked) return;
-			asked.history = { from: r.from, to: r.to, segments: Array.isArray(r.segments) ? r.segments : [] };
-			asked.loading = false;
-		} catch {
-			if (n !== fetches || long !== asked) return;
-			asked.loading = false;
-			if (!asked.history) {
-				setText(note, fill(S.panels.rangeFailed, rangeLabel(asked.chip)));
-				note.hidden = false;
-				long = null;
-				picker?.select('');
-				redraw();
-				return;
-			}
-		}
-		showNote();
-		redraw();
-	}
-
-	function showNote() {
-		const loading = !!long && long.loading && !long.history;
-		note.hidden = !loading;
-		setText(note, loading ? S.panels.loading : '');
-	}
-
 	function redraw() {
-		const history = long ? long.history : null;
+		const long = range.long;
+		const history = long ? long.data : null;
 		const segments = !long ? live : history ? splice(history.segments, history.to, live) : [];
 		const end = Math.max(segments.length ? segments[segments.length - 1].to : 0, history ? history.to : 0);
 		const start = history && long && long.key === 'all' ? history.from : end - (long && long.chip.range && long.chip.range.ms != null ? long.chip.range.ms : liveMs);
@@ -192,8 +125,7 @@ export function create(w, env) {
 	/** @param {import('./common.js').WidgetState | undefined} s @param {import('./common.js').Data | null} data */
 	function show(s, data) {
 		live = s && Array.isArray(s.segments) ? s.segments : [];
-		if (data && (data.history || stale) && long && env.live) fetchLong();
-		if (data) stale = false;
+		if (data) range.line(!!data.history);
 		cap.set(captionOf(w, s));
 		redraw();
 	}
@@ -203,11 +135,11 @@ export function create(w, env) {
 		el,
 		update: (s, data) => show(s, data),
 		clear() {
-			stale = true;
+			range.drop();
 			show(undefined, null);
 		},
 		destroy() {
-			fetches++;
+			range.destroy();
 			bar.destroy();
 			axis.destroy();
 		},

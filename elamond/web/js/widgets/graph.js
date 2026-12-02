@@ -61,6 +61,111 @@ export function drawAxis(ctx, width, start, end, color) {
 	for (const [i, left] of axisLabels(xs, widths, width, AXIS_GAP)) ctx.fillText(texts[i], left, 2);
 }
 
+/**
+ * A widget's long ranges beside its live one: their chips (none for none), the one picked kept in
+ * the page's memory, the computer asked for it, and a note while it loads or when it couldn't, which
+ * goes back to the live range. `read` makes of an answer what the widget draws, `shown` draws it
+ * again; with `why`, the note's title says why it couldn't.
+ * @template T
+ * @param {import('./common.js').Widget} w @param {import('./common.js').Env} env @param {import('../history.js').RangeChip[]} chipsOf
+ * @param {{ read: (r: any, chip: import('../history.js').RangeChip) => T, shown: () => void, why?: boolean }} opts
+ */
+export function longRange(w, env, chipsOf, { read, shown, why = false }) {
+	const memoryKey = `${w.id}#range`;
+	const note = h('p', { class: 'graph-note muted' });
+	note.hidden = true;
+	/** @type {{ key: string, chip: import('../history.js').RangeChip, data: T | null, loading: boolean } | null} */
+	let long = null;
+	let fetches = 0;
+	/** Shown again after a drop or a hidden page: a long range is asked for anew with the next line. */
+	let stale = false;
+
+	/** @type {ReturnType<typeof chips> | null} */
+	let picker = null;
+	if (chipsOf.length) {
+		picker = chips(S.panels.rangeChips, chipsOf.map((c) => ({ value: c.range ? c.range.key : '', text: rangeLabel(c) })), '', (key) => pick(key));
+		if (!env.live) picker.el.setAttribute('aria-disabled', 'true');
+		const kept = env.memory.get(memoryKey);
+		if (kept && env.live && chipsOf.some((c) => c.range && c.range.key === kept)) {
+			picker.select(kept);
+			queueMicrotask(() => pick(kept));
+		}
+	}
+
+	/** Shows the live range (key '') or a long one, asking the computer for it. @param {string} key */
+	function pick(key) {
+		if (!env.live) {
+			picker?.select(long ? long.key : '');
+			return;
+		}
+		env.memory.set(memoryKey, key || null);
+		if (!key) {
+			long = null;
+			showNote();
+			shown();
+			return;
+		}
+		const chip = chipsOf.find((c) => c.range && c.range.key === key);
+		if (!chip) return;
+		long = { key, chip, data: long && long.key === key ? long.data : null, loading: true };
+		showNote();
+		fetchLong();
+	}
+
+	async function fetchLong() {
+		if (!long) return;
+		const asked = long;
+		const n = ++fetches;
+		try {
+			const r = await api(`/api/v1/history?widget=${encodeURIComponent(w.id)}&range=${encodeURIComponent(asked.key)}`);
+			if (n !== fetches || long !== asked) return;
+			asked.data = read(r, asked.chip);
+			asked.loading = false;
+		} catch (e) {
+			if (n !== fetches || long !== asked) return;
+			asked.loading = false;
+			if (!asked.data) {
+				setText(note, fill(S.panels.rangeFailed, rangeLabel(asked.chip)));
+				note.hidden = false;
+				if (why) note.title = errorText(e);
+				long = null;
+				picker?.select('');
+				shown();
+				return;
+			}
+		}
+		showNote();
+		shown();
+	}
+
+	function showNote() {
+		const loading = !!long && long.loading && !long.data;
+		note.hidden = !loading;
+		setText(note, loading ? S.panels.loading : '');
+	}
+
+	return {
+		chips: picker ? picker.el : null,
+		note,
+		/** The long range picked, with the computer's answer once there is one; null for the live range. */
+		get long() {
+			return long;
+		},
+		/** A data line: one of a new stream or dashboard (`anew`), or the first after a drop, asks for the long range again, as it may have moved on. @param {boolean} anew */
+		line(anew) {
+			if ((anew || stale) && long && env.live) fetchLong();
+			stale = false;
+		},
+		/** A drop or a hidden page: the long range is asked for anew with the next line. */
+		drop() {
+			stale = true;
+		},
+		destroy() {
+			fetches++;
+		},
+	};
+}
+
 /** @param {import('./common.js').Widget} w @param {import('./common.js').Env} env @returns {import('./common.js').Instance} */
 export function create(w, env) {
 	const series = Array.isArray(w.series) && w.series.length ? w.series : [{}];
@@ -71,22 +176,25 @@ export function create(w, env) {
 	const binary = first.format === 'bytes' || first.format === 'rate';
 	const floor = typeof w.floor === 'number' ? w.floor : 1;
 	const colorOf = (/** @type {any} */ ser) => accent(ser.color || w.color);
-	const rangeKey = `${w.id}#range`;
-	const chipsOf = small ? [] : rangeChips(liveMs, w.ranges);
-	/** @type {{ key: string, chip: import('../history.js').RangeChip, hist: Hist | null, step: number, loading: boolean, failed: boolean } | null} */
-	let long = null;
+	const range = longRange(w, env, small ? [] : rangeChips(liveMs, w.ranges), {
+		read(r, chip) {
+			const span = chip.range && chip.range.ms != null ? chip.range.ms : Math.max(r.to - r.from, 60_000);
+			const hist = new Hist(series.length, span, r.step_ms || env.intervalMs);
+			hist.replace({ t: r.t || [], v: r.v || [] });
+			return { hist, step: r.step_ms || 0 };
+		},
+		shown: () => chart.redraw(),
+		why: true,
+	});
+	/** The long range's answer from the computer, once there is one. */
+	const answer = () => range.long?.data ?? null;
 	/** @type {import('./common.js').WidgetState | undefined} */
 	let last;
-	let fetches = 0;
-	/** Shown again after a drop or a hidden page: a long range is asked for anew with the next line. */
-	let stale = false;
 
 	const now = h('span', { class: 'graph-now' });
 	const { el, body } = card(w, env, { tile: small, trailing: !small && series.length === 1 ? now : undefined });
 	const empty = h('p', { class: 'graph-empty muted' });
 	empty.hidden = true;
-	const note = h('p', { class: 'graph-note muted' });
-	note.hidden = true;
 	const cap = captionLine();
 
 	// The figures of a small graph, each series' over its line.
@@ -106,16 +214,17 @@ export function create(w, env) {
 		return { el: h('span', { class: 'legend' }, dot, text), text };
 	});
 
-	const hist = () => (long && long.hist ? long.hist : live);
+	const hist = () => answer()?.hist ?? live;
 	const chart = sharpCanvas(`chart${small ? ' small' : w.height === 'large' ? ' large' : ''}`, (ctx, width, height) => {
 		const hh = hist();
-		const lines = series.map((ser, k) => ({ t: hh.t, v: hh.v[k], color: cssColor(el, colorOf(ser)), gapMs: long && long.hist ? long.step * 3 : hh.gapsMs() }));
+		const got = answer();
+		const lines = series.map((ser, k) => ({ t: hh.t, v: hh.v[k], color: cssColor(el, colorOf(ser)), gapMs: got ? got.step * 3 : hh.gapsMs() }));
 		const max = last && typeof last.max === 'number' ? last.max : typeof w.max === 'number' ? w.max : null;
 		const muted = cssColor(el, 'var(--muted)');
 		const drawn = drawChart(ctx, width, height, {
 			lines,
 			windowMs: hh.windowMs,
-			tLast: long && long.hist ? Math.max(hh.lastTime, Date.now()) : undefined,
+			tLast: got ? Math.max(hh.lastTime, Date.now()) : undefined,
 			maxValue: max,
 			// The bottom the settings give it (G181); 0, or under it, otherwise.
 			minValue: typeof w.min === 'number' ? w.min : null,
@@ -144,7 +253,7 @@ export function create(w, env) {
 	if (!small) {
 		axis = sharpCanvas('chart-axis', (ctx, width) => {
 			const hh = hist();
-			if (!long || !long.hist || !hh.size) return;
+			if (!answer() || !hh.size) return;
 			drawAxis(ctx, width, tLast - hh.windowMs, tLast, cssColor(el, 'var(--muted)'));
 		});
 		axis.el.setAttribute('aria-hidden', 'true');
@@ -178,7 +287,7 @@ export function create(w, env) {
 		ctx.lineTo(x + 0.5, height);
 		ctx.stroke();
 		ctx.restore();
-		const parts = [long && long.hist ? F.time(t, true) : ago(Math.max(0, Math.round((tLast - t) / 1000)))];
+		const parts = [answer() ? F.time(t, true) : ago(Math.max(0, Math.round((tLast - t) / 1000)))];
 		series.forEach((ser, k) => {
 			const v = hh.v[k][i];
 			if (v != null) parts.push([series.length > 1 ? ser.label : null, F.number(v, ser.format, ser.unit)].filter(Boolean).join(' '));
@@ -188,84 +297,19 @@ export function create(w, env) {
 		setStyle(tip, { left: `${tooltipLeft(x, tip.offsetWidth, width)}px` });
 	}
 
-	/** @type {ReturnType<typeof chips> | null} */
-	let rangePicker = null;
 	if (small) {
 		body.append(empty, h('div', { class: 'graph-figures' }, ...figures.map((f) => f.el)), wrap, cap.el);
 	} else {
-		if (chipsOf.length) {
-			const picker = chips(S.panels.rangeChips, chipsOf.map((c) => ({ value: c.range ? c.range.key : '', text: rangeLabel(c) })), '', (key) => pick(key));
-			if (!env.live) picker.el.setAttribute('aria-disabled', 'true');
-			body.append(picker.el);
-			const kept = env.memory.get(rangeKey);
-			if (kept && chipsOf.some((c) => c.range && c.range.key === kept) && env.live) {
-				picker.select(kept);
-				queueMicrotask(() => pick(kept));
-			}
-			rangePicker = picker;
-		}
-		body.append(empty, note, wrap);
+		if (range.chips) body.append(range.chips);
+		body.append(empty, range.note, wrap);
 		if (axis) body.append(axis.el);
 		if (series.length > 1) body.append(h('div', { class: 'legends' }, ...legend.map((l) => l.el)));
 		body.append(cap.el);
 	}
 
-	/** Shows the live range (key '') or a long one, asking the computer for it. @param {string} key */
-	function pick(key) {
-		if (!env.live) {
-			rangePicker?.select(long ? long.key : '');
-			return;
-		}
-		env.memory.set(rangeKey, key || null);
-		if (!key) {
-			long = null;
-			showNote();
-			chart.redraw();
-			return;
-		}
-		const chip = chipsOf.find((c) => c.range && c.range.key === key);
-		if (!chip) return;
-		long = { key, chip, hist: long && long.key === key ? long.hist : null, step: long && long.key === key ? long.step : 0, loading: true, failed: false };
-		showNote();
-		fetchLong();
-	}
-
-	async function fetchLong() {
-		if (!long) return;
-		const asked = long;
-		const n = ++fetches;
-		try {
-			const r = await api(`/api/v1/history?widget=${encodeURIComponent(w.id)}&range=${encodeURIComponent(asked.key)}`);
-			if (n !== fetches || long !== asked) return;
-			const span = asked.chip.range && asked.chip.range.ms != null ? asked.chip.range.ms : Math.max(r.to - r.from, 60_000);
-			const hh = new Hist(series.length, span, r.step_ms || env.intervalMs);
-			hh.replace({ t: r.t || [], v: r.v || [] });
-			asked.hist = hh;
-			asked.step = r.step_ms || 0;
-			asked.loading = false;
-		} catch (e) {
-			if (n !== fetches || long !== asked) return;
-			asked.loading = false;
-			asked.failed = !asked.hist;
-			if (asked.failed) note.title = errorText(e);
-		}
-		showNote();
-		chart.redraw();
-	}
-
-	function showNote() {
-		const text = long && long.failed ? fill(S.panels.rangeFailed, rangeLabel(long.chip)) : long && long.loading && !long.hist ? S.panels.loading : null;
-		note.hidden = !text;
-		setText(note, text || '');
-		if (long && long.failed) {
-			long = null;
-			rangePicker?.select('');
-		}
-	}
-
 	function describe() {
 		const hh = hist();
-		const span = long ? rangeLabel(long.chip) : spanLabel(liveMs);
+		const span = range.long ? rangeLabel(range.long.chip) : spanLabel(liveMs);
 		const parts = series.map((ser, k) => {
 			const vs = hh.v[k].filter((v) => v != null);
 			const name = ser.label || w.label || '';
@@ -284,10 +328,10 @@ export function create(w, env) {
 			const entry = data.history ? data.history[w.id] : undefined;
 			if (entry) live.take(data.t, values, entry);
 			else if (s) live.append(data.t, values);
-			if (long && long.hist && s) long.hist.appendEvery(data.t, values, long.step);
+			const got = answer();
+			if (got && s) got.hist.appendEvery(data.t, values, got.step);
 			// A new stream or dashboard: the long range is asked again, as it may have moved on.
-			if ((entry || stale) && long && env.live) fetchLong();
-			stale = false;
+			range.line(!!entry);
 		}
 		const text = s && typeof s.text === 'string' ? s.text : null;
 		empty.hidden = !text;
@@ -320,13 +364,13 @@ export function create(w, env) {
 		el,
 		update: (s, data) => show(s, data),
 		clear() {
-			stale = true;
+			range.drop();
 			live.clear();
-			if (long) long.hist?.clear();
+			answer()?.hist.clear();
 			show(undefined, null);
 		},
 		destroy() {
-			fetches++;
+			range.destroy();
 			chart.destroy();
 			axis?.destroy();
 		},
