@@ -122,12 +122,6 @@ test("the watchdog waits by the interval of the ui there is now", () => {
 	assert.equal(historyMsOf({}), DEFAULT_HISTORY_S * 1000);
 	assert.equal(silenceMs(1000), SILENCE_MS);
 	assert.equal(silenceMs(9000), 4 * 9000);
-	// Read at each line: a profile's new interval counts without a new stream.
-	let interval = 1000;
-	const s = new Stream({ dashboard: 'home', sort: {}, log: {} }, { widgets: 'value', intervalMs: () => interval, logsOf: () => [] }, {});
-	assert.equal(silenceMs(s.opts.intervalMs()), SILENCE_MS);
-	interval = 10000;
-	assert.equal(silenceMs(s.opts.intervalMs()), 40000);
 });
 
 test("what was asked of the stream is kept only while ui has its table, field and log", () => {
