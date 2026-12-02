@@ -222,7 +222,7 @@ pub fn verify(c: &Contents, with_settings: bool) -> Result<Summary, String> {
 	let (Some(cert), Some(key)) = (file(identity::CERT_FILE), file(identity::KEY_FILE)) else {
 		return Err("the backup lacks the certificate or its key".into());
 	};
-	crate::tls_with(cert, key).map_err(|e| format!("the certificate and key in the backup don't load together ({e})"))?;
+	crate::webcert::own_key(cert, key).map_err(|e| format!("the certificate and key in the backup don't load together ({e})"))?;
 	let phones = parsed::<Vec<store::Client>>(c, store::CLIENTS_FILE)?.unwrap_or_default();
 	let activity = file(activity::FILE)
 		.map(|b| String::from_utf8_lossy(b).lines().filter(|l| serde_json::from_str::<activity::Entry>(l).is_ok()).count())

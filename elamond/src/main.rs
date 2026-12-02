@@ -50,7 +50,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum_server::tls_rustls::RustlsConfig;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::sync::watch;
 
 use consts::cadence::{self, Ticks};
@@ -362,9 +361,10 @@ fn hold_data_dir(dir: &std::path::Path) -> Result<Option<std::fs::File>, String>
 	}
 }
 
-/// TLS with the certificate and key of `identity`, from the data directory `dir`.
-fn tls_config(identity: &identity::Identity, dir: &std::path::Path) -> Result<rustls::ServerConfig, String> {
-	tls_with(&identity.cert_der, &identity.key_der).map_err(|e| {
+/// The certificate and key of `identity`, from the data directory `dir`: refused when the key isn't
+/// the certificate's.
+fn own_key(identity: &identity::Identity, dir: &std::path::Path) -> Result<rustls::sign::CertifiedKey, String> {
+	webcert::own_key(&identity.cert_der, &identity.key_der).map_err(|e| {
 		format!(
 			"the TLS identity in {} doesn't load ({e}); remove cert.der and key.der to make a new one, then pair the phones again",
 			dir.display()
@@ -376,8 +376,7 @@ fn tls_config(identity: &identity::Identity, dir: &std::path::Path) -> Result<ru
 /// from `[web]`'s files to a browser that asks for its name (`webcert::Resolver`), which `Upkeep`
 /// keeps up to date.
 fn tls_serving(identity: &identity::Identity, dir: &std::path::Path) -> Result<(rustls::ServerConfig, Arc<webcert::Resolver>), String> {
-	tls_config(identity, dir)?;
-	let own = webcert::own_key(&identity.cert_der, &identity.key_der)?;
+	let own = own_key(identity, dir)?;
 	let certs = Arc::new(webcert::Resolver::new(own));
 	let provider = Arc::new(rustls::crypto::ring::default_provider());
 	let mut tls = rustls::ServerConfig::builder_with_provider(provider)
@@ -390,8 +389,10 @@ fn tls_serving(identity: &identity::Identity, dir: &std::path::Path) -> Result<(
 }
 
 /// TLS presenting the certificate `cert` with its key `key`, both DER: refused when the key isn't
-/// the certificate's.
+/// the certificate's: what tests serve.
+#[cfg(test)]
 fn tls_with(cert: &[u8], key: &[u8]) -> Result<rustls::ServerConfig, String> {
+	use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 	let provider = Arc::new(rustls::crypto::ring::default_provider());
 	let cert = CertificateDer::from(cert.to_vec());
 	let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.to_vec()));
@@ -488,8 +489,7 @@ impl Upkeep {
 			return;
 		}
 		let loaded = identity::Identity::load(&self.dir).and_then(|id| {
-			tls_config(&id, &self.dir)?;
-			Ok((webcert::own_key(&id.cert_der, &id.key_der)?, id))
+			Ok((own_key(&id, &self.dir)?, id))
 		});
 		match loaded {
 			Ok((own, id)) => {
