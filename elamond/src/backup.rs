@@ -123,21 +123,28 @@ pub fn collect(dir: &Path, settings: &[(String, PathBuf)]) -> Result<Contents, S
 	})
 }
 
-/// The settings files read now, each with its name in a backup.
-fn settings_now() -> Vec<(String, PathBuf)> {
-	let dir = store::config_dir();
-	store::config_files()
-		.into_iter()
-		.enumerate()
-		.map(|(i, path)| {
-			let name = match path.strip_prefix(&dir) {
-				_ if i == 0 => store::CONFIG_FILE.to_string(),
-				Ok(rel) => rel.to_string_lossy().into_owned(),
-				Err(_) => path.to_string_lossy().into_owned(),
-			};
-			(name, path)
-		})
-		.collect()
+/// The settings files read now, each with its name in a backup; and those left out. The main file
+/// is `elamond.toml` in a backup wherever ELAMON_CONFIG puts it, so an elamond.toml of the user's own
+/// beside it would have its name: the first keeps it, and the other is left out (G182).
+fn settings_now() -> (Vec<(String, PathBuf)>, Vec<PathBuf>) {
+	named(store::config_files(), &store::config_dir())
+}
+
+fn named(files: Vec<PathBuf>, dir: &Path) -> (Vec<(String, PathBuf)>, Vec<PathBuf>) {
+	let (mut taken, mut left) = (Vec::<(String, PathBuf)>::new(), Vec::new());
+	for (i, path) in files.into_iter().enumerate() {
+		let name = match path.strip_prefix(dir) {
+			_ if i == 0 => store::CONFIG_FILE.to_string(),
+			Ok(rel) => rel.to_string_lossy().into_owned(),
+			Err(_) => path.to_string_lossy().into_owned(),
+		};
+		if taken.iter().any(|(n, _)| *n == name) {
+			left.push(path);
+		} else {
+			taken.push((name, path));
+		}
+	}
+	(taken, left)
 }
 
 /// The backup of `c`, as written to its file.
@@ -444,7 +451,8 @@ pub fn backup(args: &[String]) -> Result<(), String> {
 		return Err(format!("{} is a folder; give the file to write, like {}/elamond.backup", file.display(), file.display()));
 	}
 	let dir = store::data_dir();
-	let contents = collect(&dir, &settings_now())?;
+	let (settings, left) = settings_now();
+	let contents = collect(&dir, &settings)?;
 	// What can't be restored isn't worth keeping: say so now rather than on the day it's needed.
 	let summary = verify(&contents, false).map_err(|e| format!("{e}\n  in {}; fix it, then back up", dir.display()))?;
 	store::replace_as(&file, &pack(&contents)?, 0o600).map_err(|e| format!("can't write {}: {e}", file.display()))?;
@@ -454,6 +462,9 @@ pub fn backup(args: &[String]) -> Result<(), String> {
 	let settings: Vec<&str> = contents.settings.keys().map(String::as_str).collect();
 	if !settings.is_empty() {
 		println!("  Settings:      {} (put back only by elamond restore --with-settings)", settings.join(", "));
+	}
+	for path in &left {
+		println!("  Not taken:     {}, beside the main file ELAMON_CONFIG names: a backup keeps one elamond.toml, that one", path.display());
 	}
 	println!();
 	println!("  It isn't encrypted; only you can read it (0600). Whoever reads it can pose as this computer to");
@@ -667,6 +678,19 @@ mod tests {
 			}
 		}
 		out
+	}
+
+	#[test]
+	fn the_main_file_keeps_its_name_and_one_beside_it_is_left_out() {
+		// G182: ELAMON_CONFIG's file and an elamond.toml of the user's own beside it are both
+		// elamond.toml by name; the second took the first's place in the backup.
+		let dir = Path::new("/home/me/.config/elamon");
+		let files = vec![PathBuf::from("/nix/store/abc-elamond.toml"), dir.join("elamond.toml"), dir.join("elamond.d/phones.toml")];
+		let (taken, left) = named(files, dir);
+		assert_eq!(taken, [("elamond.toml".to_string(), PathBuf::from("/nix/store/abc-elamond.toml")), ("elamond.d/phones.toml".to_string(), dir.join("elamond.d/phones.toml"))]);
+		assert_eq!(left, [dir.join("elamond.toml")]);
+		let (taken, left) = named(vec![dir.join("elamond.toml")], dir);
+		assert_eq!((taken.len(), left.len()), (1, 0));
 	}
 
 	#[test]

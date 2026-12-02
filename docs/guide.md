@@ -2443,7 +2443,9 @@ What `elamond restore` does:
   copy of what it replaces: restore from the backup again if a write fails.
 - It prints what it restored: the computer's id and certificate and the phones.
 - `--with-settings` also puts back `elamond.toml` and the drop-ins in `elamond.d`, but never over a
-  file NixOS or Home Manager make: set those in `services.elamond.settings`.
+  file NixOS or Home Manager make: set those in `services.elamond.settings`. A backup keeps one
+  `elamond.toml`: under the NixOS module, the one it makes; an `elamond.toml` of your own beside it
+  isn't taken (`elamond backup` names it).
 - On a computer that has phones paired already, a restore would bring back the backup's phones that
   aren't paired there now, including any you unpaired since, lost or stolen ones too. It lists them
   and stops. `--with-old-phones` restores them anyway.
