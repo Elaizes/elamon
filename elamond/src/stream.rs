@@ -354,7 +354,7 @@ impl Run {
 		if let Some(why) = *end.borrow() {
 			self.log.why = why;
 		}
-		self.hub.streams.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.id);
+		// Its log, dropped with it, takes it off the hub's streams.
 	}
 
 	/// Takes a new `ui`: the dashboard on screen stays, or becomes the first tab when it is gone.
