@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use sysinfo::{
-	CpuRefreshKind, Disks, MemoryRefreshKind, Networks, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System,
+	CpuRefreshKind, MemoryRefreshKind, Networks, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System,
 	UpdateKind, Users,
 };
 
@@ -22,7 +22,6 @@ use sysfs::{read, read_num};
 pub struct Collector {
 	sys: System,
 	networks: Networks,
-	disks: Disks,
 	users: Users,
 	cards: Vec<gpu::Card>,
 	/// The DRM cards there were when `cards` was last made, to notice one that comes or goes.
@@ -90,7 +89,6 @@ impl Collector {
 		Collector {
 			sys,
 			networks: Networks::new_with_refreshed_list().expect("network information is unavailable"),
-			disks: Disks::new_with_refreshed_list().expect("disk information is unavailable"),
 			users: Users::new_with_refreshed_list().expect("user information is unavailable"),
 			cards: gpu::cards(),
 			card_names: gpu::card_names(),
@@ -227,8 +225,7 @@ impl Collector {
 		let gpus = self.gpus.read(&self.cards, need.gpus);
 
 		if slow || self.cached_disks.is_empty() {
-			self.disks.refresh(true);
-			self.cached_disks = disks(&self.disks);
+			self.cached_disks = disks();
 		}
 		if need.displays && (slow || !self.displays_fresh) {
 			self.cached_displays = display::displays(&self.cards);
@@ -452,24 +449,66 @@ fn kind_order(kind: &str) -> u8 {
 	}
 }
 
-fn disks(disks: &Disks) -> Vec<Disk> {
-	const SKIP_FS: [&str; 9] = ["overlay", "squashfs", "ramfs", "efivarfs", "devtmpfs", "tmpfs", "nsfs", "autofs", "erofs"];
+/// File systems the disks leave out: in memory, the kernel's, images, and those a `statvfs` may hang
+/// on — a network share, `9p` — the collector with them (FUSE too: a `sshfs` whose server is gone
+/// holds it for minutes, G163).
+const SKIP_FS: [&str; 27] = [
+	"overlay", "squashfs", "ramfs", "efivarfs", "devtmpfs", "tmpfs", "nsfs", "autofs", "erofs", "rootfs", "sysfs", "proc", "cgroup", "cgroup2",
+	"pstore", "rpc_pipefs", "iso9660", "devpts", "hugetlbfs", "mqueue", "cifs", "smb3", "smbfs", "nfs", "nfs4", "9p", "ceph",
+];
+
+/// The mounts worth asking for their space, as `/proc/self/mounts` lists them: (device, mount
+/// point, file system). Nothing is asked of the others, not even a `stat`.
+fn mounts(text: &str) -> Vec<(String, String, String)> {
+	text.lines()
+		.filter_map(|line| {
+			let mut f = line.split_whitespace();
+			let (device, mount, fs) = (f.next()?, unescape_mount(f.next()?), f.next()?);
+			let skip = SKIP_FS.contains(&fs)
+				|| fs.starts_with("fuse")
+				|| mount.starts_with("/sys")
+				|| mount.starts_with("/proc")
+				|| (mount.starts_with("/run") && !mount.starts_with("/run/media"))
+				|| device.starts_with("sunrpc");
+			(!skip).then(|| (device.to_string(), mount, fs.to_string()))
+		})
+		.collect()
+}
+
+/// A mount point as the kernel writes it in the mounts' list: a space, a tab, a newline and a
+/// backslash in octal.
+fn unescape_mount(s: &str) -> String {
+	s.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\")
+}
+
+/// A mount's size and what is left of it for anyone, in bytes; none when it can't be asked or is empty.
+// `c_ulong` and `fsblkcnt_t` are u64 on the 64-bit Linux the service is built for, not everywhere.
+#[allow(clippy::unnecessary_cast)]
+fn space(mount: &str) -> Option<(u64, u64)> {
+	let path = std::ffi::CString::new(mount).ok()?;
+	let mut st = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+	// SAFETY: a NUL-ended path, and a buffer statvfs fills when it returns 0.
+	if unsafe { libc::statvfs(path.as_ptr(), st.as_mut_ptr()) } != 0 {
+		return None;
+	}
+	// SAFETY: statvfs returned 0.
+	let st = unsafe { st.assume_init() };
+	let frsize = st.f_frsize as u64;
+	let total = frsize.saturating_mul(st.f_blocks as u64);
+	(total > 0).then(|| (total, frsize.saturating_mul(st.f_bavail as u64)))
+}
+
+fn disks() -> Vec<Disk> {
+	let Some(text) = read("/proc/self/mounts") else { return Vec::new() };
+	// A USB drive's partitions, as /dev/disk/by-id names them.
+	let usb: Vec<PathBuf> = std::fs::read_dir("/dev/disk/by-id")
+		.map(|r| r.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("usb-")).filter_map(|e| e.path().canonicalize().ok()).collect())
+		.unwrap_or_default();
 	let mut by_device: HashMap<String, Disk> = HashMap::new();
-	for d in disks.iter() {
-		let fs = d.file_system().to_string_lossy().into_owned();
-		if SKIP_FS.contains(&fs.as_str()) || fs.starts_with("fuse") || d.total_space() == 0 {
-			continue;
-		}
-		let device = d.name().to_string_lossy().into_owned();
-		let mount = d.mount_point().to_string_lossy().into_owned();
-		let disk = Disk {
-			device: device.clone(),
-			mount: mount.clone(),
-			fs,
-			total: d.total_space(),
-			available: d.available_space(),
-			removable: d.is_removable(),
-		};
+	for (device, mount, fs) in mounts(&text) {
+		let Some((total, available)) = space(&mount) else { continue };
+		let removable = usb.iter().any(|u| u.as_os_str() == device.as_str());
+		let disk = Disk { device: device.clone(), mount: mount.clone(), fs, total, available, removable };
 		// One filesystem mounted many times (btrfs subvolumes, bind mounts) is shown once, at its shortest path.
 		match by_device.get(&device) {
 			Some(have) if have.mount.len() <= mount.len() => {}
@@ -505,7 +544,36 @@ mod tests {
 	use std::ffi::OsString;
 
 	#[test]
+	fn only_disks_are_asked_for_their_space() {
+		// G163: a FUSE mount (a sshfs whose server is gone), a network share or 9p never gets a
+		// statvfs, nor do the kernel's and memory's file systems.
+		let text = "\
+/dev/nvme0n1p2 / btrfs rw,relatime 0 0
+proc /proc proc rw 0 0
+sysfs /sys sysfs rw 0 0
+tmpfs /run tmpfs rw 0 0
+/dev/nvme0n1p2 /home btrfs rw 0 0
+/dev/nvme0n1p1 /boot vfat rw 0 0
+/dev/sdb1 /run/media/me/My\\040Drive exfat rw 0 0
+me@example.net:/srv /mnt/far fuse.sshfs rw 0 0
+//nas.example.net/share /mnt/share smb3 rw 0 0
+host:/export /mnt/nfs nfs4 rw 0 0
+data /mnt/vm 9p rw 0 0
+gvfsd-fuse /run/user/1000/gvfs fuse.gvfsd-fuse rw 0 0
+cgroup2 /sys/fs/cgroup cgroup2 rw 0 0
+overlay /var/lib/containers/x overlay rw 0 0
+";
+		let got: Vec<(String, String)> = mounts(text).into_iter().map(|(d, m, _)| (d, m)).collect();
+		let want = [("/dev/nvme0n1p2", "/"), ("/dev/nvme0n1p2", "/home"), ("/dev/nvme0n1p1", "/boot"), ("/dev/sdb1", "/run/media/me/My Drive")];
+		assert_eq!(got, want.map(|(d, m)| (d.to_string(), m.to_string())));
+		// This computer's own: its root has a size.
+		assert!(space("/").is_some_and(|(total, available)| total > 0 && available <= total));
+		assert_eq!(space("/nowhere/at/all"), None);
+	}
+
+	#[test]
 	fn process_names() {
+
 		let argv0 = |s: &str| Some(OsString::from(s));
 		// Nix wrappers: the kernel sees ".name-wrapped", cut to 15 characters.
 		assert_eq!(process_name(".firefox-wrappe", argv0("/nix/store/abc-firefox/bin/firefox").as_ref()), "firefox");
