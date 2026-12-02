@@ -286,7 +286,7 @@
       "kind": "address",
       "key": "when",
       "label": "Shown when",
-      "hint": "Shown only while this value is there and isn't false or 0"
+      "hint": "Shown only while this value is there"
     },
     {
       "kind": "ref",
@@ -1870,7 +1870,7 @@
         "kind": "address",
         "key": "when",
         "label": "Shown when",
-        "hint": "Shown only while this value is there and isn't false or 0"
+        "hint": "Shown only while this value is there"
       },
       {
         "kind": "any",

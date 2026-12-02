@@ -1731,7 +1731,7 @@ pub fn hint(key: &str) -> &'static str {
 		"icon" => "An icon beside its name",
 		"color" => "The colour it is drawn in",
 		"role" => "The least role that sees it",
-		"when" => "Shown only while this value is there and isn't false or 0",
+		"when" => "Shown only while this value is there",
 		"open" => "A dashboard a tap opens",
 		"caption" => "A line under it; may hold values",
 		"use" => "A template it starts from",
