@@ -94,6 +94,29 @@ fun chartScale(top: Float, maxValue: Float?, minScale: Float, binary: Boolean, r
 	return if (scale.isNaN() || scale <= 0f) 1f else finiteOrMax(scale)
 }
 
+/** A chart's scale from [bottom] to [top]. */
+data class ChartRange(val bottom: Float, val top: Float) {
+	/** Where [v] is on a chart of height [h]: 0 at the top. */
+	fun y(v: Float, h: Float): Float = h - ((v - bottom) / (top - bottom)).coerceIn(0f, 1f) * h
+}
+
+/**
+ * A chart's scale from its bottom to its top: the top as [chartScale] has it; the bottom [minValue]
+ * when given, else 0, or the least of the data with headroom when it is under 0. A top not above
+ * the bottom (a `min` over all the data) goes up to the next round number over it. The page's
+ * `chartRange` is the same: elamond/fixtures/chart-range.json holds the cases both are tested on (A142).
+ */
+fun chartRange(least: Float, top: Float, minValue: Float?, maxValue: Float?, minScale: Float, binary: Boolean, round: Boolean = true): ChartRange {
+	val bottom = when {
+		minValue != null && minValue.isFinite() -> minValue
+		least < 0f -> -niceCeiling(-least * Thresholds.CHART_HEADROOM)
+		else -> 0f
+	}
+	var up = chartScale(top, maxValue, minScale, binary, round)
+	if (up <= bottom) up = if (bottom > 0f) niceCeiling(bottom * Thresholds.CHART_HEADROOM) else bottom + 1f
+	return ChartRange(bottom, up)
+}
+
 /** The newest value that isn't missing, or NaN when there is none. */
 fun Points.latest(): Float {
 	for (i in size - 1 downTo 0) {

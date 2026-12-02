@@ -448,6 +448,8 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val first = series.first()
 	val binary = first.format == "bytes" || first.format == "rate"
 	val maxValue = (s?.max ?: w.max)?.toFloat()
+	// The bottom the settings give it (A142); 0, or under it, otherwise.
+	val minValue = w.min?.toFloat()
 	val floor = w.floor?.toFloat() ?: 1f
 	val empty = s?.text
 	if (w.height == "small") {
@@ -468,7 +470,7 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 					}
 				}
 			}
-			LineChart(chart, maxValue = maxValue, minScale = floor, binary = binary, height = ChartStyle.tile, grid = false, interactive = false)
+			LineChart(chart, maxValue = maxValue, minValue = minValue, minScale = floor, binary = binary, height = ChartStyle.tile, grid = false, interactive = false)
 		}
 		return
 	}
@@ -497,6 +499,7 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 		LineChart(
 			shown,
 			maxValue = maxValue,
+			minValue = minValue,
 			minScale = floor,
 			binary = binary,
 			height = if (w.height == "large") ChartStyle.large else ChartStyle.detail,

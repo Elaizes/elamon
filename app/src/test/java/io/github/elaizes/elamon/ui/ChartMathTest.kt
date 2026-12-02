@@ -4,6 +4,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import io.github.elaizes.elamon.Points
 import io.github.elaizes.elamon.lastTime
 
@@ -116,5 +122,23 @@ class ChartMathTest {
 		assertEquals(50f, p.peak(2500))
 		assertTrue(Values(longArrayOf(1000), floatArrayOf(Float.NaN)).latest().isNaN())
 		assertTrue(Values(longArrayOf(), floatArrayOf()).peak(0).isNaN())
+	}
+
+	/** elamond/fixtures/chart-range.json: a chart's bottom and top, as the page has them (A142, G181). */
+	@Test
+	fun aChartFromItsBottomToItsTopAsThePageHasIt() {
+		val fixtures = java.io.File(System.getProperty("elamon.fixtures") ?: error("elamon.fixtures isn't set; run the tests through Gradle"))
+		val cases = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File(fixtures, "chart-range.json").readText()).jsonArray
+		assertTrue(cases.isNotEmpty())
+		for (c in cases) {
+			val o = c.jsonObject
+			val num = { k: String -> o.getValue(k).jsonPrimitive.floatOrNull }
+			val data = o.getValue("data").jsonArray.map { it.jsonPrimitive.float }
+			val want = o.getValue("range").jsonArray.map { it.jsonPrimitive.float }
+			val r = chartRange(data[0], data[1], num("min"), num("max"), num("floor")!!, o.getValue("binary").jsonPrimitive.boolean)
+			assertEquals(want, listOf(r.bottom, r.top), o.toString())
+		}
+		assertEquals(0f, ChartRange(-20f, 20f).y(20f, 100f))
+		assertEquals(50f, ChartRange(-20f, 20f).y(0f, 100f))
 	}
 }

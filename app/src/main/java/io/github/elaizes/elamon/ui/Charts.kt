@@ -82,7 +82,8 @@ class ChartSeries(
  * point sits where its moment falls whatever the update interval. A long pause breaks the line.
  * Dragging a finger along it shows the values at the nearest moment. [maxValue] fixes the scale
  * (100 for percentages); otherwise it follows the data with headroom, to round numbers ([binary]
- * for bytes) unless [round] is off. A screen reader hears each named series' newest value and peak,
+ * for bytes) unless [round] is off. [minValue] is its bottom; without it 0, or under 0 the least of
+ * the data ([chartRange]). A screen reader hears each named series' newest value and peak,
  * over [span] (the window's length unless given). A touch reads the moment as [moment] says (how
  * long ago, unless given).
  */
@@ -91,6 +92,7 @@ fun LineChart(
 	series: List<ChartSeries>,
 	modifier: Modifier = Modifier,
 	maxValue: Float? = null,
+	minValue: Float? = null,
 	minScale: Float = 1f,
 	binary: Boolean = false,
 	round: Boolean = true,
@@ -144,16 +146,19 @@ fun LineChart(
 		val window = series.firstOrNull()?.points?.windowMs ?: 1L
 		val tStart = tLast - window
 		var top = 0f
+		var least = 0f
 		if (tLast != Long.MIN_VALUE) {
 			for (k in series.indices) {
 				val p = series[k].points
 				for (i in firstVisibleIndex(p, tStart) until p.size) {
 					val v = p.v(i)
 					if (!v.isNaN() && v > top) top = v
+					if (!v.isNaN() && v < least) least = v
 				}
 			}
 		}
-		val scale = chartScale(top, maxValue, minScale, binary, round)
+		val range = chartRange(least, top, minValue, maxValue, minScale, binary, round)
+		val scale = range.top
 		if (grid) {
 			val rows = Thresholds.CHART_GRID_ROWS
 			for (i in 1 until rows) {
@@ -165,7 +170,7 @@ fun LineChart(
 			// The line entering from the left stops at the edge; the newest dot's halo may stick out above and below.
 			val room = ChartStyle.haloRoom.toPx()
 			clipRect(top = -room, right = size.width + room, bottom = h + room) {
-				for (k in series.indices) drawSeries(series[k], cache.tracer(k), cache.line, scale, tLast, window, w, h)
+				for (k in series.indices) drawSeries(series[k], cache.tracer(k), cache.line, range, tLast, window, w, h)
 			}
 		}
 		if (label != null && grid) {
@@ -188,7 +193,7 @@ fun LineChart(
 			if (j < 0 || p.t(j) != t) continue
 			val v = p.v(j)
 			if (v.isNaN()) continue
-			val y = h - (v / scale).coerceIn(0f, 1f) * h
+			val y = range.y(v, h)
 			drawCircle(s.color, ChartStyle.touchDot.toPx(), Offset(x, y))
 			drawCircle(tipFg, ChartStyle.touchDotCore.toPx(), Offset(x, y))
 			s.format?.let { tip.append(TIP_SEPARATOR).append(it(v)) }
@@ -293,7 +298,7 @@ private class Tracer {
 	}
 }
 
-private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, scale: Float, tLast: Long, window: Long, w: Float, h: Float) {
+private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, range: ChartRange, tLast: Long, window: Long, w: Float, h: Float) {
 	val p = s.points
 	if (p.size == 0) return
 	val gap = p.gapMs
@@ -307,7 +312,7 @@ private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, sca
 			continue
 		}
 		if (tr.isOpen && isGap(pt, t, gap)) tr.end()
-		tr.point(chartX(t, tLast, window, w), h - (value / scale).coerceIn(0f, 1f) * h)
+		tr.point(chartX(t, tLast, window, w), range.y(value, h))
 		pt = t
 	}
 	tr.end()
@@ -316,7 +321,7 @@ private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, sca
 	val last = p.v(p.size - 1)
 	if (!last.isNaN()) {
 		val x = chartX(p.t(p.size - 1), tLast, window, w)
-		val y = h - (last / scale).coerceIn(0f, 1f) * h
+		val y = range.y(last, h)
 		drawCircle(s.color.copy(alpha = Alpha.HALO), ChartStyle.halo.toPx(), Offset(x, y))
 		drawCircle(s.color, ChartStyle.dot.toPx(), Offset(x, y))
 	}
