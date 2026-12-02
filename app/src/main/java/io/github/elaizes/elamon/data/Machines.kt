@@ -112,10 +112,13 @@ class MachineStore(private val file: MachineFile, private val cipher: TokenCiphe
 		return null
 	}
 
-	/** The key store's answer that no try opens the token: another key, data that isn't ours, a key gone. */
+	/**
+	 * The key store's answer that no try opens the token: another key, data that isn't ours, no key,
+	 * a key invalidated for good. Not `UnrecoverableKeyException`: the key store wraps any failure to
+	 * load a key in it, a busy one's too (A159).
+	 */
 	private fun lostForGood(e: Exception): Boolean =
-		e is javax.crypto.AEADBadTagException || e is java.security.UnrecoverableKeyException || e is IllegalArgumentException ||
-			e.javaClass.name == "android.security.keystore.KeyPermanentlyInvalidatedException"
+		e is javax.crypto.AEADBadTagException || e is IllegalArgumentException || e is KeyGone || permanentlyInvalidated(e)
 
 	fun get(id: String): Machine? = _machines.value.find { it.id == id }
 

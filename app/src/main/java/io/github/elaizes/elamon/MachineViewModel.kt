@@ -759,11 +759,12 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 
 	// ---- actions --------------------------------------------------------------------
 
-	/** A client for one-off requests, on the address the stream found. */
-	private fun client(): ElamondClient? {
+	/** A client for one-off requests, on the address the stream found; the token read off the main thread (the key store may be asked again, A159). */
+	private suspend fun client(): ElamondClient? {
 		val machine = store.get(machineId) ?: return null
 		val host = _state.value.host ?: workingHost ?: return null
-		return ElamondClient(host, machine.port, machine.fingerprint, store.token(machine) ?: return null)
+		val token = withContext(Dispatchers.Default) { store.token(machine) } ?: return null
+		return ElamondClient(host, machine.port, machine.fingerprint, token)
 	}
 
 	private fun say(m: Message) {

@@ -43,6 +43,9 @@ interface KeySource {
 class KeystoreException(cause: Throwable) : Exception(cause.message, cause)
 
 /** Whether [e], or what caused it, says the key store's key can never be used again: then, and only then, a new one is made. */
+/** The key store has no key for the tokens: none was made, or it was taken out. */
+class KeyGone : java.security.GeneralSecurityException("no key")
+
 fun permanentlyInvalidated(e: Throwable): Boolean =
 	generateSequence(e) { it.cause.takeIf { c -> c !== it } }.take(MAX_CAUSES).any { it is KeyPermanentlyInvalidatedException }
 
@@ -80,7 +83,7 @@ class GcmTokenCipher(
 	@Synchronized
 	override fun open(sealed: Sealed, aad: ByteArray): ByteArray {
 		// No key at all is for good, as the key store not opening it is (MachineStore.token, A146).
-		val key = keys.existing() ?: throw java.security.UnrecoverableKeyException("no key")
+		val key = keys.existing() ?: throw KeyGone()
 		val c = Cipher.getInstance(TRANSFORMATION)
 		c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(Limits.TOKEN_TAG_BITS, sealed.iv))
 		c.updateAAD(aad)
