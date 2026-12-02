@@ -17,6 +17,16 @@ appId: io.github.elaizes.elamon.debug
     visible: "(On line|On battery|No data) · .*"
     timeout: 20000
 - assertVisible: "Power now"
+# Its first row may be under the screen's edge, as the status above takes one line or two (On
+# line or On battery, charging or not): the page a little up, swiped on the header.
+- runFlow:
+    when:
+      notVisible: "Output"
+    commands:
+      - swipe:
+          start: 50%, 24%
+          end: 50%, 12%
+          duration: 800
 - assertVisible: "Output"
 - takeScreenshot: 31-ups-power
 # A long range from /history: the timeline's chips come first on the tab ("Power", like the watts
