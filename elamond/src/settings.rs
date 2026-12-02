@@ -96,7 +96,7 @@ pub struct Config {
 	/// read: what a program prints, a web service answers or a file holds.
 	#[serde(skip)]
 	pub feeds: BTreeMap<String, Feed>,
-	/// `[history]`: how long the hourly history is kept.
+	/// `[history]`: how long the hourly history is kept, and the long ranges graphs and timelines offer.
 	pub history: HistoryDef,
 	/// `[displays]`: the monitors' actions, through Hyprland, logind and DDC.
 	pub displays: DisplaysDef,
@@ -218,6 +218,19 @@ pub struct HistoryDef {
 	/// Days the hourly points are kept; `None` for all of them (`"all"`, the default).
 	#[serde(deserialize_with = "keep_days")]
 	pub keep: Option<u64>,
+	/// The long ranges graphs and timelines offer, by their names (`history::range`), as written;
+	/// `None` for the six there always were.
+	pub ranges: Option<Vec<String>>,
+}
+
+impl HistoryDef {
+	/// The long ranges a graph or a timeline offers: the settings', or `history::range::DEFAULT`.
+	pub fn ranges(&self) -> Vec<&str> {
+		match &self.ranges {
+			Some(names) => names.iter().map(String::as_str).collect(),
+			None => crate::history::range::DEFAULT.to_vec(),
+		}
+	}
 }
 
 /// `keep`: `"all"` or a number of days, as checked before.
@@ -1228,6 +1241,8 @@ pub enum Ty {
 	/// One of the words, called the first.
 	Enum(&'static str, &'static [&'static str]),
 	Format,
+	/// The name of a long range: `12h`, `7d`, `1y`, `all` (`history::range`).
+	Range,
 	List(Box<Ty>),
 	/// A table of any keys.
 	Map(Box<Ty>),
@@ -1444,7 +1459,7 @@ pub fn record(name: &str) -> Vec<Key> {
 			k("per", Ty::Int(1, 604_800)),
 			k("more", Ty::Str),
 		],
-		"history" => vec![k("keep", Ty::Any(vec![Ty::Enum("word", &["all"]), Ty::Int(30, i64::MAX)]))],
+		"history" => vec![k("keep", Ty::Any(vec![Ty::Enum("word", &["all"]), Ty::Int(30, i64::MAX)])), k("ranges", list(Ty::Range))],
 		"displays" => vec![
 			k("role", Ty::Enum("role", &ACTION_ROLES)),
 			k("every", Ty::Int(1, 60)),
@@ -1751,7 +1766,7 @@ pub fn hint(key: &str) -> &'static str {
 		"range" => "Seconds shown back from now",
 		"height" => "small, medium or large",
 		"floor" => "The least its scale goes down to",
-		"ranges" => "Offers the long history: an hour up to all of it",
+		"ranges" => "Offers the longer ranges, those the settings' [history] ranges names",
 		"items" => "Its rows: a label and a value or a text each",
 		"source" => "What it reads: a collection (table, bars) or a source (timeline)",
 		"field" => "A field of the collection's items",
@@ -1804,6 +1819,7 @@ fn describe(ty: &Ty) -> String {
 		Ty::Scalar => "a string, a number or true or false".into(),
 		Ty::Enum(what, words) => format!("a {what}: {}", words.join(", ")),
 		Ty::Format => format!("a format: {}, or a pattern like \"{{:.1}}\"", format::FORMATS.join(", ")),
+		Ty::Range => format!("a range: {}", crate::history::range::WHAT),
 		Ty::List(t) => format!("a list of {}", plural_of(t)),
 		Ty::Map(_) | Ty::IdMap(_) | Ty::Rec(_) => "a table".into(),
 		Ty::Any(ts) => ts.iter().map(describe).collect::<Vec<_>>().join(" or "),
@@ -1820,6 +1836,7 @@ fn plural_of(ty: &Ty) -> String {
 		Ty::Num => "numbers".into(),
 		Ty::Widget => "widgets".into(),
 		Ty::Enum(what, _) => format!("{what}s"),
+		Ty::Range => "ranges".into(),
 		Ty::Rec(_) => "tables".into(),
 		Ty::Ref(to) => format!("ids of {to}s"),
 		other => describe(other),
@@ -1921,6 +1938,15 @@ fn check_top(v: &Value, partial: bool, out: &mut Found) {
 			}
 		}
 	}
+	// The long ranges as a list: no more than there may be, none as long as another.
+	if let Some(Value::Array(a)) = top.get("history").and_then(|h| h.get("ranges")) {
+		let names: Vec<&str> = a.iter().map(|v| v.as_str().unwrap_or_default()).collect();
+		if a.iter().all(Value::is_string) {
+			for (i, message) in crate::history::range::mistakes(&names) {
+				out.push((i.map_or("history.ranges".into(), |i| format!("history.ranges[{i}]")), message));
+			}
+		}
+	}
 	check(&Value::Object(top), &Ty::Rec("settings"), "", partial, out);
 }
 
@@ -1977,6 +2003,12 @@ fn check(v: &Value, ty: &Ty, path: &str, partial: bool, out: &mut Found) {
 			Some(s) => out.push((path.into(), format!("no format \"{s}\"{}", did_you_mean(s, format::FORMATS)))),
 			None => wrong(out),
 		},
+		// What a name is, `check_top` says with the rest of the list.
+		Ty::Range => {
+			if !v.is_string() {
+				wrong(out);
+			}
+		}
 		Ty::List(t) => match v.as_array() {
 			Some(a) => {
 				for (i, e) in a.iter().enumerate() {
@@ -2867,6 +2899,7 @@ fn schema_of(ty: &Ty) -> Value {
 		Ty::Scalar => json!({ "type": ["string", "number", "boolean"] }),
 		Ty::Enum(_, words) => json!({ "anyOf": [{ "enum": words }, placeholder] }),
 		Ty::Format => json!({ "anyOf": [{ "enum": format::FORMATS }, { "type": "string", "pattern": "^\\{:\\.[0-6]\\}$" }] }),
+		Ty::Range => json!({ "type": "string", "pattern": crate::history::range::PATTERN }),
 		Ty::List(t) => json!({ "type": "array", "items": schema_of(t) }),
 		Ty::Map(t) => json!({ "type": "object", "additionalProperties": schema_of(t) }),
 		Ty::IdMap(t) => json!({ "type": "object", "propertyNames": { "pattern": ID_PATTERN }, "additionalProperties": schema_of(t) }),
@@ -2983,6 +3016,45 @@ mod tests {
 		assert!(e.contains("no key \"keeps\" here; did you mean keep?"), "{e}");
 		// As a drop-in over the defaults, too.
 		assert_eq!(read(&over(&[("a.toml", "[history]\nkeep = 400\n")])).unwrap().history.keep, Some(400));
+	}
+
+	#[test]
+	fn the_long_ranges_are_a_list_of_names_each_of_a_length_of_its_own() {
+		let ranges = |text: &str| read(&[("a.toml", text)]).unwrap().history;
+		// Without the key, the six there always were; with it, the names as written.
+		assert_eq!(ranges("").ranges, None);
+		assert_eq!(ranges("").ranges(), ["1h", "24h", "7d", "30d", "1y", "all"]);
+		assert_eq!(ranges("[history]\nkeep = 90\n").ranges(), ["1h", "24h", "7d", "30d", "1y", "all"]);
+		let named = ranges("[history]\nranges = [\"1h\", \"12h\", \"24h\", \"36h\", \"48h\", \"7d\", \"30d\", \"1y\", \"all\"]\n");
+		assert_eq!(named.ranges(), ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]);
+		assert_eq!(named.keep, None);
+		assert_eq!(ranges("[history]\nranges = [\"all\", \"2d\"]\n").ranges(), ["all", "2d"]);
+		assert!(ranges("[history]\nranges = []\n").ranges().is_empty());
+		// A later file's list replaces an earlier one's.
+		let both = read(&[("a.toml", "[history]\nranges = [\"12h\"]\nkeep = 60\n"), ("b.toml", "[history]\nranges = [\"36h\", \"2y\"]\n")]).unwrap().history;
+		assert_eq!((both.ranges(), both.keep), (vec!["36h", "2y"], Some(60)));
+		// What is no name, by its line and place in the list.
+		let what = crate::history::range::WHAT;
+		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = [\"1h\", \"90m\"]\n")]), format!("a.toml:2: history.ranges[1]: \"90m\" isn't a range: {what}"));
+		assert_eq!(
+			mistakes(&[("a.toml", "[history]\nranges = [\n  \"12h\",\n  \"0h\",\n  \"11y\",\n]\n")]),
+			format!("a.toml:4: history.ranges[1]: \"0h\" isn't a range: {what}\na.toml:5: history.ranges[2]: \"11y\" isn't a range: {what}")
+		);
+		// Two as long as each other, and one twice.
+		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = [\"24h\", \"7d\", \"1d\"]\n")]), "a.toml:2: history.ranges[2]: \"1d\" is as long as \"24h\": one of them is enough");
+		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = [\"all\", \"all\"]\n")]), "a.toml:2: history.ranges[1]: \"all\" is here twice");
+		// More than twelve.
+		let many: Vec<String> = (1..=13).map(|n| format!("\"{n}h\"")).collect();
+		assert_eq!(mistakes(&[("a.toml", &format!("[history]\nranges = [{}]\n", many.join(", ")))]), "a.toml:2: history.ranges: 13 ranges: 12 at most");
+		// Not a list, or not of strings.
+		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = \"12h\"\n")]), "a.toml:2: history.ranges: should be a list of ranges, not \"12h\"");
+		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = true\n")]), "a.toml:2: history.ranges: should be a list of ranges, not true");
+		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = [\"12h\", 24]\n")]), format!("a.toml:2: history.ranges[1]: should be a range: {what}, not 24"));
+		let e = mistakes(&[("a.toml", "[history]\nrange = [\"12h\"]\n")]);
+		assert!(e.contains("no key \"range\" here; did you mean ranges?"), "{e}");
+		// A widget's own `ranges` stays a switch.
+		let e = mistakes(&over(&[("a.toml", "[[dashboards.g.widgets]]\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\nranges = [\"12h\"]\n")]));
+		assert!(e.contains("ranges: should be true or false, not a list"), "{e}");
 	}
 
 	#[test]
@@ -3620,6 +3692,7 @@ label = "{item.nmae}"
 				ID_PATTERN => is_id(text),
 				"\\{" => text.contains('{'),
 				"^\\{:\\.[0-6]\\}$" => format::is_format(text) && text.starts_with('{'),
+				crate::history::range::PATTERN => crate::history::range::tests::fits_pattern(text),
 				other => panic!("a pattern the test doesn't know: {other}"),
 			};
 			if !ok {
@@ -3697,10 +3770,13 @@ label = "{item.nmae}"
 			"[sources.a]\nkind = \"http\"\nups = \"u\"\n",
 			"[sources.a]\nkind = \"nut\"\ninterval = 5\n",
 			"[sources.a]\nkind = \"file\"\nformat = \"xml\"\n",
+			"[history]\nranges = [\"90m\"]\n",
+			"[history]\nranges = \"12h\"\n",
 		] {
 			assert!(!valid(&schema, &as_json(bad), &schema), "{bad}");
 		}
 		assert!(valid(&schema, &as_json("[[dashboards.a.widgets]]\ntype = \"graph\"\nlabels = [\"a\"]\nicon = \"{item.icon}\"\n"), &schema));
+		assert!(valid(&schema, &as_json("[history]\nkeep = 90\nranges = [\"1h\", \"12h\", \"36h\", \"2y\", \"all\"]\n"), &schema));
 	}
 
 	/// docs/config.md names everything the settings take, so the reference can't fall behind them.

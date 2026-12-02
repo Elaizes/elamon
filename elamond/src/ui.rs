@@ -318,6 +318,13 @@ impl Ctx<'_> {
 		self.draws.is_none_or(|d| d.contains(kind))
 	}
 
+	/// The long ranges a graph or a timeline offers, as the settings name them (`[history] ranges`,
+	/// or the six there always were); none for an empty list.
+	fn ranges(&self) -> Option<Value> {
+		let names = self.config.history.ranges();
+		(!names.is_empty()).then(|| Value::Array(names.into_iter().map(Value::from).collect()))
+	}
+
 	/// A string with its values filled in as they are now.
 	fn fill(&self, text: &str) -> String {
 		format::fill(text, &|a, f| self.view.text(a, f))
@@ -1142,13 +1149,13 @@ impl Ctx<'_> {
 				o.opt("floor", d.floor.as_ref().map(|n| self.in_units_of(n, first)));
 				// The long history behind it, but for a small graph's.
 				if d.ranges != Some(false) && d.height.as_deref() != Some("small") {
-					o.put("ranges", Value::Array(crate::history::range::DEFAULT.iter().map(|r| Value::from(*r)).collect()));
+					o.opt("ranges", self.ranges());
 				}
 			}
 			"timeline" => {
 				o.put("range", d.range.unwrap_or(crate::consts::cadence::TIMELINE_RANGE));
 				if d.ranges != Some(false) {
-					o.put("ranges", Value::Array(crate::history::range::DEFAULT.iter().map(|r| Value::from(*r)).collect()));
+					o.opt("ranges", self.ranges());
 				}
 				// Only as the settings give it: without it, a client tells durations.
 				o.opt("legend", d.legend.clone());
@@ -1575,6 +1582,37 @@ label = "{item.label} {item.value:temp}"
 		let all = serde_json::json!(["1h", "24h", "7d", "30d", "1y", "all"]);
 		assert_eq!(ranges, [("g/medium", Some(&all)), ("g/large", Some(&all)), ("g/small", None), ("g/off", None)]);
 		assert!(settings::read_sources(&[settings::Source::new("b.toml", "[[dashboards.g.widgets]]\ntype = \"value\"\nvalue = \"cpu.usage\"\nranges = true\n")]).is_err());
+	}
+
+	/// `[history] ranges` names the long ranges of every graph and timeline that offers them, as
+	/// written; an empty list leaves none anywhere.
+	#[test]
+	fn the_long_ranges_are_those_the_settings_name() {
+		let widgets = "[profiles.default]\ndashboards = [\"g\"]\n[sources.eco]\nkind = \"nut\"\nups = \"ups\"\n[dashboards.g]\ntitle = \"G\"\n\
+			 [[dashboards.g.widgets]]\nid = \"medium\"\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\n\
+			 [[dashboards.g.widgets]]\nid = \"small\"\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\nheight = \"small\"\n\
+			 [[dashboards.g.widgets]]\nid = \"off\"\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\nranges = false\n\
+			 [[dashboards.g.widgets]]\nid = \"power\"\ntype = \"timeline\"\nsource = \"eco\"\n\
+			 [[dashboards.g.widgets]]\nid = \"plain\"\ntype = \"timeline\"\nsource = \"eco\"\nranges = false\n";
+		let ranges_with = |history: &str| {
+			let config = settings::read_sources(&[settings::Source::new("a.toml", format!("{history}{widgets}"))]).unwrap();
+			let values = crate::fixtures::values(&config);
+			let caps = Caps::all(&values.power_profiles);
+			let ui = build(&input(&config, &values, &caps, Role::Glance, "default", None));
+			let widgets = ui.doc["dashboards"][0]["widgets"].as_array().unwrap().clone();
+			widgets.iter().map(|w| (w["id"].as_str().unwrap().to_string(), w.get("ranges").cloned())).collect::<Vec<_>>()
+		};
+		let each = |list: Option<Value>| {
+			[("g/medium", true), ("g/small", false), ("g/off", false), ("g/power", true), ("g/plain", false)].map(|(id, has)| (id.to_string(), list.clone().filter(|_| has))).to_vec()
+		};
+		// Without the key, the six there always were.
+		assert_eq!(ranges_with(""), each(Some(serde_json::json!(["1h", "24h", "7d", "30d", "1y", "all"]))));
+		assert_eq!(ranges_with("[history]\nkeep = 400\n"), each(Some(serde_json::json!(["1h", "24h", "7d", "30d", "1y", "all"]))));
+		// As written, in the settings' order.
+		assert_eq!(ranges_with("[history]\nranges = [\"1h\", \"12h\", \"36h\", \"48h\"]\n"), each(Some(serde_json::json!(["1h", "12h", "36h", "48h"]))));
+		assert_eq!(ranges_with("[history]\nranges = [\"all\", \"2d\", \"90d\"]\n"), each(Some(serde_json::json!(["all", "2d", "90d"]))));
+		// None named: none offered, as with `ranges = false` on every widget.
+		assert_eq!(ranges_with("[history]\nranges = []\n"), each(None));
 	}
 
 	/// The journal: for monitor and up, as the client draws it or as a word that the app needs

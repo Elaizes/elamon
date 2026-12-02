@@ -1322,3 +1322,22 @@ fn displays_whole() {
 	assert!(monitor.actions.iter().all(|s| s.kind != "display"));
 	assert!(monitor.dashboard("tiles").is_none_or(|d| d.all_widgets().iter().all(|w| w.kind != "toggle" && w.kind != "button")));
 }
+
+// ---- 0.11.6: the long ranges the settings name -------------------------------------------------
+
+/// What the service builds of 0.11.6/ui-ranges.toml with the fixture station is 0.11.6/ui-ranges.json:
+/// `ranges` as `[history] ranges` names them, on the graph and the timeline that offer them alone.
+#[test]
+fn ui_ranges_whole() {
+	let config = crate::settings::read_sources(&[crate::settings::Source::new("ui-ranges.toml", include_str!("../fixtures/0.11.6/ui-ranges.toml"))]).unwrap();
+	let ui = ui_with_station(&config);
+	check_compact("0.11.6/ui-ranges", &ui.doc);
+	let named = serde_json::json!(["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]);
+	let ranges = |id: &str| widget_of(&ui.doc, id).unwrap().get("ranges").cloned();
+	assert_eq!([ranges("power/watts"), ranges("power/power")], [Some(named.clone()), Some(named)]);
+	assert_eq!([ranges("power/tile"), ranges("power/live"), ranges("power/day")], [None, None, None]);
+	// Each of them is a range the history answers.
+	for name in config.history.ranges() {
+		assert!(crate::history::api::plan(name).is_some(), "{name}");
+	}
+}

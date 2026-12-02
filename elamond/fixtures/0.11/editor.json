@@ -1096,7 +1096,7 @@
           "kind": "bool",
           "key": "ranges",
           "label": "Longer ranges",
-          "hint": "Offers the long history: an hour up to all of it"
+          "hint": "Offers the longer ranges, those the settings' [history] ranges names"
         }
       ],
       "example": {
@@ -1587,7 +1587,7 @@
           "kind": "bool",
           "key": "ranges",
           "label": "Longer ranges",
-          "hint": "Offers the long history: an hour up to all of it"
+          "hint": "Offers the longer ranges, those the settings' [history] ranges names"
         },
         {
           "kind": "enum",

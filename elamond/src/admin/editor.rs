@@ -488,7 +488,7 @@ fn ty_json(ty: &Ty) -> Map<String, Value> {
 		o.insert("kind".into(), json!(k));
 	};
 	match ty {
-		Ty::Str => kind("string"),
+		Ty::Str | Ty::Range => kind("string"),
 		Ty::Text => kind("text"),
 		Ty::Id => kind("id"),
 		Ty::Address => kind("address"),
