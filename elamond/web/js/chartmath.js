@@ -41,6 +41,66 @@ export function firstVisibleIndex(times, tStart) {
 	return lo;
 }
 
+/** The last point to draw up to `tEnd`: the first one at or after it, so the line leaves through the edge, else the last; -1 for none. @param {number[]} times @param {number} tEnd */
+export function lastVisibleIndex(times, tEnd) {
+	if (times.length === 0) return -1;
+	let lo = 0;
+	let hi = times.length - 1;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (times[mid] >= tEnd) hi = mid;
+		else lo = mid + 1;
+	}
+	return lo;
+}
+
+// ---- zoom --------------------------------------------------------------------------------------
+
+/**
+ * @typedef {[number, number]} ZoomWindow
+ * A chart's or a timeline's zoom: the part of the range shown it shows, its start and end as shares
+ * of that range; [0, 1] for all of it. On a live chart it goes on with the range, and so with the
+ * data. The app's ChartMath.kt works it out the same: fixtures/zoom.json holds the cases of both.
+ */
+
+/** The narrowest a zoom shows: a fiftieth of the range. */
+export const ZOOM_LEAST = 1 / 50;
+/** A zoom this wide or wider is all of the range: none. */
+export const ZOOM_WHOLE = 0.999;
+
+/**
+ * The window after the moment under `from` (a share of the chart's width from its left) is brought
+ * to `to` and the window made `factor` times narrower: a pinch, a double click or tap (2), a wheel,
+ * a pan (1). Never narrower than ZOOM_LEAST nor out of the range; nearly all of it is all of it.
+ * @param {ZoomWindow} win @param {number} from @param {number} to @param {number} factor @returns {ZoomWindow}
+ */
+export function zoomMoved(win, from, to, factor) {
+	if (!(factor > 0) || !Number.isFinite(from) || !Number.isFinite(to)) return win;
+	const span = win[1] - win[0];
+	const next = Math.min(Math.max(span / factor, ZOOM_LEAST), 1);
+	if (next >= ZOOM_WHOLE) return [0, 1];
+	const at = win[0] + from * span;
+	const start = Math.min(Math.max(at - to * next, 0), 1 - next);
+	return [start, Math.min(start + next, 1)];
+}
+
+/** The window showing alone the part of the chart from `a` to `b` (shares of its width, either way round): a mouse's selection. @param {ZoomWindow} win @param {number} a @param {number} b @returns {ZoomWindow} */
+export function zoomSelected(win, a, b) {
+	const lo = Math.min(Math.max(Math.min(a, b), 0), 1);
+	const hi = Math.min(Math.max(Math.max(a, b), 0), 1);
+	return zoomMoved(win, (lo + hi) / 2, 0.5, 1 / (hi - lo));
+}
+
+/** The moments (Unix ms, whole) a window shows of a range from `start` to `end`. @param {ZoomWindow} win @param {number} start @param {number} end @returns {ZoomWindow} */
+export function zoomShown(win, start, end) {
+	return [Math.round(start + win[0] * (end - start)), Math.round(start + win[1] * (end - start))];
+}
+
+/** Whether a window shows less than all of the range. @param {ZoomWindow} win */
+export function isZoomed(win) {
+	return win[0] > 0 || win[1] < 1;
+}
+
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
 
 /** 1, 2, 2.5, 5, 10… so the scale label reads as a round number. @param {number} v */

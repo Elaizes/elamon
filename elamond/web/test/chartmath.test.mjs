@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chartX, timeAtX, nearestIndex, firstVisibleIndex, niceCeiling, niceBinary, chartScale, chartRange, timeTicks, axisLabels, tooltipLeft } from '../js/chartmath.js';
+import {
+	chartX, timeAtX, nearestIndex, firstVisibleIndex, lastVisibleIndex, niceCeiling, niceBinary, chartScale, chartRange, timeTicks, axisLabels, tooltipLeft,
+	ZOOM_LEAST, ZOOM_WHOLE, zoomMoved, zoomSelected, zoomShown, isZoomed,
+} from '../js/chartmath.js';
 
 test('moments and x', () => {
 	assert.equal(chartX(100, 100, 50, 200), 200);
@@ -65,6 +68,31 @@ test('axis labels that would touch are left out', () => {
 	assert.deepEqual(axisLabels([10, 20, 100], [30, 30, 30], 200, 4), [[0, 0], [2, 85]]);
 	assert.equal(tooltipLeft(5, 40, 200), 0);
 	assert.equal(tooltipLeft(199, 40, 200), 160);
+});
+
+test('zoom: moved, selected, shown and the points drawn, as the app has them (fixtures/zoom.json)', () => {
+	const fx = JSON.parse(readFileSync(new URL('../../fixtures/zoom.json', import.meta.url), 'utf8'));
+	assert.equal(ZOOM_LEAST, fx.least);
+	assert.equal(ZOOM_WHOLE, fx.whole);
+	const near = (got, want, what) => {
+		assert.equal(got.length, 2, what);
+		for (let i = 0; i < 2; i++) assert.ok(Math.abs(got[i] - want[i]) <= 1e-9, `${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+	};
+	for (const c of fx.moved) near(zoomMoved(c.window, c.from, c.to, c.factor), c.gives, `moved ${JSON.stringify(c)}`);
+	for (const c of fx.selected) near(zoomSelected(c.window, c.a, c.b), c.gives, `selected ${JSON.stringify(c)}`);
+	for (const c of fx.shown) assert.deepEqual(zoomShown(c.window, c.start, c.end), c.gives, `shown ${JSON.stringify(c)}`);
+	for (const c of fx.visible) {
+		assert.equal(firstVisibleIndex(c.times, c.start), c.first, `first ${JSON.stringify(c)}`);
+		assert.equal(lastVisibleIndex(c.times, c.end), c.last, `last ${JSON.stringify(c)}`);
+	}
+	// What the fixture's numbers leave out: no number at all, and whether it is zoomed.
+	assert.deepEqual(zoomMoved([0.25, 0.75], NaN, 0.5, 2), [0.25, 0.75]);
+	assert.deepEqual(zoomMoved([0.25, 0.75], 0.5, Infinity, 2), [0.25, 0.75]);
+	assert.deepEqual(zoomMoved([0.25, 0.75], 0.5, 0.5, NaN), [0.25, 0.75]);
+	assert.equal(isZoomed([0, 1]), false);
+	assert.equal(isZoomed(zoomMoved([0, 1], 0.5, 0.5, 2)), true);
+	assert.equal(isZoomed(zoomMoved([0.4, 0.6], 0.5, 0.5, 0.1)), false);
+	assert.equal(isZoomed(zoomMoved([0, 1], 0.5, 0.2, 1)), false);
 });
 
 test('a chart from its bottom to its top, as the app has it (fixtures/chart-range.json)', () => {
