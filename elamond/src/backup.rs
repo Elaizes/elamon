@@ -887,7 +887,7 @@ mod tests {
 		fs::write(&store_like, "port = 1\n").unwrap();
 		let linked = store::Place { dir: to.join("cfg2"), named: None };
 		fs::create_dir_all(&linked.dir).unwrap();
-		std::os::unix::fs::symlink(&store_like, &linked.main()).unwrap();
+		std::os::unix::fs::symlink(&store_like, linked.main()).unwrap();
 		let r = restore_into(&c, &to.join("data"), Some(&linked)).unwrap();
 		assert!(r.settings_skipped[0].contains("a link"), "{:?}", r.settings_skipped);
 		assert_eq!(fs::read_to_string(&store_like).unwrap(), "port = 1\n");
