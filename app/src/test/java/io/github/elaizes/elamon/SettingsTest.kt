@@ -9,7 +9,6 @@ import io.github.elaizes.elamon.data.Machine
 import io.github.elaizes.elamon.data.Profile
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
-import io.github.elaizes.elamon.data.UnlockProfile
 
 /** How the app looks and behaves, from the computers' profiles; and the settings 0.5 kept, as one. */
 class SettingsTest {
@@ -29,30 +28,18 @@ class SettingsTest {
 		assertEquals(true, p.pureBlack)
 		assertEquals(false, p.dynamicColor)
 		assertEquals(true, p.blur)
-		assertEquals(UnlockGrace.OneMinute, p.unlockGrace)
-		assertEquals(setOf(Guarded.Power, Guarded.Processes, Guarded.Actions, Guarded.Units), p.unlockFor)
-		assertEquals(1000, p.intervalMs)
 	}
 
 	@Test
 	fun whatAProfileSays() {
 		val p = Prefs.of(
 			Profile(
-				theme = "light", animations = false, intervalMs = 100, fahrenheit = true, networkBits = true, confirmActions = false,
-				unlock = UnlockProfile(listOf("media", "profile", "lights"), "5m"),
+				theme = "light", animations = false,
 				android = AndroidProfile(dynamicColor = false, blur = false, haptics = false, keepScreenOn = true),
 			),
 		)
 		assertEquals(ThemeMode.Light, p.theme)
 		assertEquals(false, p.animations)
-		// Never faster than a client may ask.
-		assertEquals(Intervals.MIN_MS, p.intervalMs)
-		assertEquals(true, p.fahrenheit)
-		assertEquals(true, p.networkBits)
-		assertEquals(false, p.confirmActions)
-		// A kind a newer service names is left out.
-		assertEquals(setOf(Guarded.Media, Guarded.Profile), p.unlockFor)
-		assertEquals(UnlockGrace.FiveMinutes, p.unlockGrace)
 		assertEquals(false, p.dynamicColor)
 		assertEquals(false, p.blur)
 		assertEquals(false, p.haptics)
@@ -80,7 +67,7 @@ class SettingsTest {
 	fun thePhonesOwnThemeOverTheProfiles() {
 		val a = Machine("a".repeat(32), "deskpc", listOf("192.0.2.1"), 47823, "f")
 		val b = Machine("b".repeat(32), "laptop", listOf("192.0.2.2"), 47823, "f")
-		val light = Profile(theme = "light", pureBlack = false, animations = false, intervalMs = 5000, confirmActions = false, android = AndroidProfile(dynamicColor = true))
+		val light = Profile(theme = "light", pureBlack = false, animations = false, android = AndroidProfile(dynamicColor = true))
 		val profiles = mapOf(a.id to light, b.id to Profile(theme = "system", pureBlack = true, android = AndroidProfile(dynamicColor = false)))
 		val own = OwnTheme(ThemeMode.Dark, pureBlack = true, dynamicColor = false)
 		// Off: the profile's, as before.

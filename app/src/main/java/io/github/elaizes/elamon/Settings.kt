@@ -43,25 +43,13 @@ data class Prefs(
 	 * reconnecting note coming and going. Off, each is at once as it ends; a spinner still turns.
 	 */
 	val animations: Boolean = true,
-	val intervalMs: Int = Intervals.DEFAULT_MS,
 	val keepScreenOn: Boolean = false,
-	/** Ask before actions that ask; the service has applied it to each action's `confirm` already. */
-	val confirmActions: Boolean = true,
-	/** Kinds of action the phone is unlocked for first; the service has applied it to each action's `unlock` already. */
-	val unlockFor: Set<Guarded> = DEFAULT_UNLOCK,
-	/** How long an unlock covers later actions of its kind or a lesser one. */
-	val unlockGrace: UnlockGrace = UnlockGrace.EveryTime,
 	val haptics: Boolean = true,
-	/** Temperatures in °F and network rates in bits: the service sends them so; shown in the settings only. */
-	val fahrenheit: Boolean = false,
-	val networkBits: Boolean = false,
 ) {
 	val blurAvailable: Boolean get() = Build.VERSION.SDK_INT >= 31
 	val useBlur: Boolean get() = blur && blurAvailable
 
 	companion object {
-		val DEFAULT_UNLOCK = setOf(Guarded.Power, Guarded.Nut, Guarded.Processes, Guarded.Actions, Guarded.Units)
-
 		/** [p], the profile a computer gives this phone, as the app takes it. */
 		fun of(p: Profile): Prefs = Prefs(
 			theme = ThemeMode.of(p.theme),
@@ -69,14 +57,8 @@ data class Prefs(
 			dynamicColor = p.android.dynamicColor,
 			blur = p.android.blur,
 			animations = p.animations,
-			intervalMs = p.intervalMs.coerceIn(Intervals.MIN_MS, Intervals.MAX_MS),
 			keepScreenOn = p.android.keepScreenOn,
-			confirmActions = p.confirmActions,
-			unlockFor = p.unlock.kinds.mapNotNull { k -> Guarded.entries.find { it.key == k } }.toSet(),
-			unlockGrace = UnlockGrace.of(p.unlock.grace),
 			haptics = p.android.haptics,
-			fahrenheit = p.fahrenheit,
-			networkBits = p.networkBits,
 		)
 	}
 }
@@ -135,7 +117,6 @@ fun Prefs.with(own: OwnTheme?): Prefs = own?.let { copy(theme = it.theme, pureBl
 /** How often to ask for readings, in milliseconds. */
 object Intervals {
 	const val DEFAULT_MS = 1000
-	const val MIN_MS = 250
 	const val MAX_MS = 60_000
 
 	/** How often readings really come: the service never sends faster than it reads. */
