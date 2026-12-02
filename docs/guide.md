@@ -387,7 +387,8 @@ outlet, and its switches and settings ([section 7](#7-upses-and-power-stations))
 Charts are full the moment you open a computer, because the service keeps the last ten minutes
 (`history_minutes`), and they reach back past a restart of the service. Where the phone was away
 or its screen was off, the line has a gap. A medium or large chart also offers longer ranges,
-from 1 hour to all of it ([below](#graphs-that-reach-back-the-long-history)).
+from 1 hour to all of it, or those the settings name
+([below](#graphs-that-reach-back-the-long-history)).
 
 **Zooming.** A medium or large chart, and a timeline, can be brought closer. With two fingers:
 pinch to zoom in around the point between them, move both to slide along it. A double tap zooms

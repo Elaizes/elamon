@@ -205,7 +205,7 @@ The default is what a key left out is; the starter file writes most of them out.
 | `dashboards` | table of [dashboards](#dashboards) | | |
 | `templates` | table of [templates](#templates) | | |
 | `sources` | table of [sources](#sources) | | UPSes and power stations; what commands print, web services answer and files hold |
-| `history` | [table](#the-long-history) | | how long the hourly history is kept |
+| `history` | [table](#the-long-history) | | how long the hourly history is kept, and the long ranges graphs and timelines offer |
 | `displays` | [table](#monitors) | | the monitors' actions under Hyprland |
 | `events` | [table](#events-and-notifications) | events.toml's | how events are kept and shown, `elamond notify`, and what a rule or a target leaves out |
 | `rules` | table of [rules](#rules) | | what makes an event |
