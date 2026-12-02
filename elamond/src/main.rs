@@ -939,6 +939,10 @@ fn pair(args: &[String]) -> Result<(), String> {
 	}
 	let code = format!("{} {}", &pairing.code[..3], &pairing.code[3..]);
 	println!();
+	// Asked for the page's code, given the app's: said why (G183).
+	if web && !config.web.page {
+		println!("  The web page is off ([web] page = false): what follows is for the app.");
+	}
 	if web && page.is_some() {
 		println!("  Scan the code with a phone's camera to open this computer's page, or open it in a browser");
 		println!("  and enter:");
