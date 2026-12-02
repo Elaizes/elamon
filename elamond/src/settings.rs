@@ -868,7 +868,7 @@ impl Config {
 		if let Some(p) = self.station_param(action) {
 			return Some(vec![(p.to_string(), "station")]);
 		}
-		Some(actions::built_in_param_kinds(action)?.into_iter().map(|(p, k)| (p.to_string(), k)).collect())
+		actions::built_in_param_kinds(action, self)
 	}
 
 	/// The dashboard `id` names: one of the settings', or one `for_each` makes (`gpu.nvidia`).

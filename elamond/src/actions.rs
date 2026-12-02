@@ -167,17 +167,9 @@ fn built_in_params(id: &str, config: &Config, caps: &Caps) -> Vec<Param> {
 
 /// The kinds of a built-in action's parameters, by id, whatever the computer: what the settings
 /// are checked against.
-pub fn built_in_param_kinds(id: &str) -> Option<Vec<(&'static str, &'static str)>> {
+pub fn built_in_param_kinds(id: &str, config: &Config) -> Option<Vec<(String, &'static str)>> {
 	BUILT_IN.iter().find(|b| b.0 == id)?;
-	Some(match id {
-		"profile.set" => vec![("profile", "choice")],
-		"process.signal" => vec![("pid", "integer"), ("signal", "choice"), ("start", "integer")],
-		"unit.start" | "unit.stop" | "unit.restart" => vec![("link", "choice")],
-		"media.play_pause" | "media.next" | "media.previous" => vec![("player", "string")],
-		"media.seek" => vec![("player", "string"), ("position", "number")],
-		"volume.set" => vec![("level", "range"), ("muted", "bool")],
-		_ => Vec::new(),
-	})
+	Some(built_in_params(id, config, &Caps::default()).into_iter().map(|p| (p.id, p.kind.name())).collect())
 }
 
 /// Whether the computer can do a built-in action.
