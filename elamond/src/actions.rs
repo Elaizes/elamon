@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::access::Role;
 use crate::bus::PowerCaps;
+use crate::format;
 use crate::settings::{self, Config};
 
 /// What kind of thing an action does: what a profile's `unlock.for` names, in the order an unlock
@@ -272,20 +273,36 @@ pub fn param_takes(p: &Param, v: &Value) -> bool {
 
 /// A value `p` takes, as a command is given it: a range's number in the range's own terms, so
 /// `-0` is `0` (never an argument that starts with `-` where the range has no negatives) and `1e2`
-/// of a range of whole numbers is `100`, not `100.0`.
+/// of a range of whole numbers is `100`, not `100.0`; one of a range of fractions on its step from
+/// the start, with no more decimals than the step and the start have: `0.1 + 0.2` is `0.3` (G160).
 fn as_taken(p: &Param, v: &Value) -> Value {
 	match (&p.kind, v) {
 		(ParamKind::Range { min, step, .. }, Value::Number(n)) => {
 			let x = n.as_f64().unwrap_or(0.0);
 			if min.is_i64() && step.is_i64() {
-				Value::from(x.round() as i64)
-			} else if x == 0.0 {
-				Value::from(0.0)
-			} else {
-				v.clone()
+				return Value::from(x.round() as i64);
+			}
+			let (lo, st) = (min.as_f64().unwrap_or(0.0), step.as_f64().unwrap_or(1.0));
+			let on = if st > 0.0 { lo + ((x - lo) / st).round() * st } else { x };
+			let y = format::round(on, decimals(min).max(decimals(step)));
+			match y {
+				0.0 => Value::from(0.0),
+				// A whole number given as one stays one: `1`, not `1.0`.
+				_ if y.fract() == 0.0 && !n.is_f64() => Value::from(y as i64),
+				_ => serde_json::Number::from_f64(y).map_or_else(|| v.clone(), Value::Number),
 			}
 		}
 		_ => v.clone(),
+	}
+}
+
+/// The decimals a number of the settings is written with: `0.25` two, `5` none.
+fn decimals(n: &serde_json::Number) -> usize {
+	let s = n.to_string();
+	match s.split_once('.') {
+		_ if s.contains(['e', 'E']) => 6,
+		Some((_, f)) => f.len(),
+		None => 0,
 	}
 }
 
@@ -427,7 +444,8 @@ mod tests {
 		for body in [r#"{"speed": 5.0000000001}"#, r#"{"speed": -5}"#, r#"{"speed": 2.5}"#] {
 			assert_eq!(run("fan", body), Err("speed".into()), "{body}");
 		}
-		for (body, arg) in [(r#"{"by": -0.0}"#, "0.0"), (r#"{"by": -0.5}"#, "-0.5"), (r#"{"by": 1}"#, "1"), ("{}", "0.0")] {
+		// On its step, as written in the settings (G160).
+		for (body, arg) in [(r#"{"by": -0.0}"#, "0.0"), (r#"{"by": -0.5}"#, "-0.5"), (r#"{"by": 1}"#, "1"), ("{}", "0.0"), (r#"{"by": 1e-7}"#, "0.0"), (r#"{"by": 0.5000000001}"#, "0.5"), (r#"{"by": -0.49999999999}"#, "-0.5")] {
 			assert_eq!(run("tilt", body), Ok(vec!["tilt".to_string(), arg.to_string()]), "{body}");
 		}
 	}
