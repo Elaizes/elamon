@@ -57,7 +57,6 @@ class ProtocolContractTest {
 		"0.7/history-timeline" to TimelineHistory.serializer(),
 		"0.7/action-request-typed" to ActionRequest.serializer(),
 		// And what 0.8 adds.
-		"0.8/hello" to Hello.serializer(),
 		"0.8/ui-sources" to UiDoc.serializer(),
 		"0.8/stream-sources" to StreamLine.serializer(),
 		"0.8/stream-log-next" to StreamLine.serializer(),
@@ -158,7 +157,6 @@ class ProtocolContractTest {
 	 */
 	private val alsoSent = mapOf(
 		"hello" to listOf("0.11/hello"),
-		"0.8/hello" to listOf("0.11/hello"),
 		"ui" to listOf("0.7/ui-ups", "0.8/ui-sources", "0.8.1/ui-legend", "0.9/ui-events", "0.10/ui-displays"),
 		"stream-data" to listOf("0.7/stream-ups", "0.8/stream-sources", "0.8/stream-log-next", "0.9/stream-events", "0.10/stream-displays", "0.10/snapshot-widget"),
 		"action-request" to listOf("0.7/action-request-typed", "0.10/action-display-typed"),
@@ -625,7 +623,7 @@ class ProtocolContractTest {
 		// Every type of it the app draws, the log among them: the service sends it as it is.
 		val types = ui.dashboards.flatMap { allWidgets(it.widgets) }.map { it.type }.toSet()
 		assertTrue("log" in types && types.all { it in WIDGET_TYPES }, "types the app doesn't draw: ${types - WIDGET_TYPES.toSet()}")
-		assertEquals(3, ProtocolJson.decodeFromJsonElement(Hello.serializer(), fixture("0.8/hello")).widgets)
+		assertEquals(3, ProtocolJson.decodeFromJsonElement(Hello.serializer(), fixture("hello")).widgets)
 	}
 
 	@Test
@@ -752,7 +750,7 @@ class ProtocolContractTest {
 		assertEquals("0.11.4", hello.version)
 		assertEquals(64, hello.fingerprint!!.length)
 		// Before 0.11, none.
-		assertNull(ProtocolJson.decodeFromJsonElement(Hello.serializer(), fixture("0.8/hello")).fingerprint)
+		assertNull(ProtocolJson.decodeFromJsonElement(Hello.serializer(), fixture("hello")).fingerprint)
 	}
 
 	@Test
