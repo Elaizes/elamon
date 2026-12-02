@@ -719,3 +719,20 @@ fn a_trouble_the_source_s_status_still_shows_at_a_start_goes_on() {
 	assert_eq!(told(&tick(&mut e, 5060, &[heard("battery.low.cleared", 5060)]))[0].2, "eco: the battery is no longer low");
 	std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_clock_set_back_holds_a_wait_no_longer_than_its_own_length() {
+	// G156: a trouble seen at 10 000 s, then the clock set back to 1 000 s: `for` counted from
+	// 10 000 s held it nine thousand seconds more; `again`, the same.
+	let dir = scratch("clock-back");
+	let c = config("[rules.disk]\nfor = 60\nclear = 0\nagain = 600\n");
+	let mut e = Engine::load(&dir);
+	let tick = |e: &mut Engine, secs: u64, p: f64| e.tick(&c, &at(secs, &disk(p)), &[], "desk", None).len();
+	assert_eq!(tick(&mut e, 10_000, 95.0), 0);
+	assert_eq!([tick(&mut e, 1_000, 95.0), tick(&mut e, 1_060, 95.0)], [0, 1]);
+	// Calm, then the clock set back again: the next trouble is held `again` from now at most.
+	assert_eq!(tick(&mut e, 1_070, 50.0), 1);
+	assert_eq!([tick(&mut e, 500, 95.0), tick(&mut e, 560, 95.0), tick(&mut e, 570, 50.0)], [0, 0, 0]);
+	assert_eq!([tick(&mut e, 1_200, 95.0), tick(&mut e, 1_260, 95.0)], [0, 1]);
+	std::fs::remove_dir_all(dir).unwrap();
+}

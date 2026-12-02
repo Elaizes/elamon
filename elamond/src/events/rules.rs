@@ -63,6 +63,14 @@ struct Saved {
 	states: BTreeMap<String, St>,
 }
 
+/// When a wait began, `now` if it hasn't: never later than now, so a clock set back by hours holds
+/// a `for` or a `clear_for` no longer than its own length (G156).
+fn since(at: &mut Option<u64>, now: u64) -> u64 {
+	let t = at.get_or_insert(now);
+	*t = (*t).min(now);
+	*t
+}
+
 /// What a condition comes to with a reading.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Truth {
@@ -233,6 +241,8 @@ impl Engine {
 	/// The trouble of `key` begins at `t`; whether it is an event (not within `again` of the last).
 	fn begin(&mut self, key: &str, t: u64, again: u64) -> bool {
 		let st = self.saved.states.entry(key.to_string()).or_default();
+		// The last one is never later than now: the clock set back would hold `again` the jump longer.
+		st.last = st.last.min(t);
 		st.silent = st.last > 0 && t.saturating_sub(st.last) < again * 1000;
 		st.fired = true;
 		st.since = t;
@@ -300,12 +310,12 @@ impl Engine {
 			let mut st = self.saved.states.get(&key).cloned().unwrap_or_default();
 			let turn = match (st.fired, truth) {
 				(_, Truth::Missing) => None,
-				(false, Truth::Bad) => (now.saturating_sub(*st.pending.get_or_insert(now)) >= rule.hold * 1000).then_some(Phase::Start),
+				(false, Truth::Bad) => (now.saturating_sub(since(&mut st.pending, now)) >= rule.hold * 1000).then_some(Phase::Start),
 				(false, _) => {
 					st.pending = None;
 					None
 				}
-				(true, Truth::Good) => (now.saturating_sub(*st.clearing.get_or_insert(now)) >= rule.clear_for * 1000).then_some(Phase::End),
+				(true, Truth::Good) => (now.saturating_sub(since(&mut st.clearing, now)) >= rule.clear_for * 1000).then_some(Phase::End),
 				(true, _) => {
 					st.clearing = None;
 					None
@@ -362,6 +372,7 @@ impl Engine {
 			// Without `ends`, each of its codes stands alone.
 			if begins && rule.ends.is_empty() {
 				let st = self.saved.states.entry(key).or_default();
+				st.last = st.last.min(h.t);
 				if st.last == 0 || h.t.saturating_sub(st.last) >= rule.again * 1000 {
 					st.last = h.t;
 					self.dirty = true;
@@ -398,7 +409,7 @@ impl Engine {
 			.states
 			.iter()
 			.filter(|(k, st)| k.strip_prefix(id).is_some_and(|rest| rest.starts_with('/')) && !st.fired)
-			.filter_map(|(k, st)| st.pending.filter(|p| now.saturating_sub(*p) >= rule.hold * 1000).map(|p| (k.clone(), p, st.said.clone())))
+			.filter_map(|(k, st)| st.pending.map(|p| p.min(now)).filter(|p| now.saturating_sub(*p) >= rule.hold * 1000).map(|p| (k.clone(), p, st.said.clone())))
 			.collect();
 		for (key, since, said) in due {
 			let source = key.split_once('/').map_or("", |(_, s)| s).to_string();

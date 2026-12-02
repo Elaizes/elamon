@@ -328,19 +328,22 @@ impl Events {
 	}
 
 	/// What `elamond notify` left since the last look, as events, as `[events.notify]` takes them.
-	pub fn take_notified(&self, config: &Config, window: &mut VecDeque<u64>) {
+	///
+	/// `window` holds when the last ones were taken, by the monotonic clock: one set back doesn't
+	/// keep the window from passing (G156).
+	pub fn take_notified(&self, config: &Config, window: &mut VecDeque<std::time::Instant>) {
 		let now = crate::activity::now_ms();
 		let def = &config.events.notify;
 		let mut dropped = 0;
 		for n in take_spool(&self.dir) {
-			while window.front().is_some_and(|t| now.saturating_sub(*t) >= def.per * 1000) {
+			while window.front().is_some_and(|t| t.elapsed() >= std::time::Duration::from_secs(def.per)) {
 				window.pop_front();
 			}
 			if window.len() >= def.burst as usize {
 				dropped += 1;
 				continue;
 			}
-			window.push_back(now);
+			window.push_back(std::time::Instant::now());
 			let level = n.level.unwrap_or(def.level);
 			let text = clean(&n.text, def.length);
 			// When the service took it: events stay in the order they were kept in.
