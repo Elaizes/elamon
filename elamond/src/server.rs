@@ -1029,6 +1029,9 @@ fn judge(dir: &std::path::Path, place: &store::Place, code: &str, name: &str, pr
 				offer,
 				take: None,
 			});
+			// Good while the phone waits for the answer, even past the code's own time: else the
+			// page that made it stops showing the request it is to answer (G141).
+			pending.expires = pending.expires.max(store::now() + timeout::PAIR_APPROVAL_SECS + 10);
 			if let Err(e) = store::save_pairing(dir, &pending) {
 				eprintln!("pairing: can't save the request of \"{name}\" from {ip}: {e}");
 				return Judged::Unsaved;
@@ -1106,12 +1109,19 @@ async fn pair(
 		store::sanitize_name(&req.device)
 	};
 	// Without a pending code there's nothing to judge; the lock isn't taken for it, nor held
-	// while anyone waits, so one attempt can't hold up the others.
+	// while anyone waits for an answer at `elamond pair`, so one attempt can't hold up the others.
+	// A code that needs no answer is held until its phone is written and the code gone: else two
+	// phones giving it at once would both be let in by it (G140).
+	let mut lock = None;
 	let judged = if store::load_pairing(&hub.dir).is_none() {
 		Judged::Nothing
 	} else {
-		let _guard = hub.pair_lock.lock().await;
-		judge(&hub.dir, &hub.place, &code, &name, req.previous.as_ref(), ip)
+		let guard = hub.pair_lock.lock().await;
+		let judged = judge(&hub.dir, &hub.place, &code, &name, req.previous.as_ref(), ip);
+		if matches!(judged, Judged::Right { ask: None, .. }) {
+			lock = Some(guard);
+		}
+		judged
 	};
 	let (code, role, profile, ask, same) = match judged {
 		Judged::Nothing => {
@@ -1142,7 +1152,8 @@ async fn pair(
 	// The phone is added before the code is withdrawn: `elamond pair` takes a code gone with
 	// no new phone for one used up by wrong attempts. Its table in phones.toml is made under the
 	// same lock, and the entry it replaces goes in the same write.
-	let (dir, place, device) = (hub.dir.clone(), hub.place.clone(), name.clone());
+	// The code goes in the same task, so it goes even if this request is gone by then (G140).
+	let (dir, place, device, spent) = (hub.dir.clone(), hub.place.clone(), name.clone(), code.clone());
 	let previous = req.previous.filter(|_| same).map(|p| (p.client_id, p.token));
 	let added = tokio::task::spawn_blocking(move || {
 		let mut notes = Vec::new();
@@ -1151,13 +1162,14 @@ async fn pair(
 			notes = n;
 			given
 		});
+		store::clear_pairing_code(&dir, &spent);
 		added.map(|a| (a, notes))
 	})
 	.await
 	.unwrap_or_else(|e| Err(store::NotAdded::Io(std::io::Error::other(e))));
+	drop(lock);
 	match added {
 		Ok((store::Added { client, token, replaced }, notes)) => {
-			store::clear_pairing_code(&hub.dir, &code);
 			hub.reload_now();
 			let profile = answered_profile(&hub, &client);
 			eprintln!("pairing: added \"{}\" ({}) as {} with the profile {profile} from {ip}", client.name, client.id, client.role.as_str());
@@ -1182,7 +1194,6 @@ async fn pair(
 			res
 		}
 		Err(e) => {
-			store::clear_pairing_code(&hub.dir, &code);
 			eprintln!("pairing: \"{name}\" from {ip} not added: {e}");
 			error(if matches!(e, store::NotAdded::Full) { ErrorCode::TooManyPhones } else { ErrorCode::Storage })
 		}
@@ -3167,6 +3178,43 @@ dashboards = ["overview", "control"]
 			}
 		};
 		tokio::time::timeout(Duration::from_secs(5), wait).await.expect("the phone's request in time")
+	}
+
+	#[tokio::test]
+	async fn a_code_that_asks_no_one_lets_one_phone_in() {
+		// G140: `elamond pair --yes`: two phones with the right code at once were both let in by it.
+		let (hub, _tx) = hub(false);
+		let before = store::load_clients_in(&hub.dir).unwrap().len();
+		let p = store::new_pairing(&hub.dir, Role::Monitor, None, false).unwrap();
+		let both: Vec<_> = (0..4).map(|i| pair_from(&hub, &p.code, &format!("Phone {i}"))).collect();
+		let mut ok = 0;
+		for h in both {
+			let (status, v) = h.await.unwrap();
+			match status {
+				StatusCode::OK => ok += 1,
+				_ => assert_eq!(v["error"], "no_pairing", "{status} {v}"),
+			}
+		}
+		assert_eq!((ok, store::load_clients_in(&hub.dir).unwrap().len()), (1, before + 1));
+		assert!(store::read_pairing(&hub.dir).is_none());
+		remove_test_dir(&hub.dir);
+	}
+
+	#[tokio::test]
+	async fn a_code_waiting_for_its_answer_stays_good_meanwhile() {
+		// G141: a code given near its end still shows its request while the phone waits for the
+		// answer (the page reads it by `load_pairing`, which hides a code past its time).
+		let (hub, _tx) = hub(false);
+		let _held = store::hold_pairing(&hub.dir, Duration::ZERO).unwrap().unwrap();
+		let mut p = store::new_pairing(&hub.dir, Role::Monitor, None, true).unwrap();
+		p.expires = store::now() + 2;
+		store::save_pairing(&hub.dir, &p).unwrap();
+		let waiting = pair_from(&hub, &p.code, "Late");
+		let ask = asked(&hub.dir).await;
+		assert!(store::load_pairing(&hub.dir).is_some_and(|q| q.expires >= store::now() + timeout::PAIR_APPROVAL_SECS));
+		store::answer_pairing(&hub.dir, &p.code, &ask.id, true, None).unwrap();
+		assert_eq!(waiting.await.unwrap().0, StatusCode::OK);
+		remove_test_dir(&hub.dir);
 	}
 
 	#[tokio::test]
