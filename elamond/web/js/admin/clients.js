@@ -74,12 +74,14 @@ function clientCard(env, data, c, names, reload) {
 		try {
 			/** @type {Set<string>} */
 			const done = new Set();
-			if (newRole !== c.role) {
-				const a = await env.call(`clients/${encodeURIComponent(c.id)}/role`, { role: newRole, with_added: all });
-				for (const id of a?.changed || []) done.add(id);
-			}
+			// The profile first: a role of one's own lowered below the admin panel's leaves no right
+			// to change it after (G150).
 			if (newProfile !== (c.profile || null)) {
 				const a = await env.call(`clients/${encodeURIComponent(c.id)}/profile`, { profile: newProfile, with_added: all });
+				for (const id of a?.changed || []) done.add(id);
+			}
+			if (newRole !== c.role) {
+				const a = await env.call(`clients/${encodeURIComponent(c.id)}/role`, { role: newRole, with_added: all });
 				for (const id of a?.changed || []) done.add(id);
 			}
 			env.ctx.toast(fill(done.size === 1 ? T.changedOne : T.changed, done.size));
