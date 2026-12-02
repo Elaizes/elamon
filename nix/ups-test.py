@@ -98,6 +98,8 @@ with subtest("nutflow serves the mock station; the password is root's for it, an
 	print(machine.succeed("upscmd -l ups@localhost 2>/dev/null"))
 	machine.succeed("test $(stat -c %a:%U /var/lib/secrets/nut-elamon) = 600:root")
 	machine.succeed("test $(stat -c %a:%U /home/alice/.config/elamon/nut.password) = 600:alice")
+	# Both there, so a grep that finds nothing found it in them (E34).
+	machine.succeed(f"test -s {ELAMON_CONFIG} && test -s /etc/nutflow/nutflow.toml")
 	machine.fail(f"grep -F {PASSWORD} {ELAMON_CONFIG} /etc/nutflow/nutflow.toml")
 	assert upsc("outlet.1.status") == upsc("outlet.2.status") == upsc("outlet.3.status") == "on"
 	assert upsc("ups.beeper.status") == "enabled"
