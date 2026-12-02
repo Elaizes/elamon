@@ -380,28 +380,28 @@ impl Station {
 		let events: Vec<Event> = match u {
 			Update::Vars { ups, vars, at } if ups == src.ups => {
 				let e = self.polled(vars, at);
-				self.say(&e);
 				// Its first reading: what it tells from now on is every change.
-				if !std::mem::replace(&mut self.watching, true)
-					&& let Some(heard) = &self.heard
-				{
-					let mut heard = heard.lock().unwrap_or_else(|p| p.into_inner());
-					heard.push(Heard { source: self.id.clone(), code: crate::events::rules::WATCHING.into(), text: String::new(), t: upst_core::unix(at) as u64 * 1000 });
-				}
+				let first = !std::mem::replace(&mut self.watching, true);
+				self.say(&e, first.then_some(at));
 				return Some(at);
 			}
 			Update::NoData { ups, error } if ups == src.ups => self.lost(Link::Stale(error), now).into_iter().collect(),
 			Update::Down { error, .. } => self.lost(Link::Down(error), now).into_iter().collect(),
 			_ => return None,
 		};
-		self.say(&events);
+		self.say(&events, None);
 		Some(now)
 	}
 
 	/// Writes in the journal what happened to the power, the battery's charge and the link, and
 	/// tells the rules everything that happened: what of it is an event is theirs to say. What
 	/// the recorder's journal tells of the time before isn't told them (`say_as` alone).
-	fn say(&self, events: &[Event]) {
+	///
+	/// `watching`: these are the first reading's, at that time; after them the rules hear that the
+	/// source watches from now on, with the troubles its status shows now, which upst-core doesn't
+	/// tell of on a first reading (only `power.started_on_battery`). Under the one lock, so the
+	/// rules take them in the same tick (G154).
+	fn say(&self, events: &[Event], watching: Option<SystemTime>) {
 		for e in events {
 			self.say_as(e, "");
 		}
@@ -413,6 +413,10 @@ impl Station {
 				heard.push(Heard { source: self.id.clone(), code: e.code().to_string(), text: e.to_string(), t: upst_core::unix(e.at) as u64 * 1000 });
 			}
 		}
+		if let Some(at) = watching {
+			let holding: Vec<&str> = self.ups.status().tokens().iter().filter_map(|f| flag_code(f)).collect();
+			heard.push(Heard { source: self.id.clone(), code: crate::events::rules::WATCHING.into(), text: holding.join(" "), t: upst_core::unix(at) as u64 * 1000 });
+		}
 	}
 
 	fn say_as(&self, e: &Event, after: &str) {
@@ -421,6 +425,24 @@ impl Station {
 			eprintln!("nut {}: {code}: {e}{after}", self.id);
 		}
 	}
+}
+
+/// The code upst-core gives a status flag's coming (its `EventKind::from_flag`, which isn't public):
+/// what a flag already up at the first reading means, though no event says it then.
+fn flag_code(flag: &str) -> Option<&'static str> {
+	Some(match flag {
+		"OB" => "power.lost",
+		"LB" => "battery.low",
+		"RB" => "battery.replace",
+		"OVER" => "load.overload",
+		"BYPASS" => "power.bypass",
+		"OFF" => "output.off",
+		"FSD" => "ups.forced_shutdown",
+		"CAL" => "battery.calibration.started",
+		"ALARM" => "ups.alarm.raised",
+		"NOCOMM" => "driver.lost",
+		_ => return None,
+	})
 }
 
 /// The sources' values, with `status.since` as of the reading's `t`, the `ups` and `outlets`

@@ -348,7 +348,8 @@ impl Engine {
 			// it found: a trouble kept from before that it didn't tell of again is over, how and
 			// when unknown, so without an event. Else it would stay, and the next one go untold.
 			if h.code == WATCHING {
-				let restated = heard.iter().any(|o| o.source == h.source && rule.codes.contains(&o.code));
+				// Told now as an event, or there in its status (the codes in its text, G154).
+				let restated = heard.iter().any(|o| o.source == h.source && rule.codes.contains(&o.code)) || h.text.split_whitespace().any(|c| rule.codes.iter().any(|x| x == c));
 				if let Some(st) = self.saved.states.get_mut(&key).filter(|st| st.fired && !restated) {
 					st.fired = false;
 					st.silent = false;

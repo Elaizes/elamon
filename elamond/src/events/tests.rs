@@ -696,3 +696,21 @@ fn a_request_is_made_of_no_secret() {
 }
 
 use std::io::Write;
+
+#[test]
+fn a_trouble_the_source_s_status_still_shows_at_a_start_goes_on() {
+	// G154: the battery low before the restart, low still at the first reading — which tells no
+	// event of it, only its status: the trouble goes on, and its end is told.
+	use super::rules::WATCHING;
+	let dir = scratch("still-low");
+	let c = config(STATION);
+	let tick = |e: &mut Engine, secs: u64, heard: &[Heard]| e.tick(&c, &at(secs, &[]), heard, "desk", None);
+	let mut e = Engine::load(&dir);
+	assert_eq!(tick(&mut e, 10, &[heard("battery.low", 10)]).len(), 1);
+	e.save();
+	let mut e = Engine::load(&dir);
+	let watching = Heard { text: "battery.low".into(), ..heard(WATCHING, 5000) };
+	assert!(tick(&mut e, 5000, &[watching]).is_empty());
+	assert_eq!(told(&tick(&mut e, 5060, &[heard("battery.low.cleared", 5060)]))[0].2, "eco: the battery is no longer low");
+	std::fs::remove_dir_all(dir).unwrap();
+}

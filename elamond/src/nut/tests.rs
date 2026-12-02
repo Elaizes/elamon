@@ -918,3 +918,24 @@ fn the_last_hour_of_a_journal_primes_the_estimate() {
 	assert!((15_000.0..25_000.0).contains(&to_empty), "{to_empty}");
 	assert!(s.scalars.contains_key("eco.estimate.to_low"));
 }
+
+#[test]
+fn a_first_reading_tells_the_rules_what_its_status_shows() {
+	// G154: upst-core tells no event of a flag already up at its first reading; the rules hear it
+	// with `elamon.watching`, taken in with the reading's own events.
+	use crate::events::rules::WATCHING;
+	let config = eco();
+	let src = &config.sources["eco"];
+	let heard = Arc::new(Mutex::new(Vec::new()));
+	let mut st = Station::new("eco", src);
+	st.heard = Some(heard.clone());
+	let read = |st: &mut Station, status: &str, secs: u64| st.update(src, Update::Vars { ups: "ups".into(), vars: station_vars(status), at: at(secs) });
+	read(&mut st, "OB DISCHRG LB", 1000);
+	let got: Vec<(String, String)> = std::mem::take(&mut *heard.lock().unwrap()).into_iter().map(|h| (h.code, h.text)).collect();
+	assert_eq!(got.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(), ["power.started_on_battery", WATCHING]);
+	assert_eq!(got[1].1, "power.lost battery.low");
+	// From then on, every change and nothing more.
+	read(&mut st, "OL CHRG LB", 1010);
+	let got: Vec<String> = std::mem::take(&mut *heard.lock().unwrap()).into_iter().map(|h| h.code).collect();
+	assert!(!got.iter().any(|c| c == WATCHING) && got.iter().any(|c| c.starts_with("power.")), "{got:?}");
+}
