@@ -482,6 +482,12 @@ class Editor {
 	/** After any change: what changed is marked, the preview asked again. @param {boolean} shape whether widgets came, went, moved or changed type or width */
 	changed(shape) {
 		if (shape) {
+			// A widget taken out goes back where it was only while nothing else has moved: after
+			// another change of the shape its path may name another place (G149).
+			if (this.removed) {
+				this.removed = null;
+				this.say('', 'normal');
+			}
 			this.canvas.markStale();
 			this.canvas.render();
 		}
@@ -550,11 +556,11 @@ class Editor {
 		const w = removeWidget(this.dash.value, path);
 		if (!w) return;
 		this.clearMistakes();
-		this.removed = { widget: w, path };
 		if (this.selected && (samePath(this.selected, path) || pathKey(this.selected).startsWith(`${pathKey(path)}/`))) this.selected = null;
 		else if (this.selected) this.selected = null;
 		this.canvas.select(null);
 		this.changed(true);
+		this.removed = { widget: w, path };
 		this.renderSide();
 		this.say(fill(S.editor.removed, nameOf(this.desc, w)), 'normal', h('button', { type: 'button', onclick: () => this.undoRemove() }, S.editor.putBack));
 		// Focus goes to the widget that took its place, or the one before.
@@ -566,9 +572,7 @@ class Editor {
 	undoRemove() {
 		const r = this.removed;
 		if (!r) return;
-		this.removed = null;
 		const at = addWidget(this.dash.value, r.path.slice(0, -1), r.path[r.path.length - 1], r.widget);
-		this.say('', 'normal');
 		this.changed(true);
 		this.select(at);
 		this.canvas.focus(at);
