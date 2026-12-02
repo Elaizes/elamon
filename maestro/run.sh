@@ -73,7 +73,7 @@ restore_settings() {
 
 work=$(mktemp -d)
 # The service writes its history as it stops: waited for, or it writes $work/data again once gone.
-trap 'kill "${service:-}" "${pairing:-}" "${upsd:-}" "${writer:-}" 2>/dev/null; [[ -z "${service:-}" ]] || wait "$service" 2>/dev/null || true; restore_settings; rm -rf "$work"' EXIT
+trap 'kill "${service:-}" "${pairing:-}" "${upsd:-}" "${writer:-}" "${answering:-}" 2>/dev/null; [[ -z "${service:-}" ]] || wait "$service" 2>/dev/null || true; restore_settings; rm -rf "$work"' EXIT
 
 mkdir -p "$work/cfg/elamond.d" "$work/data"
 # A simulated upsd (upst-core's demo, UPS "rack") on a loopback port of its own, for the UPS tab.
