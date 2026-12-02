@@ -387,15 +387,6 @@ private fun MeterTile(scope: DashScope, w: Widget, modifier: Modifier) {
 	}
 }
 
-/** A tile for [w]: its icon and label over [content], [caption] its last line; a button when [w] opens a page. */
-@Composable
-fun WidgetTile(scope: DashScope, w: Widget, accent: Color, modifier: Modifier, caption: String?, content: @Composable ColumnScope.() -> Unit) {
-	Tile(modifier, accent = accent, onClick = w.open?.let { d -> { scope.open(d) } }, caption = caption) {
-		TileLabel(w.label.orEmpty(), icon(w.icon), accent)
-		content()
-	}
-}
-
 /** A card for [w]: its icon and label as the title, a button when [w] opens a page. */
 @Composable
 fun WidgetSection(

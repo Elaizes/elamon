@@ -496,8 +496,7 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val a = scope.actions
 	val action = a.action(w.action)
 	val param = action?.params?.find { it.id == w.param }
-	val min = param?.min ?: 0.0
-	val max = (param?.max ?: Thresholds.PERCENT.toDouble()).coerceAtLeast(min + 1)
+	val (min, max) = sliderEnds(param)
 	val now = s?.number ?: param?.default.number() ?: min
 	var dragging by remember { mutableStateOf<Float?>(null) }
 	val shown = dragging?.toDouble() ?: now
@@ -533,6 +532,9 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 
 /** Past this many steps a slider is drawn without its ticks, and its value put on the step as it slides. */
 private const val MAX_STEPS = 100
+
+/** A slider's ends for [p]: its `min` and `max`, 0 to 100 without them, the top at least 1 over the bottom. */
+private fun sliderEnds(p: Param?): Pair<Double, Double> = (p?.min ?: 0.0).let { min -> min to (p?.max ?: Thresholds.PERCENT.toDouble()).coerceAtLeast(min + 1) }
 
 /** The ticks between a slider's ends for [step] from [min] to [max]: none past [MAX_STEPS], so it reaches every value. */
 internal fun sliderSteps(min: Double, max: Double, step: Double?): Int =
@@ -601,8 +603,7 @@ fun ParamForm(req: FormRequest, onDismiss: () -> Unit, onDone: (JsonObject) -> U
 
 @Composable
 private fun RangeField(p: Param, name: String, value: Double?, onChange: (Double) -> Unit) {
-	val min = p.min ?: 0.0
-	val max = (p.max ?: Thresholds.PERCENT.toDouble()).coerceAtLeast(min + 1)
+	val (min, max) = sliderEnds(p)
 	val v = value ?: min
 	Column {
 		Row {

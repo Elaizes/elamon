@@ -2,6 +2,7 @@ package io.github.elaizes.elamon
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -224,7 +225,8 @@ class MainActivity : FragmentActivity() {
 			handle(link)
 		} else nav.cameBack(store.machines.value)
 		val start = prefsFor(nav.top, store.machines.value, cache.profiles.value, settings.look.value.theme)
-		window.setBackgroundDrawable(appColorScheme(this, start, isDark(this, start)).surface.toArgb().toDrawable())
+		val phoneDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+		window.setBackgroundDrawable(appColorScheme(this, start, isDark(start, phoneDark)).surface.toArgb().toDrawable())
 		val guard = Guard(this, guardState)
 		setContent {
 			val profiles by cache.profiles.collectAsStateWithLifecycle()

@@ -174,8 +174,6 @@ object Fmt {
 
 	fun bytesParts(b: Double): Pair<String, String> = scaled(b, KIBI, BYTE_UNITS)
 
-	fun bytes(b: Double): String = bytesParts(b).let { "${it.first} ${it.second}" }
-
 	/** A rate in bytes per second, or in bits (by 1000) where the service sends bits. */
 	fun rateParts(perSecond: Double, bits: Boolean): Pair<String, String> {
 		val (v, unit) = if (bits) scaled(perSecond, KILO, BIT_UNITS) else bytesParts(perSecond)

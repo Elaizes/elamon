@@ -397,11 +397,7 @@ private fun ListControl(key: EditorKey, value: JsonElement?, onChange: (JsonElem
 	val list = items.orEmpty()
 	Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
 		list.forEachIndexed { i, item ->
-			ItemRow(
-				onUp = if (i > 0) ({ onChange(JsonArray(list.toMutableList().apply { add(i - 1, removeAt(i)) })) }) else null,
-				onDown = if (i < list.lastIndex) ({ onChange(JsonArray(list.toMutableList().apply { add(i + 1, removeAt(i)) })) }) else null,
-				onRemove = { onChange(JsonArray(list.filterIndexed { j, _ -> j != i }).takeIf { it.isNotEmpty() }) },
-			) {
+			ListItemRow(list, i, onChange) {
 				val itemKey = of ?: EditorKey()
 				KeyControl(itemKey, item, { v -> onChange(JsonArray(list.toMutableList().apply { set(i, v ?: emptyOf(of)) })) }, env, path)
 			}
@@ -506,11 +502,7 @@ private fun WidgetsControl(value: JsonElement?, onChange: (JsonElement?) -> Unit
 	Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
 		list.forEachIndexed { i, w ->
 			val o = w as? JsonObject
-			ItemRow(
-				onUp = if (i > 0) ({ onChange(JsonArray(list.toMutableList().apply { add(i - 1, removeAt(i)) })) }) else null,
-				onDown = if (i < list.lastIndex) ({ onChange(JsonArray(list.toMutableList().apply { add(i + 1, removeAt(i)) })) }) else null,
-				onRemove = { onChange(JsonArray(list.filterIndexed { j, _ -> j != i })) },
-			) {
+			ListItemRow(list, i, onChange, keepEmpty = true) {
 				val title = o?.let(env.desc::titleOf) ?: asText(w)
 				Text(
 					title,
@@ -603,6 +595,18 @@ private fun ItemRow(onUp: (() -> Unit)? = null, onDown: (() -> Unit)? = null, on
 		}
 		IconButton(onClick = onRemove, modifier = Modifier.optical(Sizes.buttonEmpty)) { Icon(Icons.Default.Delete, stringResource(R.string.editor_remove_item), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 	}
+}
+
+/** Item [i] of [list] as an [ItemRow]: [onChange] takes the list after, null for one left empty unless [keepEmpty]. */
+@Composable
+private fun ListItemRow(list: List<JsonElement>, i: Int, onChange: (JsonElement?) -> Unit, keepEmpty: Boolean = false, content: @Composable () -> Unit) {
+	val moveTo = { to: Int -> { onChange(JsonArray(list.toMutableList().apply { add(to, removeAt(i)) })) } }
+	ItemRow(
+		onUp = if (i > 0) moveTo(i - 1) else null,
+		onDown = if (i < list.lastIndex) moveTo(i + 1) else null,
+		onRemove = { onChange(JsonArray(list.filterIndexed { j, _ -> j != i }).takeIf { keepEmpty || it.isNotEmpty() }) },
+		content = content,
+	)
 }
 
 /** A field that is picked rather than typed: what is chosen, and a tap to choose. */

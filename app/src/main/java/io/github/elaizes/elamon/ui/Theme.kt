@@ -85,9 +85,9 @@ private fun typography(): Typography {
 
 private val AppTypography = typography()
 
-/** Whether the app is dark with [prefs], outside composition too (the window before Compose draws). */
-fun isDark(context: Context, prefs: Prefs): Boolean = when (prefs.theme) {
-	ThemeMode.System -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+/** Whether the app is dark with [prefs] while the phone is dark or not ([phoneDark]), outside composition too (the window before Compose draws). */
+fun isDark(prefs: Prefs, phoneDark: Boolean): Boolean = when (prefs.theme) {
+	ThemeMode.System -> phoneDark
 	ThemeMode.Light -> false
 	ThemeMode.Dark -> true
 }
@@ -102,11 +102,7 @@ fun appColorScheme(context: Context, prefs: Prefs, dark: Boolean): ColorScheme {
 
 @Composable
 fun ElamonTheme(prefs: Prefs, content: @Composable () -> Unit) {
-	val dark = when (prefs.theme) {
-		ThemeMode.System -> isSystemInDarkTheme()
-		ThemeMode.Light -> false
-		ThemeMode.Dark -> true
-	}
+	val dark = isDark(prefs, isSystemInDarkTheme())
 	val context = LocalContext.current
 	val scheme = appColorScheme(context, prefs, dark)
 	// The system bars and the window behind everything follow the app's theme, which may differ from the phone's.

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import io.github.elaizes.elamon.data.Widget
 
 /** How many cards this is in: none on the screen, one in a group, where what would be a card is a tile of it. */
 val LocalDepth = compositionLocalOf { 0 }
@@ -157,17 +158,13 @@ fun Chevron(tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
 }
 
 /**
- * A dashboard tile: tinted by its accent, the whole of it a button. Its [caption] is its last line, at
- * its bottom whatever the tile beside it holds: the captions of a row stand on one line.
+ * A dashboard tile for [w]: tinted by its [accent], its icon and label over [content], the whole of it
+ * a button when [w] opens a page. Its [caption] is its last line, at its bottom whatever the tile
+ * beside it holds: the captions of a row stand on one line.
  */
 @Composable
-fun Tile(
-	modifier: Modifier = Modifier,
-	accent: Color = MaterialTheme.colorScheme.primary,
-	onClick: (() -> Unit)? = null,
-	caption: String? = null,
-	content: @Composable ColumnScope.() -> Unit,
-) {
+fun WidgetTile(scope: DashScope, w: Widget, accent: Color, modifier: Modifier, caption: String?, content: @Composable ColumnScope.() -> Unit) {
+	val onClick = w.open?.let { d -> { scope.open(d) } }
 	val padding = cardPadding()
 	CardSurface(modifier) {
 		Footed(
@@ -177,7 +174,12 @@ fun Tile(
 				.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
 				.padding(padding),
 			gap = Space.s,
-			main = { Column(verticalArrangement = Arrangement.spacedBy(Space.s), content = content) },
+			main = {
+				Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+					TileLabel(w.label.orEmpty(), icon(w.icon), accent)
+					content()
+				}
+			},
 			last = { if (caption != null) TileCaption(caption) },
 		)
 	}

@@ -45,13 +45,13 @@ class FormatTest {
 	@Test
 	fun bytesJustBelowABoundary() {
 		// Rounding mustn't show "1024 B", "10.00 KiB" or "100.0 KiB".
-		assertEquals("1.00 KiB", Fmt.bytes(1023.6))
-		assertEquals("10.0 KiB", Fmt.bytes(9.999 * 1024))
-		assertEquals("100 KiB", Fmt.bytes(99.97 * 1024))
-		assertEquals("1.00 MiB", Fmt.bytes(1023.7 * 1024))
-		assertEquals("1.00 GiB", Fmt.bytes(1024.0 * 1024 * 1024 - 1))
-		assertEquals("9.99 KiB", Fmt.bytes(9.99 * 1024))
-		assertEquals("1023 KiB", Fmt.bytes(1023.4 * 1024))
+		assertEquals("1.00" to "KiB", Fmt.bytesParts(1023.6))
+		assertEquals("10.0" to "KiB", Fmt.bytesParts(9.999 * 1024))
+		assertEquals("100" to "KiB", Fmt.bytesParts(99.97 * 1024))
+		assertEquals("1.00" to "MiB", Fmt.bytesParts(1023.7 * 1024))
+		assertEquals("1.00" to "GiB", Fmt.bytesParts(1024.0 * 1024 * 1024 - 1))
+		assertEquals("9.99" to "KiB", Fmt.bytesParts(9.99 * 1024))
+		assertEquals("1023" to "KiB", Fmt.bytesParts(1023.4 * 1024))
 	}
 
 	@Test
