@@ -1241,7 +1241,8 @@ impl Ctx<'_> {
 				b.put(
 					"max",
 					match &bar.max {
-						Bound::Num(n) => Value::Number(n.clone()),
+						// In the field's unit, as the column's values are: °F, bits (G189).
+						Bound::Num(n) => written(n, n.as_f64().map(|x| self.view.field_number_in_units(source, &c.field, x))),
 						Bound::Name(s) => Value::from(s.as_str()),
 					},
 				);

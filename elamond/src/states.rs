@@ -529,6 +529,11 @@ type = "graph"
 values = ["net.rx"]
 floor = 65536
 max = 1000000
+[[dashboards.t.widgets]]
+id = "sensors"
+type = "table"
+source = "temps"
+columns = [{ field = "label" }, { field = "value", bar = { max = 100 } }]
 "#,
 		)])
 		.unwrap();
@@ -548,5 +553,7 @@ max = 1000000
 		let widget = |id: &str| json["dashboards"].as_array().unwrap().iter().find(|d| d["id"] == "t").unwrap()["widgets"].as_array().unwrap().iter().find(|w| w["id"] == format!("t/{id}")).unwrap().clone();
 		assert_eq!((widget("temp")["min"].as_f64(), widget("temp")["max"].as_f64()), (Some(68.0), Some(212.0)));
 		assert_eq!((widget("net")["floor"].as_f64(), widget("net")["max"].as_f64()), (Some(524_288.0), Some(8_000_000.0)));
+		// G189: a table column's bar too.
+		assert_eq!(widget("sensors")["columns"][1]["bar"]["max"].as_f64(), Some(212.0));
 	}
 }
