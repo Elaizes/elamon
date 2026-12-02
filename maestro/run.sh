@@ -5,7 +5,8 @@
 # (io.github.elaizes.elamon.debug, beside the real app and never in its place), pairs, walks every
 # screen and the settings' own dashboard with an action's choice, keeps a page open under Settings
 # and the computer on screen through the app's process killed in the background, makes the phone a glance one and an
-# admin again with elamond clients role, switches its profile and back, makes it an owner to edit
+# admin again with elamond clients role, switches its profile and back, opens a long range the
+# settings name and zooms a graph and a timeline, makes it an owner to edit
 # the settings' own dashboard in the app (and back to the files) and an admin again, changes the phone's own
 # profile in elamond.d/phones.toml with its screen open, pairs it again (it keeps that profile), and
 # forgets the computer in the app (the computer unpairs it, keeping its table) and pairs once more,
@@ -134,6 +135,11 @@ params.mode = { choices = ["quiet", "fast"], labels = { quiet = "Quiet", fast = 
 [links.web]
 name = "Local web"
 url = "http://{host}:$((PORT + 1))"
+
+# The long ranges each graph and timeline offers: the six there always were, and 12, 36 and 48
+# hours among them (0.11.6), which ranges-zoom.yaml opens.
+[history]
+ranges = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]
 
 # A dashboard of the settings' own: a choice for the action above and a reading.
 [dashboards.test]
@@ -350,6 +356,9 @@ fi
 # and the app's own theme kept across a restart; the Test tab's timeline tells shares of the time.
 flow -e NAME="$NAME" maestro/look.yaml
 (run_elamond values greet) | grep 'greet\.word.*hello' > /dev/null || fail "elamond values greet doesn't read the command: $( (run_elamond values greet) )"
+# The long ranges the drop-in names (0.11.6): CPU's graph over 36 hours, answered; a double tap
+# zooms it and Reset zoom or another chip undoes it; the same on the Test tab's timeline.
+flow maestro/ranges-zoom.yaml
 # The dashboard editor (0.11), the computer's to give to the role owner alone: the phone made one,
 # the Test tab edited in the app and saved, found in the editor's file as edited (a gauge between
 # Test load and Rack power), then back to the files; an admin again, no editor in the menu. Not on
