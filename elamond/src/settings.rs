@@ -24,7 +24,8 @@ pub const DASHBOARDS: &str = include_str!("dashboards.toml");
 pub const EVENTS: &str = crate::events::def::DEFAULTS;
 /// The three as one file of settings schema 3: `elamond defaults`, defaults.toml beside the settings.
 pub const DEFAULTS: &str = concat!(include_str!("starter.toml"), "\n", include_str!("dashboards.toml"), "\n", include_str!("events.toml"));
-/// What mistakes in them are said to be in.
+/// What mistakes in them are said to be in, in tests.
+#[cfg(test)]
 pub const DEFAULTS_NAME: &str = "built-in defaults";
 /// The settings schema this elamond reads: `schema = 3`, a whole file.
 pub const SCHEMA: i64 = 3;
@@ -716,8 +717,9 @@ pub struct RowAction {
 	pub params: Option<Map<String, Value>>,
 }
 
+/// The settings elamond starts with, `DEFAULTS` read as the one file: what tests start from.
+#[cfg(test)]
 impl Default for Config {
-	/// The settings elamond starts with, `DEFAULTS` read as the one file.
 	fn default() -> Self {
 		static BUILT_IN: std::sync::OnceLock<Config> = std::sync::OnceLock::new();
 		BUILT_IN
