@@ -38,23 +38,9 @@ pub fn at_start(place: &Place) {
 			}
 		}
 	}
-	for note in [old_main(place), write_defaults(&place.dir, env!("CARGO_PKG_VERSION")), write_schema(&place.dir)].into_iter().flatten() {
+	for note in [write_defaults(&place.dir, env!("CARGO_PKG_VERSION")), write_schema(&place.dir)].into_iter().flatten() {
 		eprintln!("settings: {note}");
 	}
-}
-
-/// What to say of a main file with keys and no `schema`: one of elamond 0.6.0 held only what
-/// differed from the settings built into it, and is now read as the whole of them. Nothing moves it
-/// any more, but elamond 0.6.1 started once does.
-pub fn old_main(place: &Place) -> Option<String> {
-	let main = place.named.clone().unwrap_or_else(|| place.main());
-	let table: toml::Table = fs::read_to_string(&main).ok()?.parse().ok()?;
-	(!table.is_empty() && !table.contains_key("schema")).then(|| {
-		format!(
-			"{} has no `schema = 3`: if it is a file of elamond 0.6.0, which held only what differed from the settings built in, it is read now as the whole of them; start elamond 0.6.1 once to move it, then update",
-			store::shown(&main)
-		)
-	})
 }
 
 /// How the user's own elamond.toml is read, when ELAMON_CONFIG names another and it is a file of
@@ -202,19 +188,6 @@ mod tests {
 		assert_eq!(write_schema(&place.dir), None);
 		fs::remove_file(place.dir.join(SCHEMA_FILE)).unwrap();
 		assert!(write_schema(&place.dir).is_some() && place.dir.join(SCHEMA_FILE).exists());
-		fs::remove_dir_all(&place.dir).unwrap();
-	}
-
-	#[test]
-	fn a_file_of_0_6_0_is_named() {
-		let place = scratch();
-		assert_eq!(old_main(&place), None);
-		for quiet in ["", "# nothing but a comment\n", "schema = 3\ncontrol = true\n"] {
-			fs::write(place.main(), quiet).unwrap();
-			assert_eq!(old_main(&place), None, "{quiet:?}");
-		}
-		fs::write(place.main(), "control = true\n").unwrap();
-		assert!(old_main(&place).unwrap().contains("elamond 0.6.0"));
 		fs::remove_dir_all(&place.dir).unwrap();
 	}
 

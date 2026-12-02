@@ -124,7 +124,6 @@ pub fn check(args: &[String]) -> Result<(), String> {
 			if let Some((ok, line)) = crate::webcert::check(&c.web) {
 				if ok { println!("{}{}.", line[..1].to_uppercase(), &line[1..]) } else { warn.push(line) }
 			}
-			warn.extend(migrate::old_main(&place));
 			// Tables of phones.toml left by phones unpaired: for the person to take out or keep.
 			if file.is_none()
 				&& let Ok(clients) = store::load_clients()
