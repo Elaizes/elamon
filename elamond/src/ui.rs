@@ -603,10 +603,8 @@ impl Ctx<'_> {
 					.items_of(fe)
 					.into_iter()
 					.filter_map(|it| {
+						// Written without its for_each, as it is filled in.
 						let mut v = serde_json::to_value(ListItemOut(item)).ok()?;
-						if let Some(o) = v.as_object_mut() {
-							o.remove("for_each");
-						}
 						self.fill_item(&mut v, &it, true);
 						serde_json::from_value(v).ok()
 					})
@@ -962,11 +960,9 @@ fn profile_json(p: &Profile, kind: &str, tick_ms: u64) -> Obj {
 		"web" => o.put("web", Obj::new()),
 		_ => {
 			let mut a = Obj::new();
+			// Every switch, the settings' own or as it starts: they take no others.
 			for (k, _) in settings::ANDROID {
 				a.opt(k, p.android.get(k).copied());
-			}
-			for (k, v) in &p.android {
-				a.put(k, *v);
 			}
 			for (k, d) in [("widget", &p.widget), ("tiles", &p.tiles), ("card", &p.card)] {
 				a.opt(k, Some(d.as_str()).filter(|d| !d.is_empty()));
