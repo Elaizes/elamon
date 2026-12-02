@@ -116,7 +116,8 @@ fn scaled(x: f64, base: f64, units: &[&str]) -> String {
 	}
 }
 
-const BYTES: [&str; 6] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+// As the page and the app scale them, up to TiB: one text for one number everywhere (G139).
+const BYTES: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
 const BITS: [&str; 5] = ["bit", "kbit", "Mbit", "Gbit", "Tbit"];
 
 /// A value as `format` writes it, with `unit` (the value's own, or the widget's).
@@ -324,7 +325,8 @@ mod tests {
 	fn the_rest_of_the_formats() {
 		assert_eq!(format(Shown::Num(9.996 * 1024.0), "bytes", "B"), "10.0 KiB");
 		assert_eq!(format(Shown::Num(1023.6), "bytes", "B"), "1.00 KiB");
-		assert_eq!(format(Shown::Num(5.0 * 1024f64.powi(5)), "bytes", "B"), "5.00 PiB");
+		// TiB at most, as the clients have it (G139).
+		assert_eq!(format(Shown::Num(5.0 * 1024f64.powi(5)), "bytes", "B"), "5120 TiB");
 		assert_eq!(format(Shown::Num(999.6), "mhz", "MHz"), "1.00 GHz");
 		assert_eq!(format(Shown::Num(12345.0), "mhz", "MHz"), "12.3 GHz");
 		assert_eq!(format(Shown::Num(90.0), "duration", "s"), "1 min");
