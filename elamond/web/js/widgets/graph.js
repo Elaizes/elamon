@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { card, captionLine, accent, chips, captionOf } from './common.js';
 import { sharpCanvas, cssColor } from './canvas.js';
 import { drawChart } from './chart.js';
-import { Hist, keptHist, rangeChips, spanParts } from '../history.js';
+import { Hist, keptHist, rangeChips, rangeLabel, spanLabel } from '../history.js';
 import { timeTicks, axisLabels, nearestIndex, timeAtX, chartX, tooltipLeft } from '../chartmath.js';
 import { errorText } from '../errors.js';
 import { S, fill } from '../strings.js';
@@ -14,22 +14,6 @@ import * as F from '../format.js';
 
 const AXIS_SPACING = 72;
 const AXIS_GAP = 8;
-
-/** What a range chip says: "10 min", "24 h", "7 days", "Year", "All". @param {import('../history.js').RangeChip} chip */
-export function rangeLabel(chip) {
-	if (chip.range && chip.range.key === '1y') return S.panels.rangeYear;
-	if (chip.range && chip.range.key === 'all') return S.panels.rangeAll;
-	return spanLabel(chip.ms);
-}
-
-/** A span as a chip says it. @param {number} ms */
-export function spanLabel(ms) {
-	const [unit, n] = spanParts(ms);
-	if (unit === 's') return fill(S.panels.rangeSeconds, n);
-	if (unit === 'min') return fill(S.panels.rangeMinutes, n);
-	if (unit === 'h') return fill(S.panels.rangeHours, n);
-	return fill(n === 1 ? S.panels.rangeDay : S.panels.rangeDays, n);
-}
 
 /** How long ago, for a live chart's pointer. @param {number} seconds */
 function ago(seconds) {

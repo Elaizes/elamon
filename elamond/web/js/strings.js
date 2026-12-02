@@ -110,6 +110,7 @@ export const S = {
 		rangeDay: '{0} day',
 		rangeDays: '{0} days',
 		rangeYear: 'Year',
+		rangeYears: '{0} years',
 		rangeAll: 'All',
 		rangeFailed: 'Couldn’t load “{0}”. Showing the live readings.',
 		chartSummary: 'Last {0}: {1}',

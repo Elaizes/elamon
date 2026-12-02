@@ -1,41 +1,95 @@
 // A graph's (or a spark's) points as the page keeps them (the app's Hist.kt), and the long ranges
 // `/api/v1/history` answers (HistoryRanges.kt). Pure: no DOM.
+import { S, fill } from './strings.js';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+/** A year of a range's name is 365 days. */
+const YEAR_MS = 365 * DAY_MS;
 
-/** The long ranges by the names `ranges` gives them; `ms` null for all of it. */
-const HISTORY_RANGES = [
-	{ key: '1h', ms: HOUR_MS },
-	{ key: '24h', ms: DAY_MS },
-	{ key: '7d', ms: 7 * DAY_MS },
-	{ key: '30d', ms: 30 * DAY_MS },
-	{ key: '1y', ms: 365 * DAY_MS },
-	{ key: 'all', ms: null },
-];
+/** The shortest range a name gives, an hour, and the longest but `all`, ten years (the service's range.rs). */
+export const RANGE_LEAST_MS = HOUR_MS;
+export const RANGE_MOST_MS = 10 * YEAR_MS;
+/** A range's name: a whole number without a leading zero, of at most six ASCII digits (more can't be within ten years), and its unit. */
+const RANGE_NAME = /^([1-9][0-9]{0,5})([hdy])$/;
+const RANGE_UNIT_MS = { h: HOUR_MS, d: DAY_MS, y: YEAR_MS };
 
 /**
- * @typedef {{ key: string, ms: number | null }} HistoryRange
+ * @typedef {{ key: string, ms: number | null, unit: 'h' | 'd' | 'y' | 'all', n: number | null }} HistoryRange
+ * A long range by its name (`key`): `ms` null for all of it; `unit` and `n` as the name says it.
  * One of the chips over a graph or a timeline: its own range, live (`range` null), or a long one.
  * @typedef {{ range: HistoryRange | null, ms: number }} RangeChip
  */
 
 /**
+ * The long range a name in `ranges` (or `range` of `/api/v1/history`) says, or null for what is no
+ * range's name (docs/protocol.md, "Range names"): `all`, or a whole number without a leading zero
+ * and `h`, `d` or `y` (365 days), an hour to ten years long. The service and the app read them the
+ * same way; fixtures/range-names.json holds what all three are tested on.
+ * @param {unknown} name @returns {HistoryRange | null}
+ */
+export function historyRange(name) {
+	if (name === 'all') return { key: 'all', ms: null, unit: 'all', n: null };
+	if (typeof name !== 'string') return null;
+	const m = RANGE_NAME.exec(name);
+	if (!m) return null;
+	const unit = /** @type {'h' | 'd' | 'y'} */ (m[2]);
+	const n = Number(m[1]);
+	const ms = n * RANGE_UNIT_MS[unit];
+	return ms >= RANGE_LEAST_MS && ms <= RANGE_MOST_MS ? { key: name, ms, unit, n } : null;
+}
+
+/**
  * The chips of a graph or timeline whose own range is `liveMs` and which offers `ranges`: its own
- * and the long ones the page knows, shortest first, leaving out one as long as its own. None
- * where it offers none (a small graph, a service before 0.7), or only its own would be left.
+ * and the long ones whose names the page reads, shortest first; of two as long, the first named;
+ * none as long as its own. None where it offers none (a small graph, a service before 0.7), or
+ * only its own would be left.
  * @param {number} liveMs @param {string[] | null | undefined} ranges @returns {RangeChip[]}
  */
 export function rangeChips(liveMs, ranges) {
-	const keys = new Set(ranges || []);
-	const long = HISTORY_RANGES.filter((r) => keys.has(r.key) && r.ms !== liveMs);
-	if (long.length === 0) return [];
+	/** @type {Map<number, HistoryRange>} */
+	const long = new Map();
+	for (const name of Array.isArray(ranges) ? ranges : []) {
+		const r = historyRange(name);
+		if (!r) continue;
+		const ms = r.ms ?? Number.MAX_SAFE_INTEGER;
+		if (ms !== liveMs && !long.has(ms)) long.set(ms, r);
+	}
+	if (long.size === 0) return [];
 	/** @type {RangeChip[]} */
-	const chips = long.map((r) => ({ range: r, ms: r.ms ?? Number.MAX_SAFE_INTEGER }));
+	const chips = [...long].map(([ms, range]) => ({ range, ms }));
 	chips.push({ range: null, ms: liveMs });
 	return chips.sort((a, b) => a.ms - b.ms);
+}
+
+/**
+ * How a long range's chip says it, from its name: a unit and a count, `['all', null]` for all of
+ * it. @param {HistoryRange} range @returns {[HistoryRange['unit'], number | null]}
+ */
+export function rangeParts(range) {
+	return [range.unit, range.n];
+}
+
+/** What a range chip says: "10 min", "36 h", "1 day", "7 days", "Year", "2 years", "All". @param {RangeChip} chip */
+export function rangeLabel(chip) {
+	const r = chip.range;
+	if (!r) return spanLabel(chip.ms);
+	const [unit, n] = rangeParts(r);
+	if (unit === 'all' || n == null) return S.panels.rangeAll;
+	if (unit === 'y') return n === 1 ? S.panels.rangeYear : fill(S.panels.rangeYears, n);
+	if (unit === 'd') return fill(n === 1 ? S.panels.rangeDay : S.panels.rangeDays, n);
+	return fill(S.panels.rangeHours, n);
+}
+
+/** A span as a chip says it: a widget's own range, a part of one zoomed in. @param {number} ms */
+export function spanLabel(ms) {
+	const [unit, n] = spanParts(ms);
+	if (unit === 's') return fill(S.panels.rangeSeconds, n);
+	if (unit === 'min') return fill(S.panels.rangeMinutes, n);
+	if (unit === 'h') return fill(S.panels.rangeHours, n);
+	return fill(n === 1 ? S.panels.rangeDay : S.panels.rangeDays, n);
 }
 
 /**

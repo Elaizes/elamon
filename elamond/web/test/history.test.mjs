@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Hist, rangeChips, spanParts, MAX_POINTS } from '../js/history.js';
+import { Hist, rangeChips, spanParts, historyRange, rangeParts, rangeLabel, RANGE_LEAST_MS, RANGE_MOST_MS, MAX_POINTS } from '../js/history.js';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`../../fixtures/${name}`, import.meta.url), 'utf8'));
 
@@ -88,13 +88,53 @@ test('the history\'s two steps and the stream\'s are no gaps, however many of ea
 	assert.deepEqual(cut, [63_000, 200_000, 400_000]);
 });
 
-test('range chips: its own and the long ones, shortest first, none as long as its own', () => {
-	const all = ['1h', '24h', '7d', '30d', '1y', 'all'];
-	const chips = rangeChips(600_000, all);
-	assert.deepEqual(chips.map((c) => c.range && c.range.key), [null, '1h', '24h', '7d', '30d', '1y', 'all']);
-	assert.deepEqual(rangeChips(86_400_000, all).map((c) => c.range && c.range.key), ['1h', null, '7d', '30d', '1y', 'all']);
+test('range names read as the service and the app read them (fixtures/range-names.json)', () => {
+	const names = fx('range-names.json');
+	assert.equal(RANGE_LEAST_MS, names.least_seconds * 1000);
+	assert.equal(RANGE_MOST_MS, names.most_seconds * 1000);
+	for (const c of names.names) {
+		const r = historyRange(c.name);
+		assert.ok(r, c.name);
+		assert.equal(r.key, c.name);
+		assert.equal(r.ms, c.seconds == null ? null : c.seconds * 1000, c.name);
+		assert.deepEqual(rangeParts(r), c.says, c.name);
+		assert.equal(rangeLabel({ range: r, ms: r.ms ?? Number.MAX_SAFE_INTEGER }), c.text, c.name);
+	}
+	for (const name of names.not_names) assert.equal(historyRange(name), null, JSON.stringify(name));
+	for (const name of [null, undefined, 1, 3600, ['1h'], { h: 1 }]) assert.equal(historyRange(name), null, JSON.stringify(name));
+});
+
+test('range chips: its own and the long ones, shortest first, the first of two as long, none as long as its own', () => {
+	for (const c of fx('range-names.json').chips) {
+		const chips = rangeChips(c.own_seconds * 1000, c.ranges);
+		assert.deepEqual(chips.map((x) => (x.range ? x.range.key : '')), c.chips, JSON.stringify(c));
+	}
 	assert.deepEqual(rangeChips(600_000, undefined), []);
-	assert.deepEqual(rangeChips(600_000, ['nope']), []);
+	assert.deepEqual(rangeChips(600_000, null), []);
+	assert.deepEqual(rangeChips(600_000, '1h'), []);
+	// The six there always were, as they always read.
+	const six = rangeChips(600_000, ['1h', '24h', '7d', '30d', '1y', 'all']);
+	assert.deepEqual(six.map(rangeLabel), ['10 min', '1 h', '24 h', '7 days', '30 days', 'Year', 'All']);
+	// Its own, by its span.
+	assert.equal(rangeLabel({ range: null, ms: 86_400_000 }), '24 h');
+});
+
+test('the chips over the widgets of a ui with a list of its own (fixtures/0.11.6/ui-ranges.json)', () => {
+	const ui = fx('0.11.6/ui-ranges.json');
+	const widgets = ui.dashboards.flatMap((d) => d.widgets);
+	const chipsOf = (id) => {
+		const w = widgets.find((x) => x.id === id);
+		return w.height === 'small' ? [] : rangeChips(w.range * 1000, w.ranges).map(rangeLabel);
+	};
+	// As the fixture's .toml says a page of 0.11.6 shows them.
+	assert.deepEqual(chipsOf('power/watts'), ['10 min', '1 h', '12 h', '24 h', '36 h', '48 h', '7 days', '30 days', 'Year', 'All']);
+	assert.deepEqual(chipsOf('power/power'), ['1 h', '12 h', '24 h', '36 h', '48 h', '7 days', '30 days', 'Year', 'All']);
+	// The timeline's own day takes the place of `24h`: the chip is its own, live.
+	const day = rangeChips(86_400_000, widgets.find((x) => x.id === 'power/power').ranges);
+	assert.equal(day[2].range, null);
+	assert.deepEqual(chipsOf('power/tile'), []);
+	assert.deepEqual(chipsOf('power/live'), []);
+	assert.deepEqual(chipsOf('power/day'), []);
 });
 
 test('a span as a chip says it', () => {

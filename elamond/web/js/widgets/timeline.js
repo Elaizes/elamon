@@ -5,8 +5,8 @@
 import { h, setText, setStyle } from '../dom.js';
 import { card, captionLine, captionOf } from './common.js';
 import { sharpCanvas, cssColor } from './canvas.js';
-import { rangeLabel, spanLabel, drawAxis, longRange } from './graph.js';
-import { rangeChips } from '../history.js';
+import { drawAxis, longRange } from './graph.js';
+import { rangeChips, rangeLabel, spanLabel } from '../history.js';
 import { stretches, stretchAt, timeIn, legendEntries, legendMode, splice, TIMELINE_STATES } from '../timeline.js';
 import { S, fill } from '../strings.js';
 import * as F from '../format.js';
