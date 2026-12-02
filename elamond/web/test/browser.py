@@ -1052,6 +1052,9 @@ def test_control(T):
 		shot(page, '17-control-off')
 		state = api(page, '/api/v1/admin/state')
 		check(not state['control']['enabled'] and state['control']['off_reason'] == 'held_off', f'control isn\'t held off: {state["control"]}')
+		# Said on Processes too, whose only actions are its rows' (G176).
+		page.goto(BASE + '/#/tab/processes')
+		expect(page.get_by_role('note').filter(has_text='elamond control on')).to_be_visible()
 
 		page.goto(BASE + f'/#/admin/files/{DROPIN.replace("/", "%2F")}')
 		expect(page.get_by_text('Control is held off at the computer: nothing can be saved until it is on again there (elamond control on).')).to_be_visible()

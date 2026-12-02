@@ -38,9 +38,14 @@ function allWidgets(widgets) {
 	return widgets.flatMap((w) => [w, ...(Array.isArray(w.widgets) ? allWidgets(w.widgets) : [])]);
 }
 
-/** Whether `w`, or one in it, acts on the computer: drawn disabled while control is off. @param {Widget} w @returns {boolean} */
+/**
+ * Whether `w`, or one in it, acts on the computer: drawn disabled while control is off. A table's
+ * rows that run an action count (Processes' Quit and Force kill, G176); those that only open don't.
+ * @param {Widget} w @returns {boolean}
+ */
 function acts(w) {
-	return !!w.action || w.type === 'media' || (Array.isArray(w.widgets) && w.widgets.some(acts));
+	const rows = Array.isArray(w.row_actions) && w.row_actions.some((ra) => !!ra && !!ra.action);
+	return !!w.action || rows || w.type === 'media' || (Array.isArray(w.widgets) && w.widgets.some(acts));
 }
 
 /** Control is off on the computer: why, and how to turn it on there. @param {string | null | undefined} reason */
