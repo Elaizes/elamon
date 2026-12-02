@@ -121,8 +121,9 @@ fun MachineScreen(
 	// and the tab, the pages open over it and how far each list is scrolled, kept while another
 	// screen (Settings, Help, the editor) is over this one and through a rotation (A141).
 	val kept: MachineDialogs = viewModel(viewModelStoreOwner = owner)
-	// The last tab shown here, as kept for this computer, until another is chosen.
-	remember(kept) { kept.startOn(vm.dashboard.value.dashboard) }
+	// The last tab shown here, as kept for this computer, until another is chosen: once, as the
+	// screen first shows (startOn does nothing after).
+	kept.startOn(vm.dashboard.value.dashboard)
 	var tab by kept.tab
 	var pages by kept.pages
 	val tabs = tabsShown(ui)
