@@ -105,7 +105,9 @@
 	<string name="conn_unauthorized">Not paired</string>
 	<string name="conn_certificate_changed">Certificate changed</string>
 	<string name="conn_refused">Refused</string>
+	<string name="conn_unreadable">Can\'t read the computer</string>
 	<string name="machine_refused_title">The computer turned this phone away</string>
+	<string name="machine_unreadable_title">This app can\'t read what the computer sends</string>
 	<!-- A small note under the computer's name when the app and the Elamon service are of different ages. -->
 	<string name="compat_update_app">This computer\'s Elamon service is newer than this app. Update Elamon to see everything it sends.</string>
 	<string name="compat_update_elamond">This computer runs elamond %1$s. Update it to %2$s or newer: some readings need it.</string>

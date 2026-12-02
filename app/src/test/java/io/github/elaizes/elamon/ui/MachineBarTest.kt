@@ -22,7 +22,8 @@ class MachineBarTest {
 		for (conn in Conn.entries) {
 			val shown = pageShown("disks", listOf("disks"), turnsAway(conn))
 			// Unpaired or refused while a page was open: the notice is the computer's, not the page's.
-			if (conn in setOf(Conn.Unauthorized, Conn.CertificateChanged, Conn.Refused, Conn.Incompatible)) assertNull(shown, conn.name)
+			// And what it sends unread (A139): the notice says why.
+			if (conn in setOf(Conn.Unauthorized, Conn.CertificateChanged, Conn.Refused, Conn.Incompatible, Conn.Unreadable)) assertNull(shown, conn.name)
 			// Offline or reconnecting, the page stays with its last readings, and so does its name.
 			else assertEquals("disks", shown, conn.name)
 		}

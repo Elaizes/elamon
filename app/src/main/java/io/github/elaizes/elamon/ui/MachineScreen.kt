@@ -243,6 +243,11 @@ fun MachineScreen(
 								Button(onClick = { vm.retry() }) { Text(stringResource(R.string.retry)) }
 							}
 						}
+						state.conn == Conn.Unreadable -> Centered {
+							Notice(Icons.Default.Warning, stringResource(R.string.machine_unreadable_title), state.refused?.text(resources())) {
+								Button(onClick = { vm.retry() }) { Text(stringResource(R.string.retry)) }
+							}
+						}
 						state.conn == Conn.Incompatible -> Centered {
 							val app = state.compat == Compat.UpdateApp
 							Notice(
@@ -535,7 +540,7 @@ private fun Tried(hosts: List<String>) {
 /** Whether the computer turned this phone away (unpaired, another certificate, refused, not understood): its screen is a notice then. */
 internal fun turnsAway(conn: Conn): Boolean = conn in TURNED_AWAY
 
-private val TURNED_AWAY = setOf(Conn.Unauthorized, Conn.CertificateChanged, Conn.Refused, Conn.Incompatible)
+private val TURNED_AWAY = setOf(Conn.Unauthorized, Conn.CertificateChanged, Conn.Refused, Conn.Incompatible, Conn.Unreadable)
 
 /** What `service.features` says when the computer offers this phone's role the dashboard editor (elamond 0.11). */
 const val EDITOR_FEATURE = "editor"
@@ -557,6 +562,7 @@ private fun connText(conn: Conn, intervalMs: Int): String = when (conn) {
 	Conn.CertificateChanged -> stringResource(R.string.conn_certificate_changed)
 	Conn.Refused -> stringResource(R.string.conn_refused)
 	Conn.Incompatible -> stringResource(R.string.conn_incompatible)
+	Conn.Unreadable -> stringResource(R.string.conn_unreadable)
 }
 
 fun Message.text(res: Resources): String = when (this) {

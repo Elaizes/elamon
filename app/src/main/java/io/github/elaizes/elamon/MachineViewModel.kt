@@ -55,7 +55,11 @@ import io.github.elaizes.elamon.data.reachPaired
 import io.github.elaizes.elamon.data.takeCodePoints
 import io.github.elaizes.elamon.data.text
 
-enum class Conn { Connecting, Live, Reconnecting, Offline, Unauthorized, CertificateChanged, Refused, Incompatible }
+/**
+ * [Unreadable]: the computer answered what this app can't read (a `ui`, a line): asked again after
+ * the longest wait, with why on the screen meanwhile (A139).
+ */
+enum class Conn { Connecting, Live, Reconnecting, Offline, Unauthorized, CertificateChanged, Refused, Incompatible, Unreadable }
 
 data class MachineState(
 	val conn: Conn = Conn.Connecting,
@@ -70,7 +74,7 @@ data class MachineState(
 	val histVersion: Long = 0,
 	/** When the last data line arrived (wall clock), for moving a track's position on between lines. */
 	val receivedAt: Long = 0,
-	/** Why the computer turned the stream away, with [Conn.Refused]. */
+	/** Why the computer turned the stream away, with [Conn.Refused]; what couldn't be read, with [Conn.Unreadable]. */
 	val refused: Message? = null,
 	/** With [Conn.Unauthorized]: this phone can't read its own token any more, rather than the computer refusing it. */
 	val keyLost: Boolean = false,
@@ -529,6 +533,14 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 					_state.update { it.copy(conn = Conn.Refused, refused = messageFor(e)) }
 					return
 				}
+				// Nor at once: asked again after the longest wait, with why on the screen (A139).
+				e.kind == ElamondException.Kind.Protocol -> {
+					workingHost = null
+					_state.update { it.copy(conn = Conn.Unreadable, refused = messageFor(e)) }
+					attempt = Limits.BACKOFF_DOUBLINGS
+					waitToLookAgain()
+					continue
+				}
 			}
 			// Lost, or another certificate (which the next look tells apart from another computer):
 			// look for the computer on every address again.
@@ -615,7 +627,6 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 				}
 			}
 			client.stream(opening.dashboard, opening.intervalMs).collect { line ->
-				attempt = 0
 				when (line) {
 					is StreamOpen -> {
 						streamId = line.stream
@@ -625,7 +636,12 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 						if (opening.dashboard == null) sent = sent.copy(dashboard = _state.value.ui?.tabs?.firstOrNull())
 						subscriber.start()
 					}
-					is DataLine -> handleData(line, host)
+					// Only data read is a stream that works: a `ui` that can't be read after `open` is no
+					// reason to ask again at once (A139).
+					is DataLine -> {
+						attempt = 0
+						handleData(line, host)
+					}
 					is UiChanged -> {
 						told(client, line.endpoints)
 						if (line.ui != _state.value.ui?.version) freshUi(client)
