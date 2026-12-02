@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -91,9 +90,10 @@ private class Pinch(val fingers: List<PointerId>, val window: Zoom, val x: Float
  *
  * One finger is left as it was, to read a value and to scroll the list: these are seen in the
  * Initial pass, before the chart's own handlers and the list's, and what is the zoom's alone is
- * consumed there, so that neither reads nor scrolls with it: every change while two fingers are
- * down and until all are up again, and the second tap of a double tap, from its down. A first tap
- * is left alone, so a press still reads at once.
+ * consumed there, so that neither reads nor scrolls with it: every change from when two fingers are
+ * down until all are up again. A first tap is left alone, so a press still reads at once; of the
+ * second only the down and the up, so it reads nothing, and once it moves (a scroll begun right
+ * after a tap) it is no double tap and is left alone too.
  */
 fun Modifier.zoomGestures(zoom: ChartZoom, inset: Dp, doubleTapSlop: Float): Modifier = pointerInput(zoom, inset, doubleTapSlop) {
 	// The last single tap's end, for a double tap: where and when.
@@ -105,13 +105,9 @@ fun Modifier.zoomGestures(zoom: ChartZoom, inset: Dp, doubleTapSlop: Float): Mod
 		val before = tapAt
 		tapAt = null
 		val after = down.uptimeMillis - tapUp
-		if (before != null && after in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis && (down.position - before).getDistance() <= doubleTapSlop) {
-			val x = share(down.position.x)
-			zoom.show(zoom.window.moved(x, x, Thresholds.ZOOM_DOUBLE_TAP))
-			down.consume()
-			consumeUntilUp()
-			return@awaitEachGesture
-		}
+		val second = before != null && after in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
+			(down.position - before).getDistance() <= doubleTapSlop
+		if (second) down.consume()
 		var pinch: Pinch? = null
 		var tap = true
 		var last: PointerInputChange = down
@@ -137,21 +133,20 @@ fun Modifier.zoomGestures(zoom: ChartZoom, inset: Dp, doubleTapSlop: Float): Mod
 			} else if (tap) {
 				val moved = (last.position - down.position).getDistance() > viewConfiguration.touchSlop
 				tap = !moved && last.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
+				// The second tap's up: twice closer around where it fell.
+				if (tap && second && pressed.isEmpty()) {
+					val x = share(down.position.x)
+					zoom.show(zoom.window.moved(x, x, Thresholds.ZOOM_DOUBLE_TAP))
+					event.changes.forEach { it.consume() }
+				}
 			}
 		} while (event.changes.any { it.pressed })
-		if (tap && pinch == null) {
+		// A tap, which a second may follow; the second ends a double tap.
+		if (tap && pinch == null && !second) {
 			tapAt = last.position
 			tapUp = last.uptimeMillis
 		}
 	}
-}
-
-/** Takes every change until no finger is down: a touch that is the zoom's alone. */
-private suspend fun AwaitPointerEventScope.consumeUntilUp() {
-	do {
-		val event = awaitPointerEvent(PointerEventPass.Initial)
-		event.changes.forEach { it.consume() }
-	} while (event.changes.any { it.pressed })
 }
 
 /**
