@@ -1072,6 +1072,12 @@ fn read_sensors(v: &mut Values, s: &Sample) {
 	v.put("fans.summary".into(), summary.map(text));
 }
 
+/// A field of [item] that is a value of its own too: `<of>.<key>.<field>`.
+fn put_both(v: &mut Values, item: &mut Item, of: &str, field: &'static str, value: Option<V>) {
+	v.put(format!("{of}.{}.{field}", item.key), value.clone());
+	item.set(field, value);
+}
+
 fn read_storage(v: &mut Values, s: &Sample) {
 	let mut keys = Keys::default();
 	let mut disks = Vec::new();
@@ -1080,18 +1086,14 @@ fn read_storage(v: &mut Values, s: &Sample) {
 		let key = keys.take(if trimmed.is_empty() { "root".into() } else { key_of(trimmed) });
 		let used = d.total.saturating_sub(d.available);
 		let percent = (d.total > 0).then(|| used as f64 / d.total as f64 * 100.0);
-		v.put(format!("disk.{key}.used"), Some(int(used)));
-		v.put(format!("disk.{key}.available"), Some(int(d.available)));
-		v.put(format!("disk.{key}.total"), Some(int(d.total)));
-		v.put(format!("disk.{key}.percent"), percent.map(float));
 		let mut item = Item::new(key, Role::Glance);
 		item.set("device", Some(text(d.device.clone())));
 		item.set("mount", Some(text(d.mount.clone())));
 		item.set("fs", Some(text(d.fs.clone())));
-		item.set("used", Some(int(used)));
-		item.set("available", Some(int(d.available)));
-		item.set("total", Some(int(d.total)));
-		item.set("percent", percent.map(float));
+		put_both(v, &mut item, "disk", "used", Some(int(used)));
+		put_both(v, &mut item, "disk", "available", Some(int(d.available)));
+		put_both(v, &mut item, "disk", "total", Some(int(d.total)));
+		put_both(v, &mut item, "disk", "percent", percent.map(float));
 		item.set("removable", Some(V::Bool(d.removable)));
 		item.limits = Some(Limits::load());
 		disks.push(item);
@@ -1102,13 +1104,11 @@ fn read_storage(v: &mut Values, s: &Sample) {
 	let mut io = Vec::new();
 	for d in &s.disk_io {
 		let key = keys.take(key_of(&d.name));
-		v.put(format!("disk_io.{key}.read"), Some(float(d.read)));
-		v.put(format!("disk_io.{key}.write"), Some(float(d.write)));
 		let mut item = Item::new(key, Role::Glance);
 		item.set("name", Some(text(d.name.clone())));
 		item.set("model", d.model.clone().map(text));
-		item.set("read", Some(float(d.read)));
-		item.set("write", Some(float(d.write)));
+		put_both(v, &mut item, "disk_io", "read", Some(float(d.read)));
+		put_both(v, &mut item, "disk_io", "write", Some(float(d.write)));
 		io.push(item);
 	}
 	v.collections.insert("disk_io", io);
@@ -1121,22 +1121,16 @@ fn read_network(v: &mut Values, s: &Sample) {
 	let mut items = Vec::new();
 	for n in &s.net {
 		let key = keys.take(key_of(&n.name));
-		v.put(format!("net.{key}.rx"), Some(float(n.rx)));
-		v.put(format!("net.{key}.tx"), Some(float(n.tx)));
-		v.put(format!("net.{key}.rx_total"), Some(int(n.rx_total)));
-		v.put(format!("net.{key}.tx_total"), Some(int(n.tx_total)));
-		v.put(format!("net.{key}.up"), Some(V::Bool(n.up)));
-		v.put(format!("net.{key}.speed"), n.speed.map(int));
 		let mut item = Item::new(key, Role::Glance);
 		item.set("name", Some(text(n.name.clone())));
 		item.set("kind", Some(text(n.kind)));
-		item.set("up", Some(V::Bool(n.up)));
 		item.set("addrs", Some(text(n.addrs.join(", "))));
-		item.set("rx", Some(float(n.rx)));
-		item.set("tx", Some(float(n.tx)));
-		item.set("rx_total", Some(int(n.rx_total)));
-		item.set("tx_total", Some(int(n.tx_total)));
-		item.set("speed", n.speed.map(int));
+		put_both(v, &mut item, "net", "up", Some(V::Bool(n.up)));
+		put_both(v, &mut item, "net", "rx", Some(float(n.rx)));
+		put_both(v, &mut item, "net", "tx", Some(float(n.tx)));
+		put_both(v, &mut item, "net", "rx_total", Some(int(n.rx_total)));
+		put_both(v, &mut item, "net", "tx_total", Some(int(n.tx_total)));
+		put_both(v, &mut item, "net", "speed", n.speed.map(int));
 		items.push(item);
 	}
 	v.collections.insert("net", items);
