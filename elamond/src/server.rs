@@ -940,9 +940,6 @@ fn answered_profile(hub: &Hub, client: &store::Client) -> String {
 	client.own_profile.clone().unwrap_or_else(|| profile_of(hub, client.profile.as_deref()))
 }
 
-/// Takes up the settings again after phones.toml changed, so the answer and the phone's first `ui`
-/// have its table; a reread that fails is the watcher's to report.
-
 #[derive(Deserialize)]
 pub(crate) struct PairRequest {
 	pub(crate) code: String,
