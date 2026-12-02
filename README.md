@@ -200,7 +200,8 @@ That is enough to watch. The rest is optional, each a few lines in the settings:
 
 ## Technical notes
 
-- A discrete GPU that has powered itself down is reported as asleep, not woken up to be read.
+- A discrete GPU that has powered itself down is reported as asleep, not woken up to be read; an
+  NVIDIA GPU with no load is asked once a minute, so that it can power down.
 - NVIDIA GPUs are read through NVML, AMD and Intel through sysfs. Intel graphics don't report
   their load without extra privileges (perf); the app shows the clock instead.
 - Per-process GPU use comes from the kernel's DRM fdinfo, so it covers your own processes.

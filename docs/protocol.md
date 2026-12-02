@@ -760,9 +760,12 @@ A media player: `{ id, name, status (Playing|Paused|Stopped), title?, artist?, a
 position? (s), volume? (%), has_art, can_next, can_previous, can_play, can_pause, can_seek }`; `volume`
 of the computer is left out where it can't be read.
 
-The service reads costlier sources (NVML, DRM, the process list, MPRIS) only while some client's
-dashboard on screen needs them, and lets a powered-down GPU sleep. A table of processes fills a tick
-after it is first asked for: their CPU and disk use are rates, which need two readings.
+The service reads costlier sources (NVML, DRM, the process list, MPRIS, a disk's own temperature)
+only while some client's dashboard on screen needs them, and lets a powered-down GPU sleep: an
+NVIDIA GPU with no load is let go of and asked again a minute later, its last reading shown
+meanwhile. A disk's temperature a rule looks at is read every `background` seconds with nobody
+looking. A table of processes fills a tick after it is first asked for: their CPU and disk use are
+rates, which need two readings.
 
 ### A log's state
 
