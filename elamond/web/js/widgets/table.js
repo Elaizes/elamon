@@ -267,8 +267,13 @@ export function create(w, env) {
 		const want = buttons.length ? [own.info, own.actions] : [own.info];
 		if (sheet.childElementCount !== want.length || want.some((p, i) => sheet.children[i] !== p)) sheet.replaceChildren(...want);
 	}
-	/** Row actions running now: while one runs, the others wait. @type {Set<string>} */
-	const busy = new Set();
+	/**
+	 * Row actions running now: while one runs, the others wait. In the page's memory, so a table
+	 * drawn again (another tab and back) still knows (G170).
+	 * @type {Set<string>}
+	 */
+	const busy = env.memory.get(`busy:${w.id}`) || new Set();
+	env.memory.set(`busy:${w.id}`, busy);
 
 	function render() {
 		const s = last;

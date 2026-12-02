@@ -726,6 +726,20 @@ def test_action(T):
 	runs = activity(page, 'action Greet')
 	check(len(runs) == before + 1 and runs[0]['result'] == 'ok', f'the activity log has not one run more, ok: {runs}')
 
+	# A run that takes a while goes on across another tab and back: the button drawn again still
+	# waits for it, can't start it again, and says how it ended (G170).
+	nap = page.get_by_role('button', name='Nap', exact=True)
+	nap.click()
+	expect(nap).to_have_attribute('aria-busy', 'true')
+	page.get_by_role('tab', name='Overview').click()
+	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+	page.get_by_role('tab', name='Control').click()
+	nap = page.get_by_role('button', name='Nap', exact=True)
+	expect(nap).to_have_attribute('aria-busy', 'true')
+	expect(nap).to_be_disabled()
+	expect(page.get_by_role('button', name='Nap: Done')).to_be_visible()
+	check(len(posts) == 2 and len(activity(page, 'action Nap')) == 1, f'Nap ran {len(activity(page, "action Nap"))} times ({len(posts) - 1} asked)')
+
 
 def test_rows(T):
 	"""A row of Processes opened: its buttons stay the same elements while the readings come in, so

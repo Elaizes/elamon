@@ -20,7 +20,12 @@ export function create(w, env) {
 		mark, h('span', { class: 'button-text' }, h('span', { class: 'button-label' }, label), caption));
 	const el = env.inGroup ? h('div', { class: 'w w-button in-group' }, button, outcome) : h('section', { class: 'card w w-button' }, button, outcome);
 	setAccent(el, w.color);
-	let running = false;
+	// A run, kept in the page's memory while it goes and after: the button drawn again (another tab
+	// and back, a new `ui`) still waits for it and shows how it ended, rather than run it again (G170).
+	const runKey = `run:${w.id}`;
+	/** @type {{ done: Promise<any>, result?: any } | undefined} */
+	const kept = env.memory.get(runKey);
+	let running = !!kept && !('result' in kept);
 	/** @type {import('./common.js').WidgetState | undefined} */
 	let last;
 	const iconName = w.icon || (action && action.icon) || (opensOnly ? null : 'play');
@@ -39,18 +44,35 @@ export function create(w, env) {
 			return;
 		}
 		if (!action || running) return;
+		/** @type {{ done: Promise<any>, result?: any }} */
+		const run = { done: env.run(action, w.params && typeof w.params === 'object' ? w.params : {}, w, label) };
+		env.memory.set(runKey, run);
+		follow(run);
+	});
+	/** Waits for `run` to end and shows how. @param {{ done: Promise<any>, result?: any }} run */
+	function follow(run) {
 		running = true;
 		show();
-		const r = await env.run(action, w.params && typeof w.params === 'object' ? w.params : {}, w, label);
-		running = false;
-		show();
+		/** @param {any} r */
+		const fin = (r) => {
+			run.result = r;
+			running = false;
+			show();
+			ended(r);
+		};
+		run.done.then(fin, () => fin(null));
+	}
+	/** How a command ended, under the button. @param {any} r */
+	function ended(r) {
 		if (r && isCommandResult(r)) {
 			const pill = outcomePill(r);
 			const b = h('button', { type: 'button', class: 'pill-button', 'aria-label': `${label}: ${pill.textContent}` }, pill);
 			b.addEventListener('click', () => showOutput(label, r));
 			outcome.replaceChildren(b);
 		}
-	});
+	}
+	if (kept && 'result' in kept) ended(kept.result);
+	else if (kept) follow(kept);
 	show();
 	return {
 		el,

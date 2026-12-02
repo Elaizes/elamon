@@ -86,6 +86,12 @@ confirm = true
 name = "Quiet"
 command = ["echo", "quietly"]
 confirm = false
+
+# One that takes a while (G170).
+[actions.nap]
+name = "Nap"
+command = ["sleep", "3"]
+confirm = false
 TOML
 chmod 444 "$main"
 ln -s "$main" "$work/cfg/elamond.toml"
