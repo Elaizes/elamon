@@ -307,7 +307,18 @@ export function create(w, env) {
 			}
 			r.fill(row, fractions ? fractions[i] : null, !!s && !all.some((x) => x.key === row.key));
 			const next = prev ? prev.nextElementSibling : list.firstElementChild;
-			if (next !== r.li) list.insertBefore(r.li, next);
+			if (next !== r.li) {
+				if (r.li.parentElement === list && r.li.contains(document.activeElement)) {
+					// A node moved loses the focus: the row with it stays, and the rows before it, which
+					// come later, go past it (G169).
+					const anchor = r.li.nextSibling;
+					for (let n = next; n && n !== r.li; ) {
+						const after = n.nextElementSibling;
+						list.insertBefore(n, anchor);
+						n = after;
+					}
+				} else list.insertBefore(r.li, next);
+			}
 			prev = r.li;
 		});
 		for (const [k, r] of rowEls) {

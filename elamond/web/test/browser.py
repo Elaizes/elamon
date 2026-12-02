@@ -766,7 +766,9 @@ def test_rows(T):
 	is cancelled)."""
 	page = T.page()
 	page.goto(BASE + '/#/tab/processes')
-	first = page.locator('li.t-row').first
+	# The service's own row: a process that stays while the test looks (the busiest may end, and its
+	# row with it).
+	first = page.locator('li.t-row', has_text='elamond').first
 	expect(first).to_be_visible()
 	first.locator('button.t-main, button.t-details').first.click()
 	# The row moves as the list is sorted by the readings: its sheet is the one open.
@@ -775,7 +777,7 @@ def test_rows(T):
 	button = quit_.element_handle()
 	button.focus()
 	page.wait_for_timeout(2500)
-	check(page.evaluate('(b) => b.isConnected && document.activeElement === b', button), 'the opened row\'s button was made anew under the focus')
+	check(page.evaluate('(b) => b.isConnected && document.activeElement === b', button), 'the opened row\'s button was made anew, or lost the focus as the rows were sorted')
 	# Enter on it, the readings having come since: the button asks first.
 	page.keyboard.press('Enter')
 	sure = page.get_by_role('dialog')
