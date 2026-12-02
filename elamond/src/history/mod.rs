@@ -5,6 +5,7 @@
 
 pub mod api;
 pub mod disk;
+pub mod range;
 pub mod ring;
 pub mod timeline;
 

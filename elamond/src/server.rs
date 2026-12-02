@@ -2310,6 +2310,12 @@ dashboards = ["overview", "control"]
 			assert!(usage[351..358].iter().all(|x| *x == 25.0) && usage[..348].iter().all(serde_json::Value::is_null), "{usage:?}");
 			assert!(temp.iter().all(serde_json::Value::is_null));
 		}
+		// A range by its name, whether the settings' `ranges` list it or not: an hour and a half of
+		// 5-minute points for 36 hours, the last ten 10-second points a minute each for 12.
+		for (range, step_ms, buckets) in [("36h", 300_000, 432), ("12h", 60_000, 720), ("2d", 300_000, 576), ("90d", 10_800_000, 720)] {
+			let (status, v) = call(&hub, "GET", &path("secret/load", range), "admin", "").await;
+			assert_eq!((status, v["range"].as_str(), v["step_ms"].as_u64(), v["t"].as_array().map(Vec::len)), (StatusCode::OK, Some(range), Some(step_ms), Some(buckets)), "{v}");
+		}
 		// Any range for a graph, a small one too; not for what isn't a graph.
 		let (status, v) = call(&hub, "GET", &path("overview/network", "all"), "glance", "").await;
 		assert_eq!((status, v["range"].as_str(), v["v"].as_array().map(Vec::len)), (StatusCode::OK, Some("all"), Some(2)), "{v}");
@@ -2318,7 +2324,16 @@ dashboards = ["overview", "control"]
 			assert_eq!((status, v["error"].as_str()), (StatusCode::NOT_FOUND, Some("no_such_widget")), "{widget}: {v}");
 		}
 		// A range or a widget missing, or not one of those, is a bad parameter.
-		for (query, which) in [("widget=secret/load&range=2h", "range"), ("widget=secret/load", "range"), ("range=1h", "widget"), ("widget=&range=1h", "widget"), ("", "widget")] {
+		for (query, which) in [
+			("widget=secret/load&range=90m", "range"),
+			("widget=secret/load&range=11y", "range"),
+			("widget=secret/load&range=01h", "range"),
+			("widget=secret/load&range=", "range"),
+			("widget=secret/load", "range"),
+			("range=1h", "widget"),
+			("widget=&range=1h", "widget"),
+			("", "widget"),
+		] {
 			let (status, v) = call(&hub, "GET", &format!("/api/v1/history?{query}"), "admin", "").await;
 			assert_eq!((status, v["error"].as_str(), v["message"].as_str()), (StatusCode::BAD_REQUEST, Some("bad_param"), Some(which)), "{query}");
 		}
@@ -2372,7 +2387,10 @@ dashboards = ["overview", "control"]
 				assert_eq!((status, v["range"].as_str(), segments(&v).len()), (StatusCode::OK, Some("1h"), 1), "{phone}: {v}");
 			}
 		}
-		let (status, v) = call(&hub, "GET", &path("ups.eco/power", "2d"), "admin", "").await;
+		// A range by its name, as long as the name says, whether `ranges` lists it or not.
+		let (status, two) = call(&hub, "GET", &path("ups.eco/power", "2d"), "admin", "").await;
+		assert_eq!((status, two["range"].as_str(), two["to"].as_u64().unwrap() - two["from"].as_u64().unwrap()), (StatusCode::OK, Some("2d"), 2 * 86_400_000), "{two}");
+		let (status, v) = call(&hub, "GET", &path("ups.eco/power", "90m"), "admin", "").await;
 		assert_eq!((status, v["error"].as_str(), v["message"].as_str()), (StatusCode::BAD_REQUEST, Some("bad_param"), Some("range")), "{v}");
 		// A client that doesn't draw timelines has a text in their place, and no history of them.
 		assert_eq!(call(&hub, "GET", "/api/v1/ui?widgets=value,text,status,graph", "admin", "").await.0, StatusCode::OK);

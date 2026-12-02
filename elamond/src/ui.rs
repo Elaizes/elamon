@@ -1142,13 +1142,13 @@ impl Ctx<'_> {
 				o.opt("floor", d.floor.as_ref().map(|n| self.in_units_of(n, first)));
 				// The long history behind it, but for a small graph's.
 				if d.ranges != Some(false) && d.height.as_deref() != Some("small") {
-					o.put("ranges", Value::Array(crate::history::api::RANGES.iter().map(|r| Value::from(*r)).collect()));
+					o.put("ranges", Value::Array(crate::history::range::DEFAULT.iter().map(|r| Value::from(*r)).collect()));
 				}
 			}
 			"timeline" => {
 				o.put("range", d.range.unwrap_or(crate::consts::cadence::TIMELINE_RANGE));
 				if d.ranges != Some(false) {
-					o.put("ranges", Value::Array(crate::history::api::RANGES.iter().map(|r| Value::from(*r)).collect()));
+					o.put("ranges", Value::Array(crate::history::range::DEFAULT.iter().map(|r| Value::from(*r)).collect()));
 				}
 				// Only as the settings give it: without it, a client tells durations.
 				o.opt("legend", d.legend.clone());

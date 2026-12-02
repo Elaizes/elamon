@@ -1,5 +1,5 @@
-//! `GET /api/v1/history` (docs/protocol.md): a graph's long history over one of six ranges, each
-//! bucket the mean of a tier's points in it; a timeline's segments over one.
+//! `GET /api/v1/history` (docs/protocol.md): a graph's long history over a range named as
+//! `range` reads names, each bucket the mean of a tier's points in it; a timeline's segments over one.
 
 use std::sync::Arc;
 
@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::disk::{Point, Store, Tier, EARLIEST_SECS};
+use super::range::{self, Span};
 use super::timeline::{self, Change};
 use crate::access::Caller;
 use crate::errors::ErrorCode;
@@ -17,23 +18,24 @@ use crate::server::{error, error_with, json_response, ClientApp, Hub};
 use crate::ui::{Obj, Put, Ui, UiWidget};
 use crate::values::{self, Units, Values};
 
-/// The ranges `/history` answers, as `ranges` offers them in `ui`.
-pub const RANGES: [&str; 6] = ["1h", "24h", "7d", "30d", "1y", "all"];
-
 /// `all` comes in no more buckets than these.
 const ALL_BUCKETS: u64 = 800;
+/// A range of a length comes in no more buckets than these: a year in half days.
+const MOST_BUCKETS: u64 = 730;
 
 /// How `range` is answered: from the points of which tier, in buckets of how many seconds, and how
-/// many of them; for `all`, hours and as many as there are from the oldest point.
+/// many of them; for `all`, hours and as many as there are from the oldest point. A range of a
+/// length is answered from the finest tier that keeps points so long, in buckets of the fewest of
+/// its steps that keep them to `MOST_BUCKETS`, as many as fit in it whole. None for what is no
+/// range's name.
 pub fn plan(range: &str) -> Option<(Tier, u64, Option<u64>)> {
-	Some(match range {
-		"1h" => (Tier::S10, 10, Some(360)),
-		"24h" => (Tier::S10, 120, Some(720)),
-		"7d" => (Tier::M5, 900, Some(672)),
-		"30d" => (Tier::M5, 3600, Some(720)),
-		"1y" => (Tier::H1, 43_200, Some(730)),
-		"all" => (Tier::H1, 3600, None),
-		_ => return None,
+	Some(match range::span(range)? {
+		Span::All => (Tier::H1, Tier::H1.step(), None),
+		Span::Secs(secs) => {
+			let tier = Tier::ALL.into_iter().find(|t| t.window().is_none_or(|slots| secs <= slots * t.step()))?;
+			let step = tier.step() * (secs / ((MOST_BUCKETS + 1) * tier.step()) + 1);
+			(tier, step, Some(secs / step))
+		}
 	})
 }
 
@@ -81,12 +83,10 @@ fn widget_in<'a>(ui: &'a Ui, id: &str) -> Option<&'a UiWidget> {
 /// segments from the range before `now_ms` (for `all`, its first change) to `now_ms`. None for a
 /// range there isn't.
 pub fn timeline(changes: &[Change], widget: &str, range: &str, now_ms: u64) -> Option<Obj> {
-	// As long as a graph of the range: its points times its step.
-	let (_, step, points) = plan(range)?;
-	let secs = points.map(|n| n * step);
-	let from = match secs {
-		Some(s) => now_ms.saturating_sub(s * 1000),
-		None => changes.first().map_or(now_ms, |c| c.t.saturating_mul(1000).min(now_ms)),
+	// As long as the name says, whatever buckets a graph of the range comes in.
+	let from = match range::span(range)? {
+		Span::Secs(s) => now_ms.saturating_sub(s * 1000),
+		Span::All => changes.first().map_or(now_ms, |c| c.t.saturating_mul(1000).min(now_ms)),
 	};
 	let mut o = Obj::new();
 	o.put("widget", widget);
@@ -196,9 +196,59 @@ mod tests {
 			assert!(a["v"][0].as_array().unwrap().iter().all(Value::is_null), "{range}: nothing there yet");
 			assert!(buckets <= 800);
 		}
-		assert!(plan("2h").is_none() && plan("").is_none() && plan("ALL").is_none());
-		assert_eq!(RANGES.map(|r| plan(r).is_some()), [true; 6]);
+		assert!(plan("90m").is_none() && plan("").is_none() && plan("ALL").is_none() && plan("11y").is_none());
+		assert_eq!(range::DEFAULT.map(|r| plan(r).is_some()), [true; 6]);
 		std::fs::remove_dir_all(&dir).unwrap();
+	}
+
+	/// A range the settings name: the finest tier that keeps points so long, the fewest of its steps
+	/// to a bucket that keep the buckets to 730, and the buckets that fit in it whole.
+	#[test]
+	fn a_range_of_any_length_has_the_tier_step_and_buckets_its_length_gives() {
+		let table = [
+			("12h", Tier::S10, 60, 720),
+			("13h", Tier::S10, 70, 668),
+			("2h", Tier::S10, 10, 720),
+			("1d", Tier::S10, 120, 720),
+			("25h", Tier::M5, 300, 300),
+			("36h", Tier::M5, 300, 432),
+			("48h", Tier::M5, 300, 576),
+			("2d", Tier::M5, 300, 576),
+			("3d", Tier::M5, 600, 432),
+			("31d", Tier::H1, 7200, 372),
+			("90d", Tier::H1, 10_800, 720),
+			("2y", Tier::H1, 86_400, 730),
+			("10y", Tier::H1, 432_000, 730),
+			("87600h", Tier::H1, 432_000, 730),
+		];
+		for (range, tier, step, buckets) in table {
+			let (t, s, n) = plan(range).unwrap();
+			assert_eq!((t, s, n), (tier, step, Some(buckets)), "{range}");
+			assert!(buckets <= MOST_BUCKETS && s % t.step() == 0, "{range}");
+			// A step less of the tier's would be over the most.
+			let Some(Span::Secs(secs)) = range::span(range) else { panic!("{range}") };
+			assert!(s == t.step() || secs / (s - t.step()) > MOST_BUCKETS, "{range}");
+			// Never from a tier that no longer has the range's start.
+			assert!(t.window().is_none_or(|w| secs <= w * t.step()), "{range}");
+		}
+		// The answer itself, for one of them.
+		let dir = scratch("named");
+		let store = Store::new(dir.clone());
+		let a = answer(&store, "36h", &["cpu.usage"], Units::default());
+		assert_eq!((a["range"].as_str(), a["step_ms"].as_u64(), a["t"].as_array().map(Vec::len)), (Some("36h"), Some(300_000), Some(432)));
+		assert_eq!(a["to"].as_u64().unwrap() - a["from"].as_u64().unwrap(), 36 * 3_600_000);
+		std::fs::remove_dir_all(&dir).unwrap();
+	}
+
+	/// A timeline is as long as its range's name says, also where a graph's buckets don't fill it.
+	#[test]
+	fn a_timeline_spans_what_the_name_says() {
+		let now_ms = NOW_MS;
+		for (range, secs) in [("13h", 46_800), ("36h", 129_600), ("7d", 604_800), ("1y", 31_536_000)] {
+			let o = Value::Object(timeline(&[], "ups/power", range, now_ms).unwrap());
+			assert_eq!((o["from"].as_u64(), o["to"].as_u64()), (Some(now_ms - secs * 1000), Some(now_ms)), "{range}");
+		}
+		assert!(timeline(&[], "ups/power", "90m", now_ms).is_none());
 	}
 
 	#[test]
