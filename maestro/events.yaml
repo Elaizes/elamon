@@ -8,18 +8,17 @@ appId: io.github.elaizes.elamon.debug
     direction: RIGHT
     timeout: 10000
 - tapOn: "Events"
+# The page to the log's end at once: with the simulated UPS's events of a long run, the newest
+# lines are below the screen's edge. Swiped on the header, so the page moves, not the log.
+- swipe:
+    start: 50%, 24%
+    end: 50%, 6%
+    duration: 800
 - extendedWaitUntil:
     visible: ".*maestro event one"
     timeout: 20000
 # The rule's place in a line is `elamond notify`'s name for its events.
 - assertVisible: ".*notify.*"
-# The page to the log's end: with the simulated UPS's events of a long run, the newest lines
-# are below the screen's edge. Swiped on the header, so the page moves, not the log, which goes
-# on following its newest.
-- swipe:
-    start: 50%, 24%
-    end: 50%, 6%
-    duration: 800
 - extendedWaitUntil:
     visible: ".*maestro event two"
     timeout: 60000
