@@ -108,7 +108,7 @@ with subtest("the page is served with the headers that keep it to itself, and he
 	# Its scripts under the same policy; nothing else of web/ (its tests) outside /api/.
 	status, h, _ = request("GET", "/web/js/main.js", "")
 	assert status == 200 and h["content-type"][0].startswith("text/javascript") and h["content-security-policy"] == csp, (status, h)
-	assert answer("GET", "/web/test/mock.mjs", "") == (404, {"error": "not_found"})
+	assert answer("GET", "/web/test/browser.py", "") == (404, {"error": "not_found"})
 	# hello needs no token; an answer of the API is never kept.
 	status, h, hello = call("GET", "/api/v1/hello", "")
 	assert status == 200 and hello["api"] == 2 and hello["version"] == "0.11.4", hello

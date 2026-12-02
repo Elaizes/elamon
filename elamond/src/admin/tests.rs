@@ -95,7 +95,7 @@ async fn the_page_is_served_with_its_headers() {
 	assert_eq!(status, StatusCode::OK);
 	assert!(headers[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/javascript"));
 	// Its tests and anything else aren't served; the API's answers aren't kept.
-	for path in ["/web/test/mock.mjs", "/web/jsconfig.json", "/web/../Cargo.toml", "/nothing"] {
+	for path in ["/web/test/browser.py", "/web/jsconfig.json", "/web/../Cargo.toml", "/nothing"] {
 		assert_eq!(send(&hub, browser("GET", path, None, None, "")).await.0, StatusCode::NOT_FOUND, "{path}");
 	}
 	let (_, headers, _) = send(&hub, browser("GET", "/api/v1/hello", None, None, "")).await;
