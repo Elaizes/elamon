@@ -352,6 +352,8 @@ class MainActivity : FragmentActivity() {
 	private fun handle(intent: Intent?) {
 		// A widget's computer: its screen, over what was open, or back to it where it is open already.
 		intent?.getStringExtra(EXTRA_MACHINE)?.let { id ->
+			// Its editor open: left as it is, draft and all, rather than taken off without a word (A144).
+			if (nav.stack.any { it is Screen.Editor && it.machine == id }) return
 			if (MachineStore.get(this).get(id) != null) nav.show(Screen.Machine(id))
 			return
 		}
