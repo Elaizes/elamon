@@ -140,6 +140,12 @@ export class Canvas {
 
 	/** Draws the draft's widgets anew. */
 	render() {
+		// Not under a widget dragged or sized: its handle holds the pointer, and the live values would
+		// stop till the next change (G153). Drawn once it is let go.
+		if (this.busy) {
+			this.pending = true;
+			return;
+		}
 		const focused = document.activeElement instanceof HTMLElement && this.el.contains(document.activeElement) ? document.activeElement.dataset.path : undefined;
 		this.destroyViews();
 		clear(this.el);
