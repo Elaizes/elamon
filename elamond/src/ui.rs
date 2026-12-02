@@ -389,7 +389,7 @@ impl Ctx<'_> {
 			Some(name) => {
 				let key = id.strip_prefix(base)?.strip_prefix('.')?;
 				let def = values::collection_def(name)?;
-				let item = self.view.collection(name)?.into_iter().find(|i| i.key == key)?;
+				let item = self.view.item(name, key)?;
 				Some(ItemOf::Item(def.name, item))
 			}
 			None if id != base => return None,

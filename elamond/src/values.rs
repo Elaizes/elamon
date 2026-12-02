@@ -1363,25 +1363,31 @@ impl<'a> View<'a> {
 			return None;
 		}
 		let items = self.values.collections.get(name).map(Vec::as_slice).unwrap_or_default();
+		Some(items.iter().filter(|i| self.role >= i.role).map(|i| self.converted(name, i)).collect())
+	}
+
+	/// The item `key` of a collection, as `collection` gives it, without the others (G134).
+	pub fn item(&self, name: &str, key: &str) -> Option<Item> {
+		if self.role < collection_role(name) {
+			return None;
+		}
+		let i = self.values.collections.get(name)?.iter().find(|i| i.key == key && self.role >= i.role)?;
+		Some(self.converted(name, i))
+	}
+
+	/// An item of the collection `name` in this client's units.
+	fn converted(&self, name: &str, i: &Item) -> Item {
 		let network = name == "net";
-		Some(
-			items
-				.iter()
-				.filter(|i| self.role >= i.role)
-				.map(|i| {
-					let mut item = i.clone();
-					for (field, v) in item.fields.iter_mut() {
-						let unit = field_def(name, field).map_or("", |f| f.1);
-						*v = convert(v, unit, network, self.units).0;
-					}
-					if let Some(l) = &item.limits {
-						let unit = collection_def(name).and_then(|c| c.level_field).and_then(|f| field_def(name, f)).map_or("", |f| f.1);
-						item.limits = Some(convert_limits(l, unit, network, self.units));
-					}
-					item
-				})
-				.collect(),
-		)
+		let mut item = i.clone();
+		for (field, v) in item.fields.iter_mut() {
+			let unit = field_def(name, field).map_or("", |f| f.1);
+			*v = convert(v, unit, network, self.units).0;
+		}
+		if let Some(l) = &item.limits {
+			let unit = collection_def(name).and_then(|c| c.level_field).and_then(|f| field_def(name, f)).map_or("", |f| f.1);
+			item.limits = Some(convert_limits(l, unit, network, self.units));
+		}
+		item
 	}
 
 	/// The level of an item of `collection`, by its collection's field and its own limits.
@@ -1498,6 +1504,13 @@ mod tests {
 		// Disk rates aren't the network's.
 		assert_eq!(glance.get("disk.read").unwrap().unit, "B/s");
 		assert_eq!(glance.collection("temps").unwrap()[0].get("value"), Some(V::Float(to_f(41.5))));
+		// One item, as the whole collection gives it, without the others (G134).
+		for name in ["temps", "net", "disks"] {
+			for i in glance.collection(name).unwrap() {
+				assert_eq!(glance.item(name, &i.key).as_ref(), Some(&i), "{name}.{}", i.key);
+			}
+		}
+		assert!(glance.item("temps", "nothing").is_none() && glance.item("processes", "4242").is_none());
 		assert_eq!(glance.text("mem.used", Some("bytes")).as_deref(), Some("7.45 GiB"));
 		let monitor = View::new(&v, Role::Monitor, Units::default());
 		assert_eq!(monitor.get("volume.muted").map(|s| s.v), Some(V::Bool(false)));
