@@ -277,12 +277,12 @@ The protocol between the service and its clients, the app and the page:
 | 0.11.2 | an evener look of the app |
 | 0.11.3 | the web page's new colours and its light, dark and black themes |
 | 0.11.4 | the page's side bar, the page as wide as the window, a layout picked in the browser |
+| 0.11.5 | fixes and simpler code before 1.0 |
 
 Next:
 
-- **0.11.5**: the page's admin panel.
 - **1.0**: once a month of use goes by without a change to the settings or the protocol.
-- **After 1.0**: a certificate the browsers take without a warning.
+- **1.1**: a certificate the browsers take without a warning.
 
 Not planned: the service for Windows or macOS, and app stores (the app is the APK in each release).
 
