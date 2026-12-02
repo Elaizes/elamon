@@ -33,8 +33,11 @@ export function dropdown(button, id, items, start = false) {
 		if (!wrap.contains(/** @type {Node} */ (e.target))) close();
 	};
 	// Focus gone elsewhere (Tab out of it): closed, so Escape and the page's keys are the page's again.
+	// Gone to nothing is no leaving: Safari gives a pressed button no focus, so a pick in the menu
+	// would close it first (G172); a press outside closes it anyway.
 	wrap.addEventListener('focusout', (e) => {
-		if (!list.hidden && !wrap.contains(/** @type {Node | null} */ (e.relatedTarget))) close();
+		const to = /** @type {Node | null} */ (e.relatedTarget);
+		if (!list.hidden && to && !wrap.contains(to)) close();
 	});
 	button.addEventListener('click', () => {
 		if (!list.hidden) return close();
