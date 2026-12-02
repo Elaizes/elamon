@@ -361,10 +361,7 @@ impl Refused {
 pub fn apply(place: &Place, w: &Write, keep: u64) -> Result<Written, Refused> {
 	for p in w.put.map(|(p, _)| p).into_iter().chain(w.remove) {
 		if let Some(why) = read_only(place, p) {
-			// A new drop-in isn't there to be read-only; its folder is the settings' own.
-			if fs::symlink_metadata(p).is_ok() || !why.starts_with("a link") {
-				return Err(Refused::ReadOnly(why));
-			}
+			return Err(Refused::ReadOnly(why));
 		}
 	}
 	let now = text_of(&w.file.path).map_err(|e| Refused::Io(e.to_string()))?;
