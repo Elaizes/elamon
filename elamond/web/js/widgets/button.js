@@ -32,7 +32,9 @@ export function create(w, env) {
 	const enabled = () => (opensOnly ? env.canOpen(w.open) : !!action && env.controlOn && stateEnabled(last));
 	const show = () => {
 		mark.replaceChildren(running ? h('span', { class: 'spinner', 'aria-hidden': 'true' }) : icon(tile ? iconName : opensOnly ? iconName : 'play', 'w-icon'));
-		button.disabled = !enabled() || running;
+		// Disabled only where it can't be used; while it runs, said so, the focus left on it (G175).
+		button.disabled = !enabled();
+		button.setAttribute('aria-disabled', String(running));
 		button.setAttribute('aria-busy', String(running));
 		const cap = captionOf(w, last);
 		caption.hidden = !cap;

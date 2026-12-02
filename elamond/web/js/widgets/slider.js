@@ -32,21 +32,36 @@ export function create(w, env) {
 		setText(value, shown);
 		input.setAttribute('aria-valuetext', shown);
 		input.classList.toggle('empty', n == null && !dragging);
-		input.disabled = n == null || !action || !param || !env.controlOn || !stateEnabled(last) || running;
+		// Disabled only where it can't be used; while it runs, said so, the focus and the arrows left
+		// on it (G175), and what it is moved to meanwhile is sent once it is done.
+		input.disabled = n == null || !action || !param || !env.controlOn || !stateEnabled(last);
+		input.setAttribute('aria-disabled', String(running));
 		cap.set(captionOf(w, last));
 	};
 	input.addEventListener('input', () => {
 		dragging = true;
 		if (param) setText(value, words(snap(Number(input.value), param)));
 	});
+	/** A value moved to while the one before was being set: set after it. @type {number | null} */
+	let next = null;
 	input.addEventListener('change', async () => {
 		dragging = false;
 		if (!action || !param || !w.param) return show();
-		const v = asNumber(snap(Number(input.value), param), param);
+		let v = asNumber(snap(Number(input.value), param), param);
 		input.value = String(v);
+		if (running) {
+			next = v;
+			return;
+		}
 		running = true;
 		show();
-		await env.run(action, { ...(w.params || {}), [w.param]: v }, w, label + S.panels.separator + words(v));
+		for (;;) {
+			await env.run(action, { ...(w.params || {}), [w.param]: v }, w, label + S.panels.separator + words(v));
+			if (next == null || next === v) break;
+			v = next;
+			next = null;
+		}
+		next = null;
 		running = false;
 		show();
 	});

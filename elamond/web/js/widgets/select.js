@@ -46,7 +46,8 @@ export function create(w, env) {
 	});
 	body.append(cap.el, group);
 	const show = () => {
-		const enabled = !!action && !!w.param && env.controlOn && stateEnabled(last) && !running;
+		// Disabled only where it can't be used; while one runs, said so, the focus left where it is (G175).
+		const enabled = !!action && !!w.param && env.controlOn && stateEnabled(last);
 		const now = last ? last.v : null;
 		const any = buttons.some(({ value }) => value === now);
 		buttons.forEach(({ b, value }, i) => {
@@ -54,6 +55,7 @@ export function create(w, env) {
 			b.setAttribute('aria-checked', String(on));
 			b.tabIndex = on || (!any && i === 0) ? 0 : -1;
 			b.disabled = !enabled;
+			b.setAttribute('aria-disabled', String(running));
 		});
 		group.setAttribute('aria-busy', String(running));
 		cap.set(captionOf(w, last));

@@ -25,7 +25,10 @@ export function create(w, env) {
 	const checked = () => !!last && last.v != null && sameValue(last.v, on);
 	const show = () => {
 		button.setAttribute('aria-checked', String(checked()));
-		button.disabled = !action || !w.param || !env.controlOn || !stateEnabled(last) || running;
+		// Disabled only where it can't be used: one taken out of use while it runs loses the focus,
+		// and Tab starts again from the top (G175). Meanwhile it says so, and a press does nothing.
+		button.disabled = !action || !w.param || !env.controlOn || !stateEnabled(last);
+		button.setAttribute('aria-disabled', String(running));
 		button.setAttribute('aria-busy', String(running));
 		const cap = captionOf(w, last);
 		caption.hidden = !cap;

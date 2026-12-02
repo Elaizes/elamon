@@ -243,6 +243,8 @@ button.primary { background: var(--primary); color: var(--on-primary); border-co
 button.danger { background: var(--hot); color: var(--on-hot); border-color: transparent; }
 button.quiet { background: transparent; border-color: transparent; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Taken out of use while it runs, the focus left on it: it looks as a disabled one does (G175). */
+button[aria-disabled="true"], input[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
 
 input, select, textarea {
 	min-height: var(--tap);

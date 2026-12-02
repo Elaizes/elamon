@@ -748,6 +748,8 @@ def test_action(T):
 	nap = page.get_by_role('button', name='Nap', exact=True)
 	nap.click()
 	expect(nap).to_have_attribute('aria-busy', 'true')
+	# It keeps the focus while it runs (G175).
+	expect(nap).to_be_focused()
 	page.get_by_role('tab', name='Overview').click()
 	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
 	page.get_by_role('tab', name='Control').click()

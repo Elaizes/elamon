@@ -318,7 +318,7 @@ button.t-main:hover, a.t-main:hover { background: var(--surface-2); box-shadow: 
 .w-button.card, .w-toggle.card { padding: 0; }
 .action-button, .switch-row { display: flex; align-items: flex-start; gap: var(--s2); width: 100%; min-height: var(--tap); text-align: left; border: 0; border-radius: calc(var(--radius) - 1px); background: transparent;
 	padding: calc(var(--pad) - (var(--row-h) - var(--t2) * 1.4) / 2) var(--pad); }
-.action-button:hover:not(:disabled), .switch-row:hover:not(:disabled) { background: var(--surface-2); }
+.action-button:hover:not(:disabled):not([aria-disabled="true"]), .switch-row:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--surface-2); }
 .in-group { display: flex; flex-direction: column; }
 .in-group > .action-button, .in-group > .switch-row { flex: 1; background: var(--tile); border-radius: var(--radius-in); }
 .button-mark { display: inline-grid; place-items: center; width: var(--icon); height: var(--row-h); color: var(--accent, var(--primary)); flex: none; }
