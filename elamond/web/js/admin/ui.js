@@ -24,7 +24,6 @@ export function makeEnv(ctx) {
 	let gone = false;
 	return {
 		ctx,
-		signal: ctrl.signal,
 		async call(path, body) {
 			try {
 				return await api(BASE + path, { body, signal: ctrl.signal });
@@ -98,19 +97,6 @@ export function head(title, ...tools) {
 /** A button. @param {string} text @param {() => void} onclick @param {string} [cls] */
 export function button(text, onclick, cls) {
 	return h('button', { type: 'button', class: cls || null, onclick: () => onclick() }, text);
-}
-
-/**
- * Runs `work` with `btn` turned off meanwhile.
- * @param {HTMLButtonElement} btn @param {() => Promise<unknown>} work
- */
-export async function busy(btn, work) {
-	btn.disabled = true;
-	try {
-		await work();
-	} finally {
-		btn.disabled = false;
-	}
 }
 
 /** A card with a heading. @param {string | null} title @param {...Child} children */

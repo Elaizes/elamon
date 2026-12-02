@@ -4,7 +4,7 @@
 import { h, append } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { roleName, roleChoice } from '../roles.js';
-import { head, button, card, chip, kv, failure, loading, checkbox } from './ui.js';
+import { head, button, card, kv, failure, loading, checkbox } from './ui.js';
 import { qrMatrix, qrScale } from './qr.js';
 import { countdown, ago, nowS } from './time.js';
 import { groupCode } from './text.js';

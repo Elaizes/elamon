@@ -38,14 +38,3 @@ export function classifyDiff(lines) {
 	}
 	return out;
 }
-
-/** How many lines the draft adds and takes away. @param {DiffLine[]} lines */
-export function diffCounts(lines) {
-	let added = 0;
-	let removed = 0;
-	for (const l of lines) {
-		if (l.kind === 'add') added++;
-		else if (l.kind === 'del') removed++;
-	}
-	return { added, removed };
-}

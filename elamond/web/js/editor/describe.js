@@ -328,10 +328,7 @@ export function matchDrawn(drawn, prefix, list) {
 	const placed = new Map();
 	list.forEach((w, i) => {
 		if (w && typeof w.id === 'string' && w.id) named.set(w.id, i);
-		else {
-			placed.set(String(i), i);
-			placed.set(`w${i}`, i);
-		}
+		else placed.set(String(i), i);
 	});
 	/** @type {any[][]} */
 	const out = list.map(() => []);

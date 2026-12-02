@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-	draft, isDirty, rebase, clone, stable, setKey, listAt, widgetAt, addWidget, removeWidget, moveWidget, nudge,
+	draft, isDirty, rebase, clone, stable, listAt, widgetAt, addWidget, removeWidget, moveWidget, nudge,
 	setSpan, allPaths, addTab, changes, writeInTurn, isId,
 } from '../js/editor/draft.js';
 import { tracks } from '../js/layout.js';
@@ -113,10 +113,10 @@ test('a widget with keys no form knows survives being added, moved, changed and 
 	assert.deepEqual(moveWidget(v, [2, 1], [], 0), [0]); // and out to the top
 	assert.deepEqual(nudge(v, [0], 1), [1]);
 	assert.deepEqual(labels(v.widgets), [exampleOf(desc, 'graph').label, 'A', 'B', 'G', 'C']);
-	setKey(v.widgets[0], 'label', 'Graph');
+	v.widgets[0].label = 'Graph';
 	setSpan(v.widgets[1], 3);
 	const sparkle = v.widgets.find((w) => w.type === 'sparkle');
-	setKey(sparkle, 'label', 'Still sparkling');
+	sparkle.label = 'Still sparkling';
 	setSpan(sparkle, 9);
 	const sent = JSON.parse(JSON.stringify({ id: 'mine', dashboard: v, base: desc.hash }));
 	assert.deepEqual(Object.keys(sent).sort(), ['base', 'dashboard', 'id']);
@@ -143,8 +143,7 @@ test('what changed: a change undone is no change, and the order of keys doesn\'t
 	assert.equal(isDirty(d), false);
 	d.value = { widgets: [{ label: 'A', type: 'value' }], icon: 'gauge', title: 'Mine' };
 	assert.equal(isDirty(d), false);
-	setKey(d.value, 'icon', undefined);
-	assert.equal('icon' in d.value, false);
+	delete d.value.icon;
 	assert.equal(isDirty(d), true);
 	rebase(d);
 	assert.equal(isDirty(d), false);

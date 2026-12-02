@@ -48,12 +48,12 @@
  *
  * @typedef {{ ok: boolean, hash: string, backup: string | null, generation: number }} SaveAnswer
  *
- * What a section of the panel is handed: the page's ctx; a signal that ends with the section;
- * asking the admin API (GET without a body, POST with one), by the path after `/api/v1/admin/`;
- * whether a failure is one to say nothing of (given up on, or the browser unpaired, which `call`
- * has taken back to pairing already); saying a failure in a note at the bottom; and keeping a
- * dialog to close with the section.
- * @typedef {{ ctx: import('../types.js').Ctx, signal: AbortSignal, call: (path: string, body?: unknown) => Promise<any>,
+ * What a section of the panel is handed: the page's ctx; asking the admin API (GET without a
+ * body, POST with one), by the path after `/api/v1/admin/`; whether a failure is one to say
+ * nothing of (given up on, or the browser unpaired, which `call` has taken back to pairing
+ * already); saying a failure in a note at the bottom; and keeping a dialog to close with the
+ * section.
+ * @typedef {{ ctx: import('../types.js').Ctx, call: (path: string, body?: unknown) => Promise<any>,
  *   quiet: (e: unknown) => boolean, fail: (e: unknown) => void, keep: (dialog: HTMLDialogElement) => void }} Env
  */
 

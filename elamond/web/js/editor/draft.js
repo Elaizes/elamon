@@ -87,12 +87,6 @@ export function changes(start, now) {
 	return out;
 }
 
-/** Sets a key, or takes it out with `undefined`. @param {Record<string, any>} obj @param {string} key @param {unknown} value */
-export function setKey(obj, key, value) {
-	if (value === undefined) delete obj[key];
-	else obj[key] = value;
-}
-
 // ---------------------------------------------------------------- widgets in a dashboard
 
 /**

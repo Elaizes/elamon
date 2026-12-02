@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyDiff, diffCounts } from '../js/admin/diff.js';
+import { classifyDiff } from '../js/admin/diff.js';
 
 const check = JSON.parse(readFileSync(new URL('../../fixtures/0.11/admin-check.json', import.meta.url), 'utf8'));
 
@@ -14,7 +14,6 @@ test("the fixture's diff: each line's kind and its numbers on disk and in the dr
 		[1, 2, 3, 4, 5].map((n) => ['add', null, n]),
 	);
 	assert.equal(lines[1].text, '[dashboards.mine]');
-	assert.deepEqual(diffCounts(lines), { added: 5, removed: 0 });
 });
 
 test('headers before a hunk, a second hunk, a trimmed empty context line, no newline at the end', () => {
@@ -34,7 +33,6 @@ test('headers before a hunk, a second hunk, a trimmed empty context line, no new
 			['meta', '\\ No newline at end of file', null, null],
 		],
 	);
-	assert.deepEqual(diffCounts(lines), { added: 2, removed: 1 });
 });
 
 test('none is nothing', () => {
