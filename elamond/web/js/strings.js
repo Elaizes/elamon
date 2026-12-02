@@ -582,6 +582,8 @@ export const S = {
 			draftOld: 'Your unsaved changes were made on an older version of this file: it has changed on disk since.',
 			existsNow: 'A file of this name is on disk now: saving would write over it.',
 			changedOnDisk: 'The file changed on disk since it was read here. Nothing was written; your text is still here.',
+			changedReread: 'The file changed on disk since it was read here: nothing was done, and it is read again.',
+			refusedTitle: 'Not done: {0}',
 			seeDisk: 'See the disk version',
 			reloadDisk: 'Load from disk',
 			reloadTitle: 'Load the file from disk?',

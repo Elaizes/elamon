@@ -960,6 +960,64 @@ def test_files(T):
 	check(r['status'] == 403 and r['json'] and r['json'].get('error') == 'read_only', f'saving elamond.toml answered {r["status"]} {r["text"]}')
 
 
+def save_file(page, name, text):
+	"""Saves `text` as the drop-in `name` through the admin API, as the page would; its new hash."""
+	f = fetch(page, f'/api/v1/admin/file?name={name}')
+	base = f['json']['hash'] if f['status'] == 200 else None
+	return api(page, '/api/v1/admin/file/save', 'POST', {'name': name, 'text': text, 'base': base})['hash']
+
+
+def test_races(T):
+	"""Two browsers at one file: a restore, a rename and a delete the other browser's write came
+	before say so and read the file again, with no offer to write over it (G144); a rename onto a
+	file there is said as such; Ctrl+S twice writes once, without a conflict with itself (G145)."""
+	name = 'elamond.d/race.toml'
+	a = T.page(allow=[(409, r'^/api/v1/admin/file/(restore|rename)$')])
+	b = T.page(allow=[(404, r'^/api/v1/admin/file$')])
+	b.goto(BASE + '/#/admin')
+	expect(b.get_by_role('heading', name='Overview')).to_be_visible()
+	save_file(b, name, '# one\n')
+	save_file(b, name, '# two\n')
+	save_file(b, 'elamond.d/race-too.toml', '# taken\n')
+	a.goto(BASE + f'/#/admin/files/{name.replace("/", "%2F")}')
+	text = editor_of(a, name)
+	expect(text).to_have_value('# two\n')
+	expect(a.get_by_role('button', name='Restore')).to_have_count(1)
+	# The other browser writes; this one, not knowing, restores the backup: refused, read again.
+	save_file(b, name, '# three\n')
+	a.get_by_role('button', name='Restore').click()
+	a.get_by_role('dialog').filter(has_text='Restore this backup?').get_by_role('button', name='Restore').click()
+	expect(a.get_by_text('The file changed on disk since it was read here: nothing was done, and it is read again.')).to_be_visible()
+	expect(text).to_have_value('# three\n')
+	expect(a.get_by_role('button', name='Save mine over it')).to_have_count(0)
+	check(T_file(name) == '# three\n', 'the restore wrote over the other browser\'s change')
+	# Renamed onto a file there already.
+	a.get_by_role('button', name='Rename').click()
+	box = a.get_by_role('dialog')
+	box.get_by_label('Name', exact=True).fill('race-too')
+	box.get_by_role('button', name='Rename').click()
+	expect(a.get_by_text('elamond.d/race-too.toml is there already.')).to_be_visible()
+	expect(a.get_by_role('button', name='Save mine over it')).to_have_count(0)
+	# Ctrl+S twice: one write, no conflict with itself.
+	saves = []
+	a.on('request', lambda r: r.method == 'POST' and urlsplit(r.url).path == '/api/v1/admin/file/save' and saves.append(r))
+	text.fill('# four\n')
+	text.press('Control+s')
+	text.press('Control+s')
+	expect(a.get_by_text(re.compile(r'^Saved; the service took the settings up')).first).to_be_visible()
+	a.wait_for_timeout(500)
+	expect(a.get_by_role('alert').filter(has_text='changed on disk')).to_have_count(0)
+	check(len(saves) == 1, f'{len(saves)} writes for Ctrl+S twice')
+	check(T_file(name) == '# four\n', 'the text wasn\'t written')
+	for n in (name, 'elamond.d/race-too.toml'):
+		f = api(a, f'/api/v1/admin/file?name={n}')
+		api(a, '/api/v1/admin/file/delete', 'POST', {'name': n, 'base': f['hash']})
+
+
+def T_file(name):
+	return (CFG / name).read_text()
+
+
 def test_control(T):
 	"""Control held off from the page; a save is then refused (writes_off); `elamond control on`
 	at the computer, and the save goes."""
@@ -1137,7 +1195,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_admin, test_files, test_control, test_editor, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_admin, test_files, test_races, test_control, test_editor, test_forget]
 
 
 def main():

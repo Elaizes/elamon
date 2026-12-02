@@ -79,6 +79,30 @@ function mountList(main, env) {
 	return () => {};
 }
 
+/** @param {HTMLElement} why @param {string} text @param {boolean} bad */
+function setFieldWhy(why, text, bad) {
+	why.textContent = text;
+	why.classList.toggle('bad', bad);
+}
+
+/**
+ * A drop-in's name as typed, said under its field: the file it makes, or why not (its letters, or
+ * what `no` says of it: taken, the name it has).
+ * @param {string} value @param {HTMLElement} why @param {(name: string) => string | null} no
+ * @returns {string | null}
+ */
+function nameIn(value, why, no) {
+	const T = S.admin.files;
+	const r = dropinName(value);
+	if (r.error) {
+		setFieldWhy(why, /** @type {Record<string, string>} */ (T.nameErrors)[r.error], true);
+		return null;
+	}
+	const not = no(r.name);
+	setFieldWhy(why, not || fill(T.willBe, r.name), !!not);
+	return not ? null : r.name;
+}
+
 /** The form for a new drop-in. @param {Env} env @param {Set<string>} names the files there are */
 function newDropin(env, names) {
 	const T = S.admin.files;
@@ -86,26 +110,11 @@ function newDropin(env, names) {
 	const why = h('p', { class: 'adm-field-why', 'aria-live': 'polite' });
 	const create = h('button', { type: 'button', class: 'primary', disabled: true }, T.create);
 	const check = () => {
-		create.disabled = true;
-		why.classList.remove('bad');
-		if (!input.value.trim()) {
-			why.textContent = '';
-			return null;
-		}
-		const r = dropinName(input.value);
-		if (r.error) {
-			why.textContent = /** @type {Record<string, string>} */ (T.nameErrors)[r.error];
-			why.classList.add('bad');
-			return null;
-		}
-		if (names.has(r.name) || drafts.has(r.name)) {
-			why.textContent = fill(T.nameTaken, r.name);
-			why.classList.add('bad');
-			return null;
-		}
-		why.textContent = fill(T.willBe, r.name);
-		create.disabled = false;
-		return r.name;
+		const empty = !input.value.trim();
+		const to = empty ? null : nameIn(input.value, why, (n) => (names.has(n) || drafts.has(n) ? fill(T.nameTaken, n) : null));
+		if (empty) setFieldWhy(why, '', false);
+		create.disabled = !to;
+		return to;
 	};
 	const go = () => {
 		const name = check();
@@ -146,6 +155,8 @@ function mountEditor(main, env, name, startLine) {
 	let readOnly = true;
 	let loaded = false;
 	let destroyed = false;
+	/** A write is on its way. */
+	let saving = false;
 	/** @type {Mistake[]} */
 	let mistakes = [];
 	/** @type {string[]} */
@@ -289,7 +300,7 @@ function mountEditor(main, env, name, startLine) {
 	function updateState() {
 		const d = dirty();
 		const dropin = isDropin(name) && !isNew;
-		saveBtn.disabled = !loaded || readOnly || !d;
+		saveBtn.disabled = !loaded || readOnly || !d || saving;
 		saveBtn.hidden = readOnly;
 		checkBtn.hidden = readOnly;
 		checkBtn.disabled = !loaded;
@@ -468,7 +479,8 @@ function mountEditor(main, env, name, startLine) {
 		clear(infoNotes);
 		const make = isDropin(name)
 			? button(T.createIt, () => {
-					drafts.set(name, { text: '', base: null });
+					// With the draft's text, if there is one (G147).
+					drafts.set(name, { text: drafts.get(name)?.text ?? '', base: null });
 					guardUnload();
 					clear(infoNotes);
 					startNew(null);
@@ -522,7 +534,10 @@ function mountEditor(main, env, name, startLine) {
 
 	// ------------------------------------------------ writing
 	async function save() {
-		if (readOnly || !loaded || !dirty()) return;
+		// One write at a time: a second Ctrl+S (or a held one) would send the same `base` and be told
+		// the file changed, by this write (G145).
+		if (saving || readOnly || !loaded || !dirty()) return;
+		saving = true;
 		later.cancel();
 		checkSeq++;
 		const text = ta.value;
@@ -530,11 +545,12 @@ function mountEditor(main, env, name, startLine) {
 		setCheckLine(T.saving);
 		try {
 			const a = /** @type {import('./types.js').SaveAnswer} */ (await env.call('file/save', { name, text, base }));
-			drafts.delete(name);
 			isNew = false;
 			disk = text;
 			base = a.hash;
 			if (file) file.hash = a.hash;
+			// What was typed while it was written stays a draft (G148).
+			remember();
 			clear(conflictBox);
 			mistakes = [];
 			warnings = [];
@@ -550,6 +566,7 @@ function mountEditor(main, env, name, startLine) {
 			if (env.quiet(e)) return;
 			writeFailed(e);
 		} finally {
+			saving = false;
 			updateState();
 		}
 	}
@@ -712,8 +729,36 @@ function mountEditor(main, env, name, startLine) {
 			setCheckLine(fill(T.restored, a.generation), 'good');
 			afterWrite();
 		} catch (e) {
-			writeFailed(e);
+			refused(e);
 		}
+	}
+
+	/**
+	 * A restore, a rename or a delete refused: no write of the text here, so neither the conflict of
+	 * one (whose Save mine over it would write the text over the change) nor its mistakes on these
+	 * lines (G144). `to`: a rename's new name, which may be a file there already.
+	 * @param {unknown} e @param {string} [to]
+	 */
+	async function refused(e, to) {
+		if (env.quiet(e)) return;
+		if (!isRefusal(e) || (e.code !== 'changed_on_disk' && e.code !== 'bad_settings')) return writeFailed(e);
+		if (e.code === 'changed_on_disk') {
+			if (to && (await env.call(`file?name=${encodeURIComponent(to)}`).then(() => true, () => false))) {
+				setCheckLine(fill(T.nameTaken, to), 'bad');
+				return;
+			}
+			await load(null);
+			drawSide();
+			setCheckLine(T.changedReread, 'bad');
+			return;
+		}
+		setCheckLine(errorSentence(e), 'bad');
+		const list = mistakesOf(e);
+		dialog(env, {
+			title: fill(T.refusedTitle, name),
+			body: [h('p', null, errorSentence(e)), h('ul', { class: 'adm-plain-list' }, ...list.map((m) => h('li', null, m.line ? `${m.file}:${m.line}: ${m.message}` : `${m.file}: ${m.message}`)))],
+			buttons: [{ text: S.core.close }],
+		});
 	}
 
 	// ------------------------------------------------ renaming, deleting, undoing
@@ -724,15 +769,7 @@ function mountEditor(main, env, name, startLine) {
 		/** @type {string | null} */
 		let to = null;
 		const check = () => {
-			const r = dropinName(input.value);
-			to = null;
-			why.classList.toggle('bad', !!r.error || r.name === name);
-			if (r.error) why.textContent = /** @type {Record<string, string>} */ (T.nameErrors)[r.error];
-			else if (r.name === name) why.textContent = T.sameName;
-			else {
-				to = r.name;
-				why.textContent = fill(T.willBe, r.name);
-			}
+			to = nameIn(input.value, why, (n) => (n === name ? T.sameName : null));
 		};
 		input.addEventListener('input', check);
 		check();
@@ -752,7 +789,7 @@ function mountEditor(main, env, name, startLine) {
 							env.ctx.toast(fill(T.renamed, to));
 							env.ctx.go(fileHref(to));
 						} catch (e) {
-							writeFailed(e);
+							refused(e, to);
 						}
 					},
 				},
@@ -770,7 +807,7 @@ function mountEditor(main, env, name, startLine) {
 			env.ctx.toast(fill(T.deleted, name));
 			env.ctx.go('#/admin/files');
 		} catch (e) {
-			writeFailed(e);
+			refused(e);
 		}
 	}
 
