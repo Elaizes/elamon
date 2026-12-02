@@ -81,10 +81,15 @@ export function round(v, decimals) {
 	return negative && /[1-9]/.test(text) ? `-${text}` : text;
 }
 
+/** `unit` as it follows its number: after a space, unless it follows it directly; none for none. @param {string | null | undefined} unit */
+export function unitAfter(unit) {
+	if (!unit) return '';
+	return ATTACHED.has(unit) ? unit : ` ${unit}`;
+}
+
 /** `number` and its `unit`, with a space unless the unit follows it directly. @param {string} number @param {string | null | undefined} unit */
 export function withUnit(number, unit) {
-	if (!unit) return number;
-	return ATTACHED.has(unit) ? number + unit : `${number} ${unit}`;
+	return number + unitAfter(unit);
 }
 
 /** @param {boolean} b */

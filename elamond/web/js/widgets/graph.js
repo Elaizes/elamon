@@ -344,7 +344,7 @@ export function create(w, env) {
 			} else {
 				const [a, b] = F.parts(v, series[k].format, series[k].unit);
 				setText(f.value, a);
-				setText(f.unit, b ? (b === '%' || b === '°C' || b === '°F' ? b : ` ${b}`) : '');
+				setText(f.unit, F.unitAfter(b));
 			}
 		});
 		legend.forEach((l, k) => {

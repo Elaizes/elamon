@@ -211,7 +211,7 @@ export function figure(large = true) {
 			if (n != null) {
 				const [a, b] = F.parts(n, w.format, w.unit);
 				setText(num, a);
-				setText(unit, b ? (b === '%' || b === '°C' || b === '°F' ? b : ` ${b}`) : '');
+				setText(unit, F.unitAfter(b));
 				return;
 			}
 			setText(num, F.format(s ? s.v : null, w.format, w.unit) ?? F.DASH);
