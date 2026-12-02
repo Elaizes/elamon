@@ -437,7 +437,7 @@ pub async fn write(hub: &Arc<Hub>, who: &Caller, what: String, holds: Holds, fil
 	.unwrap_or_else(|e| Err(Refused::Io(e.to_string())));
 	match done {
 		Ok(written) => {
-			let generation = hub.reload_now();
+			let generation = hub.reload_off_thread().await;
 			eprintln!("settings: \"{}\" ({}) wrote {} from the admin API; taken up", who.name, who.id, file.name);
 			record(hub, who, what, "ok", written.backup.as_ref().map(|b| format!("backup {b}")));
 			Json(json!({ "ok": true, "hash": written.hash, "backup": written.backup, "generation": generation })).into_response()

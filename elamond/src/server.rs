@@ -457,6 +457,12 @@ impl Hub {
 		self.config_gen()
 	}
 
+	/// `reload_now` on a blocking thread: from a request, which the runtime's few threads serve.
+	pub async fn reload_off_thread(self: &Arc<Self>) -> u64 {
+		let hub = self.clone();
+		tokio::task::spawn_blocking(move || hub.reload_now()).await.unwrap_or_else(|_| self.config_gen())
+	}
+
 	/// Reads the settings again if the files changed since they were last read, or `always`;
 	/// whether it did.
 	pub fn reread(&self, always: bool) -> bool {
@@ -1170,7 +1176,7 @@ async fn pair(
 	drop(lock);
 	match added {
 		Ok((store::Added { client, token, replaced }, notes)) => {
-			hub.reload_now();
+			hub.reload_off_thread().await;
 			let profile = answered_profile(&hub, &client);
 			eprintln!("pairing: added \"{}\" ({}) as {} with the profile {profile} from {ip}", client.name, client.id, client.role.as_str());
 			if let Some(old) = replaced {
@@ -1253,7 +1259,7 @@ async fn rekey(
 				for n in notes {
 					eprintln!("pairing: \"{}\" ({}): {n}", client.name, client.id);
 				}
-				hub.reload_now();
+				hub.reload_off_thread().await;
 				let profile = answered_profile(&hub, &client);
 				let response = Json(paired_body(&token, &client.id, &hub.id, &hub.name, client.role, &profile, &hub.endpoints())).into_response();
 				Ok(Acted { response, note: Some(format!("id {}, {}", client.id, client.role.as_str())) })
@@ -1301,7 +1307,7 @@ async fn unpair_self(hub: &Arc<Hub>, who: &Caller) -> Response {
 				if let Some(n) = said {
 					eprintln!("pairing: \"{}\" ({}): {n}", who.name, who.id);
 				}
-				hub.reload_now();
+				hub.reload_off_thread().await;
 				Ok(Json(json!({ "ok": true })).into_response().into())
 			}
 			// Unpaired meanwhile, by `elamond revoke`: its token is no one's now.

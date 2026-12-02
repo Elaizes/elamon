@@ -326,18 +326,25 @@ async fn write_draft(hub: &Arc<Hub>, who: &Caller, what: String, mut draft: Draf
 		return r;
 	}
 	let file = editor_file(hub);
-	let sources = match settings::read_files(&hub.place.files()) {
-		Ok(s) => s,
-		Err(m) => return bad_settings(&m),
-	};
-	trim_inherited(hub, &sources, &mut draft);
 	let at = file.path.display().to_string();
-	let new = match sources_with_draft(hub, sources, &draft) {
-		Ok(s) => s.into_iter().find(|s| s.name == at).map(|s| s.text).unwrap_or_default(),
-		Err(m) => {
-			record(hub, who, what, ErrorCode::BadSettings.as_str(), None);
+	// Every settings file read and parsed, the draft with them: off the runtime's threads (G143).
+	let h = hub.clone();
+	let made = tokio::task::spawn_blocking(move || {
+		let sources = settings::read_files(&h.place.files()).map_err(|m| (false, m))?;
+		trim_inherited(&h, &sources, &mut draft);
+		let with = sources_with_draft(&h, sources, &draft).map_err(|m| (true, m))?;
+		Ok::<_, (bool, Vec<settings::Mistake>)>(with.into_iter().find(|s| s.name == at).map(|s| s.text).unwrap_or_default())
+	})
+	.await;
+	let new = match made {
+		Ok(Ok(text)) => text,
+		Ok(Err((drafted, m))) => {
+			if drafted {
+				record(hub, who, what, ErrorCode::BadSettings.as_str(), None);
+			}
 			return bad_settings(&m);
 		}
+		Err(e) => return error_with(ErrorCode::Failed, e.to_string()),
 	};
 	let path = file.path.clone();
 	files::write(hub, who, what, files::Holds::Dashboards, file, base, Some((path, new)), None).await
@@ -603,13 +610,17 @@ pub struct DescribeQuery {
 	profile: Option<String>,
 }
 
-/// `GET /api/v1/admin/editor`.
+/// `GET /api/v1/admin/editor`: every settings file read and parsed, off the runtime's threads (G143).
 pub async fn describe(State(hub): State<Arc<Hub>>, Extension(who): Extension<Caller>, Query(q): Query<DescribeQuery>) -> Response {
-	if let Some(r) = editor_off(&hub) {
+	tokio::task::spawn_blocking(move || describe_now(&hub, &who, q)).await.unwrap_or_else(|e| error_with(ErrorCode::Failed, e.to_string()))
+}
+
+fn describe_now(hub: &Arc<Hub>, who: &Caller, q: DescribeQuery) -> Response {
+	if let Some(r) = editor_off(hub) {
 		return r;
 	}
 	let config = hub.config();
-	let file = editor_file(&hub);
+	let file = editor_file(hub);
 	let at = file.path.display().to_string();
 	let sources = settings::read_files(&hub.place.files()).unwrap_or_default();
 	let raw = settings::read_merged(&sources).map(|(_, raw)| raw).unwrap_or_default();
@@ -622,7 +633,8 @@ pub async fn describe(State(hub): State<Arc<Hub>>, Extension(who): Extension<Cal
 	let from = |path: &str| -> Vec<Value> {
 		lines.iter().filter_map(|(f, nix, l)| l.get(path).map(|line| json!({ "file": f, "line": line, "nix": nix }))).collect()
 	};
-	let editor_has = |path: &str| text.as_deref().is_some_and(|t| settings::lines_of(t).contains_key(path));
+	let editor_lines = text.as_deref().map(settings::lines_of).unwrap_or_default();
+	let editor_has = |path: &str| editor_lines.contains_key(path);
 	let frame = hub.frame.borrow().clone();
 	let actions: Vec<crate::actions::Spec> = crate::actions::available(&config, &frame.caps).into_iter().filter(|a| a.role <= who.role).collect();
 
@@ -715,7 +727,7 @@ pub async fn describe(State(hub): State<Arc<Hub>>, Extension(who): Extension<Cal
 		"common": common.iter().map(key_json).collect::<Vec<_>>(),
 		"types": types,
 		"records": records,
-		"values": values_now(&hub, who.role),
+		"values": values_now(hub, who.role),
 		"collections": collections,
 		"actions": actions.iter().map(|a| json!({ "id": a.id, "name": a.name, "kind": a.kind })).collect::<Vec<_>>(),
 		"links": config.links.iter().map(|(id, l)| json!({ "id": id, "name": l.name })).collect::<Vec<_>>(),
