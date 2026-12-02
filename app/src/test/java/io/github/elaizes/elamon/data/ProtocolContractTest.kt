@@ -77,16 +77,19 @@ class ProtocolContractTest {
 		"0.11/hello" to Hello.serializer(),
 		"0.11/ui-owner" to UiDoc.serializer(),
 		"0.11/editor" to EditorDescription.serializer(),
+		// And what 0.11.6 adds: the long ranges the settings name.
+		"0.11.6/ui-ranges" to UiDoc.serializer(),
 	)
 
 	/** The folders of fixtures under [dir], "" for itself. */
-	private val folders = listOf("", "0.7/", "0.8/", "0.8.1/", "0.9/", "0.10/", "0.11/")
+	private val folders = listOf("", "0.7/", "0.8/", "0.8.1/", "0.9/", "0.10/", "0.11/", "0.11.6/")
 
 	/** Fixtures that aren't a body the app decodes, and the test that reads them. */
 	private val checkedElsewhere = mapOf(
 		"errors" to "ErrorsTest: every error code and its status",
 		"formats" to "FormatTest: every case the service formats",
 		"chart-range" to "ChartMathTest: a chart's bottom and top, as the page has them",
+		"range-names" to "HistoryRangesTest: what is a range's name, what its chip says, the chips in order",
 		"0.9/ntfy" to "a message to ntfy, which the app never reads; elamond's own tests",
 		"0.10/actions-displays" to "MonitorsTest: the answers to a monitor's action, by case",
 		"0.11/admin-preview" to "EditorTest: the preview's request as the app writes it, its answer read as a ui and a data line",
@@ -138,6 +141,7 @@ class ProtocolContractTest {
 		"0.10/snapshot-widget" to "a data line without its type: its fields count as stream-data's (alsoSent)",
 		"0.10/action-display-typed" to "its fields count as action-request's (alsoSent)",
 		"0.11/ui-owner" to "a web client's ui, read strictly all the same; ui has every field of a ui document",
+		"0.11.6/ui-ranges" to "ui has every field of a ui document; this one names other ranges in `ranges`, nothing more",
 	)
 
 	/**
@@ -761,6 +765,20 @@ class ProtocolContractTest {
 		assertTrue(ui.service.features.containsAll(listOf("admin", "editor")))
 		val types = ui.dashboards.flatMap { allWidgets(it.widgets) }.map { it.type }.toSet()
 		assertTrue(types.all { it in WIDGET_TYPES }, "types the app doesn't draw: ${types - WIDGET_TYPES.toSet()}")
+	}
+
+	// ---- elamond 0.11.6 ----------------------------------------------------------------------------
+
+	@Test
+	fun theRangesTheSettingsNameAsSent() {
+		// Strictly: nothing new but the names in `ranges`, read as any others are.
+		val ui = strict.decodeFromJsonElement(UiDoc.serializer(), fixture("0.11.6/ui-ranges"))
+		val named = listOf("1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all")
+		val widgets = allWidgets(ui.dashboard("power")!!.widgets).associateBy { it.id }
+		assertEquals(named, widgets.getValue("power/watts").ranges)
+		assertEquals(named, widgets.getValue("power/power").ranges)
+		// The small graph and the two with `ranges = false` offer none.
+		assertEquals(listOf(null, null, null), listOf("power/tile", "power/live", "power/day").map { widgets.getValue(it).ranges })
 	}
 
 	// ---- elamond 0.10 ------------------------------------------------------------------------------

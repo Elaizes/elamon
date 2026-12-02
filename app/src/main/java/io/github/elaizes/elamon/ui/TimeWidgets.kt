@@ -44,6 +44,7 @@ import java.util.Locale
 import io.github.elaizes.elamon.HistoryRange
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.RangeChip
+import io.github.elaizes.elamon.RangeUnit
 import io.github.elaizes.elamon.RangeView
 import io.github.elaizes.elamon.SpanUnit
 import io.github.elaizes.elamon.data.Segment
@@ -66,12 +67,17 @@ fun RangeChips(chips: List<RangeChip>, selected: HistoryRange?, onSelect: (Histo
 	}
 }
 
-/** What a chip says: "10 min", "24 h", "7 days", "Year", "All". */
+/** What a chip says: its own span, live ("10 min"), or a long range as its name has it: "36 h", "2 days", "Year", "2 years", "All". */
 @Composable
-fun rangeLabel(chip: RangeChip): String = when (chip.range) {
-	HistoryRange.Year -> stringResource(R.string.range_year)
-	HistoryRange.All -> stringResource(R.string.range_all)
-	else -> spanLabel(chip.ms)
+fun rangeLabel(chip: RangeChip): String = chip.range?.let { rangeLabel(it) } ?: spanLabel(chip.ms)
+
+/** A long range as its name says it: `36h` "36 h", `1d` "1 day", `1y` "Year", `2y` "2 years", `all` "All". */
+@Composable
+fun rangeLabel(range: HistoryRange): String = when (range.unit) {
+	RangeUnit.Hours -> stringResource(R.string.range_hours, range.count)
+	RangeUnit.Days -> pluralStringResource(R.plurals.range_days, range.count, range.count)
+	RangeUnit.Years -> if (range.count == 1) stringResource(R.string.range_year) else pluralStringResource(R.plurals.range_years, range.count, range.count)
+	RangeUnit.All -> stringResource(R.string.range_all)
 }
 
 /** A span as a chip says it: "30 s", "10 min", "24 h", "7 days". */
@@ -188,7 +194,7 @@ fun TimelineWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 		else -> emptyList()
 	}
 	val end = maxOf(segments.lastOrNull()?.to ?: 0L, history?.to ?: 0L)
-	val start = if (history != null && long.range == HistoryRange.All) history.from else end - (long?.range?.ms ?: liveMs)
+	val start = if (history != null && long.range.unit == RangeUnit.All) history.from else end - (long?.range?.ms ?: liveMs)
 	val span = long?.let { v -> chips.firstOrNull { it.range == v.range }?.let { rangeLabel(it) } } ?: spanLabel(liveMs)
 	val totals = if (segments.isEmpty()) emptyMap() else timeIn(segments, start, end)
 	var touched by remember { mutableStateOf<Segment?>(null) }

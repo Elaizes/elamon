@@ -330,7 +330,7 @@
 	<string name="err_bad_name">The computer doesn\'t take that name for a settings file</string>
 	<string name="err_changed_on_disk">The computer\'s settings changed since they were read here, maybe in its web page. Read them again before saving.</string>
 	<string name="err_bad_settings">The computer\'s settings wouldn\'t read with this change, so nothing was written</string>
-	<!-- The chips over a graph or timeline: its own span, live ("10 min", "24 h"), then the long ranges. -->
+	<!-- The chips over a graph or timeline: its own span, live ("10 min", "24 h"), then the long ranges as their names say them ("36 h", "2 days", "Year", "2 years"). -->
 	<string name="range_seconds">%1$d s</string>
 	<string name="range_minutes">%1$d min</string>
 	<string name="range_hours">%1$d h</string>
@@ -339,6 +339,11 @@
 		<item quantity="other">%1$d days</item>
 	</plurals>
 	<string name="range_year">Year</string>
+	<!-- A range of more than a year ("2 years"); one is "Year". -->
+	<plurals name="range_years">
+		<item quantity="one">%1$d year</item>
+		<item quantity="other">%1$d years</item>
+	</plurals>
 	<string name="range_all">All</string>
 	<string name="range_loading">Loading…</string>
 	<!-- A long range the computer couldn't give, by its chip: "Couldn't load “7 days”. Showing the live readings." -->
