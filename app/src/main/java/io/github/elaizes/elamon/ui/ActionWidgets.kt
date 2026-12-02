@@ -25,7 +25,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -332,8 +331,7 @@ internal fun shownResult(running: Boolean, result: ActionResult?): ActionResult?
 private fun outcome(running: Boolean, result: ActionResult?, vm: MachineViewModel, action: Action?): (@Composable () -> Unit)? {
 	val r = shownResult(running, result) ?: return null
 	if (action == null) return null
-	// As large to the finger as any target: a tap a few dp off it ran the action again, it lying on the button (A149).
-	return { ActionOutcome(r, Modifier.minimumInteractiveComponentSize().clip(PillShape).clickable(role = Role.Button) { vm.showActionResult(action.id) }) }
+	return { ActionOutcome(r, Modifier.clip(PillShape).clickable(role = Role.Button) { vm.showActionResult(action.id) }) }
 }
 
 @Composable
