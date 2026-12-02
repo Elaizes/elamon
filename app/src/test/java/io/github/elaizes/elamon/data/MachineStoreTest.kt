@@ -76,7 +76,8 @@ internal class FakeCipher(val keys: MemoryKeys = MemoryKeys()) : TokenCipher {
 
 	override fun open(sealed: Sealed, aad: ByteArray): ByteArray = when {
 		!opening -> throw GeneralSecurityException("can't open")
-		busy > 0 -> { busy--; opens++; throw ProviderException("key store busy") }
+		// As AndroidKeyStore says a key it failed to load, busy or not (A159).
+		busy > 0 -> { busy--; opens++; throw java.security.UnrecoverableKeyException("Failed to obtain information about key") }
 		else -> { opens++; inner.open(sealed, aad) }
 	}
 }
