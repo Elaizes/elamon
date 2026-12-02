@@ -50,7 +50,6 @@ import io.github.elaizes.elamon.data.UiChanged
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.Widget
 import io.github.elaizes.elamon.data.Limits
-import io.github.elaizes.elamon.data.cleanName
 import io.github.elaizes.elamon.data.reachPaired
 import io.github.elaizes.elamon.data.takeCodePoints
 import io.github.elaizes.elamon.data.text
@@ -685,21 +684,19 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	 * computer, its interval and tabs what the stream is asked for.
 	 */
 	private fun applyUi(ui: UiDoc, fresh: Boolean) {
-		// The computer's name is shown and kept: one that can't pass for another, or reorder what follows it.
-		val clean = ui.copy(service = ui.service.copy(name = cleanName(ui.service.name)))
-		_state.update { it.copy(ui = clean, uiKept = !fresh) }
-		val interval = Intervals.effective(clean.profile.intervalMs, clean.service.intervalMs)
+		_state.update { it.copy(ui = ui, uiKept = !fresh) }
+		val interval = Intervals.effective(ui.profile.intervalMs, ui.service.intervalMs)
 		wanted.update { w ->
-			val d = w.dashboard?.takeIf { clean.dashboard(it) != null } ?: clean.tabs.firstOrNull()
+			val d = w.dashboard?.takeIf { ui.dashboard(it) != null } ?: ui.tabs.firstOrNull()
 			// A table's order asked for stays only while the table has it among its sorts.
-			val sorts = w.sorts.filter { (id, f) -> clean.dashboards.any { dash -> allWidgets(dash.widgets).any { it.id == id && f in it.sorts.orEmpty() } } }
+			val sorts = w.sorts.filter { (id, f) -> ui.dashboards.any { dash -> allWidgets(dash.widgets).any { it.id == id && f in it.sorts.orEmpty() } } }
 			// And a log's filter while it is a log.
-			val logs = w.logs.filterKeys { id -> findWidget(clean, id)?.type == "log" }
+			val logs = w.logs.filterKeys { id -> findWidget(ui, id)?.type == "log" }
 			w.copy(dashboard = d, intervalMs = interval, sorts = sorts, logs = logs)
 		}
 		for (h in hists.values) h.stepHintMs = interval.toLong()
 		// A long range stays only while the widget still offers it.
-		val gone = _state.value.ranges.filter { (id, v) -> findWidget(clean, id)?.ranges?.contains(v.range.key) != true }.keys
+		val gone = _state.value.ranges.filter { (id, v) -> findWidget(ui, id)?.ranges?.contains(v.range.key) != true }.keys
 		if (gone.isNotEmpty()) {
 			for (id in gone) {
 				fetches.remove(id)?.cancel()
@@ -708,9 +705,9 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 			_state.update { it.copy(ranges = it.ranges - gone) }
 		}
 		if (!fresh) return
-		viewModelScope.launch { cache.putUi(machineId, clean, ticket) }
+		viewModelScope.launch { cache.putUi(machineId, ui, ticket) }
 		val saved = store.get(machineId) ?: return
-		val name = clean.service.name.ifEmpty { saved.name }
+		val name = ui.service.name.ifEmpty { saved.name }
 		if (name != saved.name) {
 			store.update(machineId) { it.copy(name = name) }
 		}

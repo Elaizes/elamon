@@ -40,7 +40,6 @@ import io.github.elaizes.elamon.data.Preview
 import io.github.elaizes.elamon.data.UiCache
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.WIDGETS
-import io.github.elaizes.elamon.data.cleanName
 import io.github.elaizes.elamon.data.dashboardBody
 import io.github.elaizes.elamon.data.editor
 import io.github.elaizes.elamon.data.editorWrite
@@ -435,9 +434,8 @@ class EditorViewModel(app: Application, private val machineId: String, private v
 		}
 		orNull {
 			val ui = c.ui()
-			val clean = ui.copy(service = ui.service.copy(name = cleanName(ui.service.name)))
-			cache.putUi(machineId, clean, ticket)
-			kept = clean
+			cache.putUi(machineId, ui, ticket)
+			kept = ui
 		}
 	}
 

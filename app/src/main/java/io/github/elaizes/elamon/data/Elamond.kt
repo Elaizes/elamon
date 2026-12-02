@@ -278,7 +278,10 @@ class ElamondClient(
 	}
 
 	/** What this phone shows here, described with the widget types it draws ([WIDGET_TYPES]). */
-	suspend fun ui(): UiDoc = get("$UI_PATH?widgets=" + WIDGET_TYPES.joinToString(","))
+	suspend fun ui(): UiDoc = get<UiDoc>("$UI_PATH?widgets=" + WIDGET_TYPES.joinToString(",")).let { ui ->
+		// The computer's name is shown and kept: one that can't pass for another, or reorder what follows it.
+		ui.copy(service = ui.service.copy(name = cleanName(ui.service.name)))
+	}
 
 	/**
 	 * One reading of [dashboard], after the service has waited for one that has everything: with its
