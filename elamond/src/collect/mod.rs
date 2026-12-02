@@ -162,16 +162,17 @@ impl Collector {
 		let now = Instant::now();
 		let secs = now.duration_since(self.last).as_secs_f64().max(0.001);
 		self.last = now;
-		let slow = self.tick.is_multiple_of(self.every.slow);
-		if self.tick % self.every.rescan == self.every.rescan - 1 {
+		let (slow, rescan) = due(self.tick, self.every);
+		if rescan {
 			self.sensor_set = sysfs::SensorSet::scan(Some(&self.sensor_set));
 		}
 		// A driver loaded late, an eGPU or a DisplayLink dock: looked for now and then, and found
-		// within seconds of its card appearing.
+		// within seconds of its card appearing. On a rescan's tick, which is no slow one (G166),
+		// looked at whole, for a card that changed under the same name.
 		let mut cards_changed = false;
-		if slow {
+		if slow || rescan {
 			let names = gpu::card_names();
-			if names != self.card_names || self.tick % self.every.rescan == self.every.rescan - 1 {
+			if names != self.card_names || rescan {
 				let before: Vec<String> = self.cards.iter().map(|c| c.info.id.clone()).collect();
 				self.cards = gpu::cards();
 				self.card_names = names;
@@ -441,6 +442,11 @@ pub fn process_name(comm: &str, argv0: Option<&std::ffi::OsString>) -> String {
 	}
 }
 
+/// Whether tick `tick` is a slow one, and a rescan's: never both with the cadences there are.
+fn due(tick: u32, every: Ticks) -> (bool, bool) {
+	(tick.is_multiple_of(every.slow), tick % every.rescan == every.rescan - 1)
+}
+
 fn kind_order(kind: &str) -> u8 {
 	match kind {
 		"wired" => 0,
@@ -543,6 +549,16 @@ pub fn net_kind(name: &str) -> &'static str {
 mod tests {
 	use super::*;
 	use std::ffi::OsString;
+
+	#[test]
+	fn a_rescan_comes_on_ticks_of_its_own() {
+		// G166: the cards were looked at whole only on a rescan's tick that was a slow one too,
+		// which with 1 s ticks (slow every 5, rescan every 60) never comes.
+		let every = Ticks::new(std::time::Duration::from_secs(1));
+		let ticks: Vec<(bool, bool)> = (0..3600).map(|t| due(t, every)).collect();
+		assert_eq!(ticks.iter().filter(|(_, r)| *r).count(), 60);
+		assert!(ticks.iter().all(|(s, r)| !(*s && *r)));
+	}
 
 	#[test]
 	fn only_disks_are_asked_for_their_space() {
