@@ -141,7 +141,7 @@ export function create(w, env) {
 		env.memory.set(modelKey, model);
 		if (!model) {
 			status.hidden = false;
-			setText(status, env.live ? S.panels.loading : S.panels.logPreview);
+			setText(status, env.live ? S.core.loading : S.panels.logPreview);
 			older.hidden = true;
 			lines.replaceChildren();
 			drawn.clear();

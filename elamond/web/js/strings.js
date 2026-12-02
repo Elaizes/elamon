@@ -25,7 +25,6 @@ export const S = {
 		},
 		close: 'Close',
 		cancel: 'Cancel',
-		ok: 'OK',
 		retry: 'Try again',
 		notFound: 'Nothing here.',
 	},
@@ -85,13 +84,11 @@ export const S = {
 		forgetBody: 'The computer unpairs it at once. To use this page again, pair it with a new code from elamond pair.',
 		forgetFailed: 'The computer didn’t unpair this browser: {0}. Run elamond revoke there to be sure.',
 		noTabs: 'This browser’s role or profile has no dashboards on this computer.',
-		back: 'Back',
 		sideLabel: '{0}: dashboards and tools',
 		sideFold: 'Fold the side bar to its icons',
 		sideUnfold: 'Open the side bar out',
 
 		// Widgets
-		loading: 'Loading…',
 		unknownWidget: 'This page can’t show a “{0}” yet. Update elamond to see it.',
 		notice: 'Notice',
 		fold: 'Fold',

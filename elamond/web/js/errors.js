@@ -57,8 +57,7 @@ export function errorText(e) {
 		if (e.code === 'failed') return said ? FAILED[said] || said : P.errFailed;
 		if (e.code === 'bad_param') return fill(P.errBadParam, said || '?');
 		if (e.code === 'confirm_required' && said) return fill(P.errConfirmRequiredText, said);
-		if (Object.hasOwn(CODES, e.code)) return CODES[e.code];
-		return fill(P.errCode, e.code);
+		return codeWords(e.code) ?? fill(P.errCode, e.code);
 	}
 	if (e instanceof TypeError) return P.errUnreachable;
 	if (e instanceof DOMException && e.name === 'AbortError') return P.pairTimedOut;

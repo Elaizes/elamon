@@ -141,7 +141,7 @@ export function longRange(w, env, chipsOf, { read, shown, why = false }) {
 	function showNote() {
 		const loading = !!long && long.loading && !long.data;
 		note.hidden = !loading;
-		setText(note, loading ? S.panels.loading : '');
+		setText(note, loading ? S.core.loading : '');
 	}
 
 	return {

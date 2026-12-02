@@ -317,7 +317,7 @@ export function create(w, env) {
 			}
 		}
 		status.hidden = drawn.length > 0;
-		setText(status, s ? S.panels.empty : S.panels.loading);
+		setText(status, s ? S.panels.empty : S.core.loading);
 		const left = rows.length - Math.min(rows.length, most);
 		more.hidden = left <= 0;
 		setText(more, fill(S.panels.moreRows, left));

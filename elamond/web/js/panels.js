@@ -457,7 +457,7 @@ export function mountMachine(root, ctx, tab) {
 		frame?.select(parent || current, current);
 		frame?.title(((parent && (ui.dashboards || []).find((x) => x.id === parent)) || d || { title: current }).title || current);
 		if (parent || !tabsNow().includes(current)) {
-			const back = h('button', { type: 'button', class: 'quiet back' }, icon('back', 'w-icon'), ` ${P.back}`);
+			const back = h('button', { type: 'button', class: 'quiet back' }, icon('back', 'w-icon'), ` ${S.core.back}`);
 			back.addEventListener('click', () => {
 				if (pushed > 0) history.back();
 				else show(parent || tabsNow()[0] || '', null, 'replace');
