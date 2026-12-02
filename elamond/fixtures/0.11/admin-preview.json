@@ -18,11 +18,11 @@
   },
   "response": {
     "ui": {
-      "version": "6ec434fc4620ed38",
+      "version": "fa8cfeb24be3905a",
       "service": {
         "id": "id",
         "name": "test",
-        "version": "0.11.5",
+        "version": "0.11.6",
         "interval_ms": 250,
         "history_seconds": 2,
         "features": [
