@@ -53,7 +53,7 @@ class ChartZoom internal constructor(private val kept: MutableState<KeptZoom>, p
 /** A zoom as it is kept: the widget's id, the range it showed (its name, "" for its own) and the window. */
 internal data class KeptZoom(val widget: String, val range: String, val window: Zoom)
 
-private val keptZoomSaver = listSaver<KeptZoom, Any>(
+internal val keptZoomSaver = listSaver<KeptZoom, Any>(
 	save = { listOf(it.widget, it.range, it.window.start, it.window.end) },
 	restore = { saved ->
 		val start = saved[2] as Double
