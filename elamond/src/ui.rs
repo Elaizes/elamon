@@ -361,13 +361,15 @@ impl Ctx<'_> {
 					ItemOf::Str(s) => s.clone(),
 				});
 				rest = tail;
-			} else if let Some((field, tail)) = after.strip_prefix('.').and_then(|f| f.split_once('}')) {
+			} else if let Some((inner, tail)) = after.strip_prefix('.').and_then(|f| f.split_once('}')) {
+				// `{item.value:temp}`: the field, in a format of its own (G136).
+				let (field, format) = format::split_placeholder(inner);
 				if let ItemOf::Item(collection, i) = item
 					&& let Some(v) = i.get(field)
 				{
 					let (_, unit, fmt) = values::field_def(collection, field).unwrap_or(("", "", "text"));
 					let unit = if unit.is_empty() { "" } else { self.view.field_unit(collection, field) };
-					out.push_str(&format::format(v.shown(), fmt, unit));
+					out.push_str(&format::format(v.shown(), format.unwrap_or(fmt), unit));
 				}
 				rest = tail;
 			} else {
@@ -1478,6 +1480,13 @@ type = "value"
 for_each = "fans"
 value = "fan.{item}"
 label = "{item.label} at {item.rpm}"
+
+[[dashboards.t.widgets]]
+id = "temps"
+type = "value"
+for_each = "temps"
+value = "temp.{item}"
+label = "{item.label} {item.value:temp}"
 "#,
 			),
 		])
@@ -1487,12 +1496,14 @@ label = "{item.label} at {item.rpm}"
 		let ui = build(&input(&config, &values, &caps, Role::Admin, "owner", None));
 		let t = ui.dashboard("t").unwrap();
 		let ids: Vec<&str> = t.widgets.iter().map(|w| w.id.as_str()).collect();
-		assert_eq!(ids, ["t/h.rx", "t/h.tx", "t/fans.hp_cpu"]);
+		assert_eq!(ids, ["t/h.rx", "t/h.tx", "t/fans.hp_cpu", "t/temps.nvme_composite"]);
 		assert_eq!(t.widgets[1].def.values.as_deref(), Some(&["net.tx".to_string()][..]));
 		let doc = ui.doc.clone();
 		let t_json = doc["dashboards"].as_array().unwrap().iter().find(|d| d["id"] == "t").unwrap().clone();
 		assert_eq!(t_json["widgets"][0]["label"], "Net rx");
 		assert_eq!(t_json["widgets"][2]["label"], "CPU at 2500 RPM");
+		// A field in a format of its own (G136).
+		assert_eq!(t_json["widgets"][3]["label"], "Composite 42°C");
 		// The standard Control's group of the settings' actions: one button for each, in the one card.
 		let control = ui.dashboard("control").unwrap();
 		let group = control.widgets.iter().find(|w| w.id == "control/actions").unwrap();
