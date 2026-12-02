@@ -14,10 +14,12 @@ use crate::settings::DisplaysDef;
 /// `asleep` (an output turned on stays off: no screen draws), `stuck` (nothing it is told is done).
 const HYPRCTL: &str = include_str!("hyprctl-stand-in.sh");
 
-/// A stand-in ddcutil: the brightness of its one monitor in `vcp`, each call in `calls`.
+/// A stand-in ddcutil: the brightness of its one monitor in `vcp`, each call in `calls`; with `slow`
+/// beside it, a second for each.
 const DDCUTIL: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 printf '%s\n' "$*" >> "$here/calls"
+[ -e "$here/slow" ] && sleep 1
 case "$3" in
 getvcp) printf 'VCP 10 C %s 100\n' "$(cat "$here/vcp")" ;;
 setvcp) printf '%s' "$5" > "$here/vcp" ;;
@@ -407,4 +409,21 @@ fn a_panels_least_is_on_the_sliders_steps() {
 	assert_eq!(range(3, 5), (5, 5));
 	assert_eq!(range(0, 10), (0, 10));
 	assert_eq!(range(97, 5), (100, 5));
+}
+
+#[test]
+fn a_slow_look_begun_before_a_quick_one_doesn_t_take_its_place() {
+	// G162: a reading of DDC that took long kept what it saw before an action's quick look, which
+	// had seen DP-1 turned off: DP-1 showed on for a while.
+	let f = Fake::new(quick());
+	f.flag("slow", true);
+	let d = f.d.clone();
+	let slow = std::thread::spawn(move || d.read(false, true));
+	std::thread::sleep(Duration::from_millis(400));
+	f.output("DP-1", "disabled=true\n");
+	let lit = |s: &Seen| s.outputs.iter().find(|o| o.name == "DP-1").map(|o| o.lit());
+	assert_eq!(lit(&f.d.read(true, false)), Some(false));
+	// The slow one, begun first, read DP-1 on; what is kept is the quick one's.
+	assert_eq!(lit(&slow.join().unwrap()), Some(true));
+	assert_eq!(lit(&f.d.seen()), Some(false));
 }

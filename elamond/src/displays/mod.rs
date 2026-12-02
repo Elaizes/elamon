@@ -179,6 +179,8 @@ struct State {
 	def: DisplaysDef,
 	wanted_until: Option<Instant>,
 	seen: Arc<Seen>,
+	/// When the look that made `seen` began: a slower one begun before it doesn't take its place (G162).
+	seen_from: Option<Instant>,
 	instance: Option<String>,
 	/// When Hyprland was last looked for.
 	looked: Option<Instant>,
@@ -229,7 +231,7 @@ impl Displays {
 
 	fn with(programs: Programs, sys: PathBuf, dev: PathBuf) -> Displays {
 		Displays {
-			state: Mutex::new(State { def: DisplaysDef::default(), wanted_until: None, seen: Arc::default(), instance: None, looked: None, ddc: BTreeMap::new(), said: BTreeSet::new() }),
+			state: Mutex::new(State { def: DisplaysDef::default(), wanted_until: None, seen: Arc::default(), seen_from: None, instance: None, looked: None, ddc: BTreeMap::new(), said: BTreeSet::new() }),
 			wake: Condvar::new(),
 			acting: Arc::new(tokio::sync::Mutex::new(())),
 			ddc_bus: Mutex::new(()),
@@ -331,9 +333,16 @@ impl Displays {
 	/// external monitor's brightness when it is due (an action doesn't: a monitor waking up would fail
 	/// it, and the phone would wait on it).
 	fn read(&self, now: bool, ddc: bool) -> Arc<Seen> {
+		let began = Instant::now();
 		let seen = self.look(now, ddc);
 		let seen = Arc::new(seen);
 		let mut s = self.lock();
+		// A look that began before the one kept (a slow DDC read, while an action's check was
+		// quick) says what is older: kept is kept, and this one's caller has what it read.
+		if s.seen_from.is_some_and(|kept| kept > began) {
+			return seen;
+		}
+		s.seen_from = Some(began);
 		if s.seen.why != seen.why
 			&& self.journal
 			&& let Some(why) = &seen.why
