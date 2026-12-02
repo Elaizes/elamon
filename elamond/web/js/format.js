@@ -8,7 +8,7 @@ const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
 const BIT_UNITS = ['bit', 'kbit', 'Mbit', 'Gbit', 'Tbit'];
 const PER_SECOND = '/s';
 const BITS_PER_SECOND = 'bit/s';
-export const PERCENT = '%';
+const PERCENT = '%';
 const CELSIUS = '°C';
 const FAHRENHEIT = '°F';
 const MHZ = 'MHz';
@@ -194,7 +194,7 @@ function decimals(unit, v) {
 }
 
 /** @param {number} b */
-export function bytesParts(b) {
+function bytesParts(b) {
 	return scaled(b, KIBI, BYTE_UNITS);
 }
 
@@ -205,7 +205,7 @@ export function bytes(b) {
 }
 
 /** A rate in bytes per second, or in bits (by 1000) where the service sends bits. @param {number} perSecond @param {boolean} bits @returns {[string, string]} */
-export function rateParts(perSecond, bits) {
+function rateParts(perSecond, bits) {
 	const [v, unit] = bits ? scaled(perSecond, KILO, BIT_UNITS) : bytesParts(perSecond);
 	return [v, unit + PER_SECOND];
 }

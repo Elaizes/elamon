@@ -1,7 +1,7 @@
 // Where things fall on a chart and how its scale and time axis read (the app's ChartMath.kt). Pure.
 
 /** Room above the highest point, so a line doesn't run along the top. */
-export const CHART_HEADROOM = 1.15;
+const CHART_HEADROOM = 1.15;
 /** Rows the dashed grid divides a chart into. */
 export const CHART_GRID_ROWS = 4;
 

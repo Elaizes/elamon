@@ -30,7 +30,7 @@ function num(v) {
 }
 
 /** The text columns a table's search looks in: those that hold words, not figures. @param {Column[]} columns */
-export function textColumns(columns) {
+function textColumns(columns) {
 	return columns.filter((c) => c.format == null || c.format === 'text');
 }
 

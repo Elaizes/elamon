@@ -7,7 +7,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /** The long ranges by the names `ranges` gives them; `ms` null for all of it. */
-export const HISTORY_RANGES = [
+const HISTORY_RANGES = [
 	{ key: '1h', ms: HOUR_MS },
 	{ key: '24h', ms: DAY_MS },
 	{ key: '7d', ms: 7 * DAY_MS },
@@ -70,7 +70,7 @@ export function keptHist(memory, id, series, windowMs, stepHintMs) {
 /** Only a memory guard: two hours at a point a second. The window decides what stays. */
 export const MAX_POINTS = 7200;
 /** A step this many times the usual one is a gap: no line across it. */
-export const GAP_FACTOR = 3;
+const GAP_FACTOR = 3;
 /** The usual step is the median of this many steps on either side. */
 const GAP_AROUND = 5;
 const MIN_WINDOW_MS = 10_000;

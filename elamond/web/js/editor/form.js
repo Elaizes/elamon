@@ -40,7 +40,7 @@ export function keyFields(fc, keys, obj) {
  * @param {FormCtx} fc @param {import('./describe.js').EditorKey} key @param {Record<string, any>} obj
  * @returns {HTMLElement}
  */
-export function keyField(fc, key, obj) {
+function keyField(fc, key, obj) {
 	const name = /** @type {string} */ (key.key);
 	const el = h('div', { class: 'ed-field', 'data-key': name });
 	const draw = () => {
@@ -192,7 +192,7 @@ function emptyOf(k) {
  * @param {(v: any) => void} set @param {string} id @param {string} label
  * @returns {HTMLElement}
  */
-export function control(fc, k, value, set, id, label) {
+function control(fc, k, value, set, id, label) {
 	if (!KNOWN.has(k.kind) || (value !== undefined && !fits(k, value) && k.kind !== 'any')) return jsonControl(value, set, id, !KNOWN.has(k.kind) ? S.editor.unknownKind : S.editor.doesntFit);
 	const placeholder = k.default !== undefined && typeof k.default !== 'object' ? String(k.default) : '';
 	switch (k.kind) {
@@ -539,7 +539,7 @@ function shapeLabel(s) {
  * only once it reads as JSON; emptied, the key is taken out.
  * @param {any} value @param {(v: any) => void} set @param {string} id @param {string} [why]
  */
-export function jsonControl(value, set, id, why) {
+function jsonControl(value, set, id, why) {
 	const area = h('textarea', { id, class: 'ed-json', spellcheck: 'false', rows: value !== undefined && typeof value === 'object' ? 4 : 1 });
 	area.value = value === undefined ? '' : JSON.stringify(value, null, 2);
 	const note = h('p', { class: 'ed-local', hidden: true });

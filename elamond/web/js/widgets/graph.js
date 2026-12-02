@@ -38,7 +38,7 @@ function ago(seconds) {
 }
 
 /** A time axis's label. @param {'time' | 'day' | 'month' | 'year'} unit @param {number} ms */
-export function tickText(unit, ms) {
+function tickText(unit, ms) {
 	const d = new Date(ms);
 	if (unit === 'time') return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 	if (unit === 'day') return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

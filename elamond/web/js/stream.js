@@ -6,7 +6,7 @@ import { api, open, ApiError } from './api.js';
 import { objects } from './ndjson.js';
 
 /** Pauses before each new try after a drop, the last one repeated. */
-export const RETRY_MS = [1000, 2000, 5000, 10000];
+const RETRY_MS = [1000, 2000, 5000, 10000];
 /** No line for this long (or 4 intervals, if longer): the connection is taken as gone. */
 export const SILENCE_MS = 15000;
 const MISSED_LINES = 4;

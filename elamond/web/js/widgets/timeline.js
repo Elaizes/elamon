@@ -12,7 +12,6 @@ import { S, fill } from '../strings.js';
 import * as F from '../format.js';
 import { TIMELINE_DEFAULT_S } from '../consts.js';
 
-/** A timeline's range while the service doesn't say: a day. */
 /** The least width a stretch is drawn, to be seen at all. */
 const STRETCH_MIN_PX = 2;
 
@@ -27,7 +26,7 @@ function stateLabel(state) {
 }
 
 /** "On battery · 12 min", "On battery · 4%", "On battery · 4% · 12 min". @param {import('../timeline.js').LegendEntry} e */
-export function legendText(e) {
+function legendText(e) {
 	const told = [e.share != null ? F.share(e.share) : null, e.seconds != null ? F.duration(e.seconds) : null].filter(Boolean).join(' · ');
 	return fill(S.panels.timelineLegend, stateLabel(e.state), told);
 }

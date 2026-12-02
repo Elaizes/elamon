@@ -22,7 +22,7 @@ export function isTheme(v) {
 }
 
 /** This browser's choice; null when it made none (what 0.11.2 kept, `auto`, is none). @returns {Theme | null} */
-export function chosen() {
+function chosen() {
 	const c = state.load('theme', null);
 	return isTheme(c) ? c : null;
 }

@@ -20,7 +20,7 @@ import * as log from './log.js';
 import * as unknown from './unknown.js';
 
 /** @type {Record<string, { create: (w: import('./common.js').Widget, env: import('./common.js').Env) => import('./common.js').Instance }>} */
-export const REGISTRY = { value, gauge, meter, status, graph, list, bars, table, button, toggle, select, slider, text, group, media, timeline, log };
+const REGISTRY = { value, gauge, meter, status, graph, list, bars, table, button, toggle, select, slider, text, group, media, timeline, log };
 
 /** The types the page draws, as `ui`, the stream and a preview ask for them. */
 export const TYPES = Object.keys(REGISTRY);

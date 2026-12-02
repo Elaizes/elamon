@@ -16,7 +16,7 @@ const FILL_ALPHA = 0.22;
  */
 
 /** The newest time of any line. @param {Line[]} lines */
-export function lastTime(lines) {
+function lastTime(lines) {
 	let t = -Infinity;
 	for (const l of lines) if (l.t.length) t = Math.max(t, l.t[l.t.length - 1]);
 	return t;
@@ -72,7 +72,7 @@ export function drawChart(ctx, width, height, opts) {
 }
 
 /** Where `v` is on a chart from `range.bottom` to `range.top`. @param {number} v @param {{ bottom: number, top: number }} range @param {number} height */
-export function yOf(v, range, height) {
+function yOf(v, range, height) {
 	return height - Math.min(Math.max((v - range.bottom) / (range.top - range.bottom), 0), 1) * (height - DOT) - DOT / 2;
 }
 
@@ -154,13 +154,13 @@ function drawLine(ctx, l, scale, tLast, windowMs, width, height, fill) {
 }
 
 /** A computed colour's red, green and blue, where it is `rgb(…)`. @param {string} color @returns {[number, number, number] | null} */
-export function rgbOf(color) {
+function rgbOf(color) {
 	const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(color);
 	return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 
 /** A computed colour with an alpha. @param {string} color @param {number} alpha */
-export function withAlpha(color, alpha) {
+function withAlpha(color, alpha) {
 	const c = rgbOf(color);
 	return c ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})` : `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
 }

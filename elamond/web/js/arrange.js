@@ -62,7 +62,7 @@ export function onLayout(cb) {
 }
 
 /** Sets html's attributes for the layout kept. @returns {Layout} */
-export function applyLayout() {
+function applyLayout() {
 	const l = current();
 	const html = document.documentElement;
 	for (const k of KEYS) html.dataset[k] = l[k];

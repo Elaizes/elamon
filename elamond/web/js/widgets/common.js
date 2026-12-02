@@ -91,7 +91,7 @@ export function fraction(w, s) {
 }
 
 /** Whether a widget is foldable: a group or table with `collapsed`. @param {Widget} w */
-export function foldable(w) {
+function foldable(w) {
 	return typeof w.collapsed === 'boolean';
 }
 
@@ -102,7 +102,7 @@ function foldedKept() {
 }
 
 /** Whether `w` is folded: as it started, until folded or opened here, then as left. @param {Widget} w */
-export function isFolded(w) {
+function isFolded(w) {
 	if (!foldable(w)) return false;
 	const kept = foldedKept();
 	return typeof kept[w.id] === 'boolean' ? kept[w.id] : !!w.collapsed;

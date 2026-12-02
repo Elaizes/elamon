@@ -14,10 +14,10 @@ export function create(w, env) {
 	body.append(fig.el);
 	/** @type {import('./common.js').WidgetState | undefined} */
 	let last;
+	const hist = w.spark ? keptHist(env.memory, w.id, 1, env.historyMs, env.intervalMs) : null;
 	/** @type {ReturnType<typeof sharpCanvas> | null} */
 	let spark = null;
-	const hist = keptHist(env.memory, w.id, 1, env.historyMs, env.intervalMs);
-	if (w.spark) {
+	if (hist) {
 		spark = sharpCanvas('spark', (ctx, width, height) => {
 			const color = levelColor(spark ? spark.el : el, last?.level, last?.blend, accent(w.color)) || cssColor(el, accent(w.color));
 			const max = typeof last?.max === 'number' ? last.max : typeof w.max === 'number' ? w.max : w.format === 'percent' ? 100 : null;
@@ -40,7 +40,7 @@ export function create(w, env) {
 			fig.set(w, s);
 			setLevel(fig.el, s?.level, s?.blend);
 			cap.set(captionOf(w, s));
-			if (spark) {
+			if (spark && hist) {
 				const entry = data.history ? data.history[w.id] : undefined;
 				if (entry) hist.take(data.t, [numberOf(s)], entry);
 				else if (s) hist.append(data.t, [numberOf(s)]);
@@ -50,7 +50,7 @@ export function create(w, env) {
 		},
 		clear() {
 			last = undefined;
-			hist.clear();
+			hist?.clear();
 			fig.set(w, undefined);
 			setLevel(fig.el, null);
 			cap.set(null);

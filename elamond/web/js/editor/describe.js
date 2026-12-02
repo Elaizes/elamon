@@ -124,7 +124,7 @@ export function isGroup(d, widget) {
 }
 
 /** The common key `name`, if the service describes it. @param {Editor} d @param {string} name */
-export function commonKey(d, name) {
+function commonKey(d, name) {
 	return d.common.find((k) => k.key === name) || null;
 }
 

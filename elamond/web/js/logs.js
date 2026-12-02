@@ -5,7 +5,7 @@
 import { LOG_LINES_DEFAULT } from './consts.js';
 
 /** Lines a log keeps at most, older pages included. */
-export const LOG_LINES_MAX = 2000;
+const LOG_LINES_MAX = 2000;
 /** A search's length at most, as the service takes it. */
 export const LOG_SEARCH_MAX = 100;
 /** The least level a log shows when its widget doesn't say. */

@@ -22,7 +22,7 @@ import { SIDE_PX, NARROW_PX, ONE_COLUMN_PX } from './consts.js';
 const P = S.panels;
 
 /** The admin panel's sections, in its order, and the icon of each in the side bar. @type {[keyof typeof S.admin.nav, string][]} */
-export const ADMIN_SECTIONS = [
+const ADMIN_SECTIONS = [
 	['overview', 'eye'],
 	['settings', 'search'],
 	['clients', 'laptop'],
