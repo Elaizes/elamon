@@ -36,17 +36,14 @@ fn served() -> &'static HashMap<&'static str, Served> {
 	})
 }
 
-/// A file's type by its extension.
+/// A file's type by its extension: those of the page's files.
 fn kind_of(path: &str) -> &'static str {
 	match path.rsplit('.').next().unwrap_or("") {
 		"html" => "text/html; charset=utf-8",
-		"js" | "mjs" => "text/javascript; charset=utf-8",
+		"js" => "text/javascript; charset=utf-8",
 		"css" => "text/css; charset=utf-8",
 		"svg" => "image/svg+xml",
-		"png" => "image/png",
 		"webmanifest" => "application/manifest+json",
-		"json" => "application/json",
-		"txt" => "text/plain; charset=utf-8",
 		_ => "application/octet-stream",
 	}
 }
