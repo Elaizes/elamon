@@ -206,7 +206,10 @@ pub fn settings_spec(id: &str, a: &settings::Action) -> Spec {
 				)
 			} else if let Some(range) = &p.range {
 				let step = p.step.clone().unwrap_or_else(|| 1.into());
-				ParamKind::Range { min: range[0].clone(), max: range[1].clone(), step, unit: p.unit.clone() }
+				// Two numbers once the settings check; whatever they are before (G132).
+				let min = range.first().cloned().unwrap_or_else(|| 0.into());
+				let max = range.get(1).cloned().unwrap_or_else(|| min.clone());
+				ParamKind::Range { min, max, step, unit: p.unit.clone() }
 			} else {
 				ParamKind::Bool
 			};

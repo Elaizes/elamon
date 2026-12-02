@@ -2378,16 +2378,20 @@ fn check_action(id: &str, a: &Action, push: &mut impl FnMut(String, String)) {
 				}
 			}
 		}
+		let mut sound = true;
 		if let Some(range) = &p.range {
 			let nums: Vec<f64> = range.iter().filter_map(serde_json::Number::as_f64).collect();
 			if nums.len() != 2 || nums[0] >= nums[1] {
 				push(join(&ppath, "range"), "should be [min, max], min below max".into());
+				sound = false;
 			}
 		}
 		if p.step.as_ref().and_then(serde_json::Number::as_f64).is_some_and(|s| s <= 0.0) {
 			push(join(&ppath, "step"), "should be above 0".into());
 		}
-		if let Some(d) = &p.default {
+		if let Some(d) = &p.default
+			&& sound
+		{
 			let spec = actions::settings_spec(id, a);
 			if let Some(param) = spec.params.iter().find(|x| &x.id == pid)
 				&& !actions::param_takes(param, d)
@@ -3340,6 +3344,17 @@ path = "sys/temp"
 		assert!(e.contains("old.toml:1: units: settings schema 1's units are gone"), "{e}");
 		assert!(e.contains("old.toml:2: links: settings schema 1's [[links]] is gone: give each a table of its own, [links.<id>]"), "{e}");
 		assert!(e.contains("actions: settings schema 1's [[actions]] is gone"), "{e}");
+	}
+
+	#[test]
+	fn a_range_not_of_two_numbers_is_a_mistake_not_a_panic() {
+		// G132: with a default, the check went on to read range[1] of a range it had just refused.
+		for range in ["[50]", "[]", "[1, 2, 3]", "[5, 1]"] {
+			let e = mistakes(&[("a.toml", &format!("[actions.fan]\nname = \"Fan\"\ncommand = [\"fan\", \"{{speed}}\"]\nparams.speed = {{ range = {range}, default = 1 }}\n"))]);
+			assert!(e.contains("actions.fan.params.speed.range: should be [min, max], min below max"), "{range}: {e}");
+		}
+		let fan: Action = toml::from_str("name = \"Fan\"\ncommand = [\"fan\"]\nparams.speed = { range = [50] }\n").unwrap();
+		assert_eq!(actions::settings_spec("fan", &fan).params.len(), 1);
 	}
 
 	#[test]
