@@ -199,8 +199,9 @@ fun LineChart(
 			val tx = touchX ?: return@Canvas
 			val ref = series.firstOrNull { it.points.size > 0 }?.points ?: return@Canvas
 			val at = timeAtX(tx, to, shownMs, w)
-			// Zoomed, a finger reads what the part shown has.
+			// Zoomed, a finger reads what the part shown has: nothing where it has no point.
 			val i = if (zoomed) nearestIndexIn(ref, at, from, to) else nearestIndex(ref, at)
+			if (i < 0) return@Canvas
 			val t = ref.t(i)
 			val x = chartX(t, to, shownMs, w).coerceIn(0f, w)
 			drawLine(labelColor.copy(alpha = Alpha.CROSSHAIR), Offset(x, 0f), Offset(x, h), strokeWidth = ChartStyle.crosshair.toPx())

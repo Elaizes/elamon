@@ -213,9 +213,12 @@ class ChartMathTest {
 		assertEquals(1, nearestIndexIn(p, 1900, 1800, 3500))
 		assertEquals(1, nearestIndexIn(p, 1100, 1800, 3500))
 		assertEquals(2, nearestIndexIn(p, 3900, 1800, 3500))
-		// None in it, the line only crossing: the nearest of all.
-		assertEquals(1, nearestIndexIn(p, 2300, 2200, 2400))
-		assertEquals(2, nearestIndexIn(p, 2700, 2200, 2800))
+		// None in it, the line only crossing: nothing to read, as on the page.
+		assertEquals(-1, nearestIndexIn(p, 2300, 2200, 2400))
+		assertEquals(-1, nearestIndexIn(p, 2700, 2200, 2800))
+		// At an edge exactly, it is in.
+		assertEquals(1, nearestIndexIn(p, 2300, 2000, 2400))
+		assertEquals(2, nearestIndexIn(p, 2700, 2200, 3000))
 		assertEquals(-1, nearestIndexIn(Values(longArrayOf(), floatArrayOf()), 5, 0, 9))
 	}
 

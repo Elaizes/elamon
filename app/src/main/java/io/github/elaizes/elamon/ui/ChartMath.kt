@@ -36,7 +36,7 @@ fun nearestIndex(p: Points, t: Long): Int {
 
 /**
  * The point closest in time to [t] of those from [from] to [to], the part of a chart a zoom shows;
- * of all of them when none is in it (the line only crosses it); -1 when there are none.
+ * -1 when none is in it (the line only crosses it, or nothing is there), as the page's nearestShown.
  */
 fun nearestIndexIn(p: Points, t: Long, from: Long, to: Long): Int {
 	val i = nearestIndex(p, t)
@@ -45,7 +45,7 @@ fun nearestIndexIn(p: Points, t: Long, from: Long, to: Long): Int {
 	if (p.t(first) < from) first++
 	var last = lastVisibleIndex(p, to)
 	if (p.t(last) > to) last--
-	return if (first <= last) i.coerceIn(first, last) else i
+	return if (first <= last) i.coerceIn(first, last) else -1
 }
 
 /** The first point to draw from [tStart] on: the last one at or before it, so the line enters from the edge. */
