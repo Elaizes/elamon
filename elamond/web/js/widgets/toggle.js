@@ -3,7 +3,6 @@
 import { h, setText } from '../dom.js';
 import { setAccent, stateEnabled, captionOf } from './common.js';
 import { togglePhrase } from '../actions.js';
-import { sameValue } from '../tables.js';
 import { icon } from '../icons.js';
 
 /** @param {import('./common.js').Widget} w @param {import('./common.js').Env} env @returns {import('./common.js').Instance} */
@@ -22,7 +21,7 @@ export function create(w, env) {
 	/** @type {import('./common.js').WidgetState | undefined} */
 	let last;
 	let running = false;
-	const checked = () => !!last && last.v != null && sameValue(last.v, on);
+	const checked = () => !!last && last.v != null && last.v === on;
 	const show = () => {
 		button.setAttribute('aria-checked', String(checked()));
 		// Disabled only where it can't be used: one taken out of use while it runs loses the focus,

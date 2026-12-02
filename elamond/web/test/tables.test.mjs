@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { searchFields, searchIn, sortRows, barFractions, fillParams, rowButtons, linkUrl, sameValue } from '../js/tables.js';
+import { searchFields, searchIn, sortRows, barFractions, fillParams, rowButtons, linkUrl } from '../js/tables.js';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`../../fixtures/${name}`, import.meta.url), 'utf8'));
 const ui = fx('ui.json');
@@ -62,11 +62,4 @@ test('a link at the name this page reaches the computer by', () => {
 	assert.equal(linkUrl('https://media.example.net/?h={host}', 'desk.example.net'), 'https://media.example.net/?h=desk.example.net');
 	assert.equal(linkUrl('http://127.0.0.1:9000', '2001:db8::1'), 'http://[2001:db8::1]:9000');
 	assert.equal(linkUrl('http://user@{host}:80', '192.0.2.10'), 'http://user@192.0.2.10:80');
-});
-
-test('same values', () => {
-	assert.equal(sameValue(true, true), true);
-	assert.equal(sameValue('on', 'on'), true);
-	assert.equal(sameValue(1, '1'), false);
-	assert.equal(sameValue(null, false), false);
 });

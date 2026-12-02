@@ -159,10 +159,3 @@ export function linkUrl(url, host) {
 	const rest = u.slice(end).replaceAll('{host}', h);
 	return u.slice(0, start) + userInfo + newName + hostPort.slice(split) + rest;
 }
-
-/** Whether two values are the same value: a number as a number, whatever its writing. @param {unknown} a @param {unknown} b */
-export function sameValue(a, b) {
-	if (typeof a === 'number' && typeof b === 'number') return a === b;
-	if (typeof a === 'boolean' && typeof b === 'boolean') return a === b;
-	return typeof a === typeof b && a === b;
-}
