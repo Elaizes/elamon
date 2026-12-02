@@ -40,7 +40,8 @@ fn write_or_compare(name: &str, text: String) {
 pub fn check_text(file: &str, text: &str) {
 	let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
 	let path = dir.join(file);
-	if std::env::var_os("ELAMON_BLESS").is_some() {
+	// `ELAMON_BLESS=1` alone: `0` or an empty one, left in a shell, would pass every contract test (E33).
+	if std::env::var_os("ELAMON_BLESS").is_some_and(|v| v == "1") {
 		std::fs::create_dir_all(&dir).unwrap();
 		std::fs::write(&path, text).unwrap();
 		return;
