@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -114,10 +115,10 @@ private class TickFormats(context: Context, locale: Locale) {
 /**
  * The moments from [start] to [end] (Unix ms) under a chart or a timeline as wide, [end] that far in
  * from the right edge ([inset], a chart's): labels at round times of the phone's clock, as many as fit
- * without touching.
+ * without touching; none in what is [taken] of its right end (by Reset zoom, laid over it).
  */
 @Composable
-fun TimeAxis(start: Long, end: Long, modifier: Modifier = Modifier, inset: Dp = Space.none) {
+fun TimeAxis(start: Long, end: Long, modifier: Modifier = Modifier, inset: Dp = Space.none, taken: Dp = Space.none) {
 	val style = ChartStyle.axisText.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
 	val measurer = rememberTextMeasurer()
 	val context = LocalContext.current
@@ -132,7 +133,11 @@ fun TimeAxis(start: Long, end: Long, modifier: Modifier = Modifier, inset: Dp = 
 		val texts = ticks.times.map { measurer.measure(formats.of(ticks.unit, it), style) }
 		val xs = FloatArray(n) { chartX(ticks.times[it], end, end - start, w) }
 		val widths = FloatArray(n) { texts[it].size.width.toFloat() }
-		for ((i, left) in axisLabels(xs, widths, w, ChartStyle.axisGap.toPx())) drawText(texts[i], topLeft = Offset(left, 0f))
+		val gap = ChartStyle.axisGap.toPx()
+		val free = if (taken > Space.none) size.width - taken.toPx() - gap else Float.POSITIVE_INFINITY
+		for ((i, left) in axisLabels(xs, widths, w, gap)) {
+			if (left + widths[i] <= free) drawText(texts[i], topLeft = Offset(left, 0f))
+		}
 	}
 }
 
@@ -206,6 +211,9 @@ fun TimelineWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val to = zoom.window.lastShown(start, end)
 	val totals = if (segments.isEmpty()) emptyMap() else timeIn(segments, from, to)
 	var touched by remember { mutableStateOf<Segment?>(null) }
+	// How wide Reset zoom is over the time's right end, so that no moment is written under it.
+	var resetWidth by remember { mutableStateOf(0) }
+	val taken = if (zoom.isZoomed) with(LocalDensity.current) { resetWidth.toDp() } else Space.none
 	val res = resources()
 	WidgetSection(scope, w, accent(w.color), modifier) {
 		if (chips.isNotEmpty()) {
@@ -224,11 +232,12 @@ fun TimelineWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 		TimelineBar(segments, from, to, description, zoom.takeIf { segments.isNotEmpty() }) { touched = it }
 		if (segments.isNotEmpty()) {
 			// "Reset zoom" over the time's right end, between the bar and the legend, neither of which it covers;
-			// as tall as a chip, it reaches into the room around the time without taking any.
+			// as tall as a chip, it reaches into the room around the time without taking any. The time leaves
+			// its moments out from under it.
 			Box {
-				TimeAxis(from, to)
+				TimeAxis(from, to, taken = taken)
 				Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-					ResetZoom(zoom, Modifier.wrapContentSize(Alignment.CenterEnd, unbounded = true))
+					ResetZoom(zoom, Modifier.wrapContentSize(Alignment.CenterEnd, unbounded = true).onSizeChanged { resetWidth = it.width })
 				}
 			}
 		}
