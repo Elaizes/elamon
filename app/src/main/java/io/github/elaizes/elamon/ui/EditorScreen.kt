@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -649,12 +650,15 @@ private fun EditCell(
 		Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
 			// As tall as the widget beside it, as on the dashboard.
 			val whole = Modifier.fillMaxWidth().then(if (even) Modifier.weight(1f) else Modifier)
+			// What the preview draws is a picture: no screen reader reaches its buttons, switches and
+			// search, which would act on the real screen's folds, filters and orders (A147). The cell
+			// over it is what they find, with the widget's name.
 			when {
 				scope == null || shown.isEmpty() -> Hidden(w, desc, whole)
-				shown.size == 1 -> WidgetView(scope, shown[0], whole, columns)
+				shown.size == 1 -> WidgetView(scope, shown[0], whole.clearAndSetSemantics {}, columns)
 				else -> {
 					val inner = Grid.span(span, columns)
-					Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+					Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Space.gap)) {
 						for (r in Grid.place(shown.map { it.span }, inner)) GridRow(scope, shown, r, inner)
 					}
 				}
