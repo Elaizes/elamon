@@ -1900,18 +1900,6 @@ fn check_top(v: &Value, partial: bool, out: &mut Found) {
 			None => out.push(("schema".into(), format!("should be {SCHEMA}, not {}", found(&schema)))),
 		}
 	}
-	if top.remove("units").is_some() {
-		out.push(("units".into(), "settings schema 1's units are gone: name a link's unit on the link, in [links.<id>] (unit = \"…\")".into()));
-	}
-	for (key, form) in [("links", "[links.<id>]"), ("actions", "[actions.<id>]")] {
-		if top.get(key).is_some_and(Value::is_array) {
-			top.remove(key);
-			out.push((
-				key.into(),
-				format!("settings schema 1's [[{key}]] is gone: give each a table of its own, {form}, its id the key (see `elamond defaults` and docs/config.md)"),
-			));
-		}
-	}
 	// Where to listen and the names offered, each as the service takes it.
 	match top.get("listen") {
 		Some(Value::String(s)) => {
@@ -3359,11 +3347,11 @@ path = "sys/temp"
 		assert!(e.contains("a.toml:5: dashboards.overview.widgets[0].span: should be an integer from 1 to 4, not 6"), "{e}");
 		let e = mistakes(&[("a.toml", "x = 1 = 2\n")]);
 		assert!(e.starts_with("a.toml:1: "), "{e}");
-		// Settings schema 1, with what replaces it.
+		// Settings schema 1 is refused as any other mistake is.
 		let e = mistakes(&[("old.toml", "units = [\"a.service\"]\n[[links]]\nname = \"a\"\nurl = \"http://{host}\"\n[[actions]]\nname = \"b\"\ncommand = [\"true\"]\n")]);
-		assert!(e.contains("old.toml:1: units: settings schema 1's units are gone"), "{e}");
-		assert!(e.contains("old.toml:2: links: settings schema 1's [[links]] is gone: give each a table of its own, [links.<id>]"), "{e}");
-		assert!(e.contains("actions: settings schema 1's [[actions]] is gone"), "{e}");
+		assert!(e.contains("old.toml:1: units: no key \"units\" here"), "{e}");
+		assert!(e.contains("old.toml:2: links: should be a table, not a list"), "{e}");
+		assert!(e.contains("old.toml:5: actions: should be a table, not a list"), "{e}");
 	}
 
 	#[test]

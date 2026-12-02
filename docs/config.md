@@ -212,10 +212,6 @@ The default is what a key left out is; the starter file writes most of them out.
 | `notify` | table of [targets](#targets-ntfy) | | the ntfy topics events are sent on to |
 | `web` | [table](#the-web-page-and-the-admin-api) | | the web page, the admin API and the dashboard editor |
 
-Settings schema 1 (elamond 0.5 and before) had `[[links]]`, `[[actions]]` and `units`; they are
-refused with a note on what replaces them: `[links.<id>]`, `[actions.<id>]`, and a unit named on
-its link.
-
 ## Links
 
 Web pages this computer hosts, listed in the `links` table (the Control dashboard shows it) with
