@@ -27,11 +27,13 @@ pub(crate) fn sources_with(place: &Place, file: Option<&Path>, text: Option<Stri
 	match files.iter().position(|f| same(f)) {
 		Some(_) => {}
 		None if dropin => {
-			// Among the drop-ins by name, in place of one of the same name.
+			// Among the drop-ins by name, in place of one of the same name: after the main file and
+			// an elamond.toml of the user's own beside it, whatever their names (G161).
 			let name = file.file_name();
-			let main = files[0].clone();
-			files.retain(|f| *f == main || f.file_name() != name);
-			let at = files.iter().skip(1).position(|f| f.file_name() > name).map_or(files.len(), |i| i + 1);
+			let is_dropin = |f: &Path| f.parent().and_then(Path::file_name).is_some_and(|d| d == store::DROPIN_DIR);
+			files.retain(|f| !is_dropin(f) || f.file_name() != name);
+			let first = files.iter().position(|f| is_dropin(f)).unwrap_or(files.len());
+			let at = files[first..].iter().position(|f| f.file_name() > name).map_or(files.len(), |i| first + i);
 			files.insert(at, file.to_path_buf());
 		}
 		None => files[0] = file.to_path_buf(),
@@ -598,6 +600,24 @@ mod tests {
 		let s = sources_with(&place, Some(&other), Some("port = 4\n".into())).unwrap();
 		assert!(s.iter().any(|s| s.name.ends_with("other.toml") && s.text == "port = 4\n"));
 		assert!(sources_with(&place, Some(&dir.join("missing.toml")), None).is_err());
+		fs::remove_dir_all(dir).unwrap();
+	}
+
+	#[test]
+	fn a_new_drop_in_is_checked_where_the_service_will_read_it() {
+		// G161: with ELAMON_CONFIG's main file and an elamond.toml of the user's own beside it, a
+		// drop-in not written yet went in before that elamond.toml (its name sorted after "a.toml").
+		let dir = std::env::temp_dir().join(format!("elamond-order-{}", data_encoding::HEXLOWER.encode(&store::random_bytes::<6>())));
+		let place = Place { dir: dir.join("config"), named: Some(dir.join("module.toml")) };
+		fs::create_dir_all(place.dropins()).unwrap();
+		fs::write(dir.join("module.toml"), "port = 1\n").unwrap();
+		fs::write(place.dir.join("elamond.toml"), "port = 2\n").unwrap();
+		fs::write(place.dropins().join("b.toml"), "port = 4\n").unwrap();
+		let new = place.dropins().join("a.toml");
+		let s = sources_with(&place, Some(&new), Some("port = 3\n".into())).unwrap();
+		let names: Vec<String> = s.iter().map(|s| Path::new(&s.name).file_name().unwrap().to_string_lossy().into_owned()).collect();
+		assert_eq!(names, ["module.toml", "elamond.toml", "a.toml", "b.toml"]);
+		assert_eq!(settings::read_sources(&s).unwrap().port, 4);
 		fs::remove_dir_all(dir).unwrap();
 	}
 
