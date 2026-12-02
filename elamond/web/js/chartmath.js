@@ -74,6 +74,22 @@ export function chartScale(top, maxValue, minScale, binary) {
 	return Number.isNaN(scale) || scale <= 0 ? 1 : scale;
 }
 
+/**
+ * A chart's scale from its bottom to its top: the top as `chartScale` has it; the bottom `minValue`
+ * when given, else 0, or the least of the data with headroom when it is under 0. A top not above the
+ * bottom (a `min` over all the data) goes up to the next round number over it. The app's
+ * `chartRange` is the same: `fixtures/chart-range.json` holds the cases both are tested on (G181).
+ * @param {number} least @param {number} top @param {number | null | undefined} minValue @param {number | null | undefined} maxValue
+ * @param {number} minScale @param {boolean} binary
+ * @returns {{ bottom: number, top: number }}
+ */
+export function chartRange(least, top, minValue, maxValue, minScale, binary) {
+	const bottom = minValue != null && Number.isFinite(minValue) ? minValue : least < 0 ? -niceCeiling(-least * CHART_HEADROOM) : 0;
+	let up = chartScale(top, maxValue, minScale, binary);
+	if (up <= bottom) up = bottom > 0 ? niceCeiling(bottom * CHART_HEADROOM) : bottom + 1;
+	return { bottom, top: up };
+}
+
 // ---- time axes ---------------------------------------------------------------------------------
 
 /** @typedef {'time' | 'day' | 'month' | 'year'} TickUnit */

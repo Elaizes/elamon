@@ -2,7 +2,7 @@
 // edge, the window back from it, a long pause breaking the line, a fade under each, the newest
 // point a dot; a scale that follows the data to round numbers unless fixed; a dashed grid and its
 // top value on a large chart.
-import { chartX, chartScale, firstVisibleIndex, CHART_GRID_ROWS } from '../chartmath.js';
+import { chartX, chartRange, firstVisibleIndex, CHART_GRID_ROWS } from '../chartmath.js';
 
 const LINE_WIDTH = 2;
 const DOT = 3;
@@ -11,7 +11,7 @@ const FILL_ALPHA = 0.22;
 
 /**
  * @typedef {{ t: number[], v: (number | null)[], color: string, gapMs: number | number[] }} Line
- * @typedef {{ lines: Line[], windowMs: number, tLast?: number, maxValue?: number | null, minScale: number, binary: boolean,
+ * @typedef {{ lines: Line[], windowMs: number, tLast?: number, maxValue?: number | null, minValue?: number | null, minScale: number, binary: boolean,
  *   grid?: boolean, gridColor?: string, label?: (scale: number) => string, labelColor?: string, font?: string, fill?: boolean }} ChartOpts
  */
 
@@ -25,21 +25,24 @@ export function lastTime(lines) {
 /**
  * Draws `opts.lines` on `ctx`, `width` by `height` CSS pixels; the scale and right edge it drew with.
  * @param {CanvasRenderingContext2D} ctx @param {number} width @param {number} height @param {ChartOpts} opts
- * @returns {{ scale: number, tLast: number }}
+ * @returns {{ scale: number, bottom: number, tLast: number }}
  */
 export function drawChart(ctx, width, height, opts) {
 	const tLast = opts.tLast ?? lastTime(opts.lines);
 	const tStart = tLast - opts.windowMs;
 	let top = 0;
+	let least = 0;
 	if (Number.isFinite(tLast)) {
 		for (const l of opts.lines) {
 			for (let i = firstVisibleIndex(l.t, tStart); i < l.t.length; i++) {
 				const v = l.v[i];
 				if (v != null && v > top) top = v;
+				if (v != null && v < least) least = v;
 			}
 		}
 	}
-	const scale = chartScale(top, opts.maxValue, opts.minScale, opts.binary);
+	const range = chartRange(least, top, opts.minValue, opts.maxValue, opts.minScale, opts.binary);
+	const scale = range.top;
 	if (opts.grid && opts.gridColor) {
 		ctx.save();
 		ctx.strokeStyle = opts.gridColor;
@@ -55,7 +58,7 @@ export function drawChart(ctx, width, height, opts) {
 		ctx.restore();
 	}
 	if (Number.isFinite(tLast)) {
-		for (const l of opts.lines) drawLine(ctx, l, scale, tLast, opts.windowMs, width, height, opts.fill !== false);
+		for (const l of opts.lines) drawLine(ctx, l, range, tLast, opts.windowMs, width, height, opts.fill !== false);
 	}
 	if (opts.label && opts.labelColor) {
 		ctx.save();
@@ -65,17 +68,17 @@ export function drawChart(ctx, width, height, opts) {
 		ctx.fillText(opts.label(scale), 4, 2);
 		ctx.restore();
 	}
-	return { scale, tLast };
+	return { scale, bottom: range.bottom, tLast };
 }
 
-/** @param {number} v @param {number} scale @param {number} height */
-export function yOf(v, scale, height) {
-	return height - Math.min(Math.max(v / scale, 0), 1) * (height - DOT) - DOT / 2;
+/** Where `v` is on a chart from `range.bottom` to `range.top`. @param {number} v @param {{ bottom: number, top: number }} range @param {number} height */
+export function yOf(v, range, height) {
+	return height - Math.min(Math.max((v - range.bottom) / (range.top - range.bottom), 0), 1) * (height - DOT) - DOT / 2;
 }
 
 /**
  * One line and the fade under it, smoothed through the midpoints between its points.
- * @param {CanvasRenderingContext2D} ctx @param {Line} l @param {number} scale @param {number} tLast @param {number} windowMs @param {number} width @param {number} height @param {boolean} fill
+ * @param {CanvasRenderingContext2D} ctx @param {Line} l @param {{ bottom: number, top: number }} scale @param {number} tLast @param {number} windowMs @param {number} width @param {number} height @param {boolean} fill
  */
 function drawLine(ctx, l, scale, tLast, windowMs, width, height, fill) {
 	if (!l.t.length) return;

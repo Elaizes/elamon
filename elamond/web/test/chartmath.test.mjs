@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chartX, timeAtX, nearestIndex, firstVisibleIndex, niceCeiling, niceBinary, chartScale, timeTicks, axisLabels, tooltipLeft } from '../js/chartmath.js';
+import { readFileSync } from 'node:fs';
+import { chartX, timeAtX, nearestIndex, firstVisibleIndex, niceCeiling, niceBinary, chartScale, chartRange, timeTicks, axisLabels, tooltipLeft } from '../js/chartmath.js';
 
 test('moments and x', () => {
 	assert.equal(chartX(100, 100, 50, 200), 200);
@@ -48,4 +49,13 @@ test('axis labels that would touch are left out', () => {
 	assert.deepEqual(axisLabels([10, 20, 100], [30, 30, 30], 200, 4), [[0, 0], [2, 85]]);
 	assert.equal(tooltipLeft(5, 40, 200), 0);
 	assert.equal(tooltipLeft(199, 40, 200), 160);
+});
+
+test('a chart from its bottom to its top, as the app has it (fixtures/chart-range.json)', () => {
+	// G181: `min` the bottom; without it 0, or the least of the data under 0 with headroom.
+	const cases = JSON.parse(readFileSync(new URL('../../fixtures/chart-range.json', import.meta.url), 'utf8'));
+	for (const c of cases) {
+		const r = chartRange(c.data[0], c.data[1], c.min, c.max, c.floor, c.binary);
+		assert.deepEqual([r.bottom, r.top], c.range, JSON.stringify(c));
+	}
 });

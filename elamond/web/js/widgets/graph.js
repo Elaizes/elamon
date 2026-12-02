@@ -117,6 +117,8 @@ export function create(w, env) {
 			windowMs: hh.windowMs,
 			tLast: long && long.hist ? Math.max(hh.lastTime, Date.now()) : undefined,
 			maxValue: max,
+			// The bottom the settings give it (G181); 0, or under it, otherwise.
+			minValue: typeof w.min === 'number' ? w.min : null,
 			minScale: floor,
 			binary,
 			grid: !small,
