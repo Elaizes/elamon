@@ -82,12 +82,14 @@ export function create(w, env) {
 		axis.redraw();
 	});
 	bar.el.setAttribute('role', 'img');
+	// Not in the order of Tab; where the focus goes from Reset zoom on a timeline without ranges to pick.
+	bar.el.tabIndex = -1;
 	const axis = sharpCanvas('chart-axis', (ctx, width) => {
 		if (view.segments.length && view.end > view.start) drawAxis(ctx, width, view.start, view.end, cssColor(el, 'var(--muted)'), zoom.room());
 	});
 	axis.el.setAttribute('aria-hidden', 'true');
 	const wrap = h('div', { class: 'chart-wrap' }, bar.el);
-	const zoom = zoomable(wrap, { memory: env.memory, id: w.id, shown: () => range.drawn, changed: () => redraw(), after: () => range.checked });
+	const zoom = zoomable(wrap, { memory: env.memory, id: w.id, shown: () => range.drawn, changed: () => redraw(), after: () => range.checked || bar.el });
 	// After the zoom's own: no stretch read while a selection or a pinch goes on.
 	wrap.addEventListener('pointermove', (e) => {
 		pointerX = zoom.reading(e);

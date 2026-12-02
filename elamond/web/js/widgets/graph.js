@@ -79,7 +79,8 @@ export function longRange(w, env, chipsOf, { read, shown, picked, why = false })
 	let picker = null;
 	if (chipsOf.length) {
 		picker = chips(S.panels.rangeChips, chipsOf.map((c) => ({ value: c.range ? c.range.key : '', text: rangeLabel(c) })), '', (key) => {
-			picked?.();
+			// Where nothing is live (a preview) a chip picks nothing.
+			if (env.live) picked?.();
 			pick(key);
 		});
 		if (!env.live) picker.el.setAttribute('aria-disabled', 'true');
@@ -255,6 +256,8 @@ export function create(w, env) {
 		if (axis) axis.redraw();
 	});
 	chart.el.setAttribute('role', 'img');
+	// Not in the order of Tab; where the focus goes from Reset zoom on a graph without ranges to pick.
+	chart.el.tabIndex = -1;
 	let tLast = 0;
 	/** The moments the chart shows: its range, or the part of it zoomed in. */
 	let seen = [0, 0];
@@ -274,7 +277,7 @@ export function create(w, env) {
 					describe();
 					chart.redraw();
 				},
-				after: () => range.checked,
+				after: () => range.checked || chart.el,
 			});
 	/** @type {ReturnType<typeof sharpCanvas> | null} */
 	let axis = null;

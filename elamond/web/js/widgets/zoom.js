@@ -37,9 +37,10 @@ function clamp(v, lo, hi) {
  * Zoom on `area`, the positioned box around a chart's canvas or a timeline's bar, as wide as it: the
  * selection's band and Reset zoom go in it. A zoom belongs to the range drawn when it was made
  * (`shown()`: '' for the widget's own, else the long range's name), and is none on another.
- * `changed` draws the widget again; `after` is where the focus goes when Reset zoom had it.
+ * `changed` draws the widget again; `after` is where the focus goes when Reset zoom had it (the
+ * range picked, or the chart itself where the widget has no ranges to pick).
  * @param {HTMLElement} area
- * @param {{ memory: Map<string, any>, id: string, shown: () => string, changed: () => void, after?: () => HTMLElement | null | undefined }} opts
+ * @param {{ memory: Map<string, any>, id: string, shown: () => string, changed: () => void, after: () => HTMLElement }} opts
  */
 export function zoomable(area, { memory, id, shown, changed, after }) {
 	const memoryKey = `${id}#zoom`;
@@ -69,6 +70,8 @@ export function zoomable(area, { memory, id, shown, changed, after }) {
 	let tap = null;
 	/** Two fingers' pinch, or Safari's trackpad's: the window it started from, the share under its middle, the fingers' distance. @type {{ win: ZoomWindow, at: number, apart: number } | null} */
 	let pinch = null;
+	/** Fingers pinched, and not all of them are up yet: the one left reads nothing, and is no tap. */
+	let pinched = false;
 	/** The kind of the pointer that last went down: a double tap may come as a dblclick too. */
 	let kind = '';
 
@@ -117,6 +120,7 @@ export function zoomable(area, { memory, id, shown, changed, after }) {
 	function startPinch() {
 		const [a, b] = [...fingers.values()];
 		pinch = { win: win(), at: (a.x + b.x) / 2 / width(), apart: Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1) };
+		pinched = true;
 		press = null;
 		tap = null;
 	}
@@ -164,8 +168,9 @@ export function zoomable(area, { memory, id, shown, changed, after }) {
 	/** A finger lifted (`up`) or taken by the browser: a pinch ends with fewer than two; a tap, a second within reach, comes closer. @param {PointerEvent} e @param {boolean} up */
 	function lifted(e, up) {
 		fingers.delete(e.pointerId);
-		if (pinch) {
+		if (pinched) {
 			if (fingers.size < 2) pinch = null;
+			if (fingers.size === 0) pinched = false;
 			return;
 		}
 		const p = press;
@@ -249,24 +254,26 @@ export function zoomable(area, { memory, id, shown, changed, after }) {
 		const had = document.activeElement === reset;
 		set([0, 1]);
 		// Hidden now: the focus to what is next to it rather than to nothing.
-		if (had) after?.()?.focus({ preventScroll: true });
+		if (had) after().focus({ preventScroll: true });
 	});
 
 	return {
 		win,
 		/** Where the pointer or a finger reads a value (CSS px from the left), or null while a selection or a pinch goes on or it is on Reset zoom. @param {PointerEvent} e */
 		reading(e) {
-			return (drag && drag.on) || pinch || onButton(e) ? null : xOf(e);
+			return (drag && drag.on) || pinch || pinched || onButton(e) ? null : xOf(e);
 		},
 		/** How much of the time axis's right end Reset zoom takes (CSS px): none while it is hidden. */
 		room() {
 			return reset.offsetWidth;
 		},
-		/** All of the range again: another range picked. */
+		/** All of the range again, drawn so: another range picked. */
 		reset() {
+			const was = isZoomed(win());
 			kept.range = '';
 			kept.win = [0, 1];
 			win();
+			if (was) changed();
 		},
 	};
 }

@@ -800,8 +800,8 @@ CHIPS = ['10 min', '1 h', '12 h', '24 h', '36 h', '48 h', '7 days', '30 days', '
 
 def charts(profile, ranges, title='Charts'):
 	"""A drop-in with the long ranges `ranges`, and a dashboard of a graph of each kind (a fixed
-	scale, two series, a file's value with a gap, 2 minutes of it) and a timeline of the simulated
-	upsd's UPS, a tab of the owner's profile."""
+	scale, two series, a file's value with a gap, 2 minutes of it), a timeline of the simulated
+	upsd's UPS and a graph without ranges to pick, a tab of the owner's profile."""
 	host, port = UPSD.rsplit(':', 1)
 	names = ', '.join(f'"{r}"' for r in ranges)
 	return f"""[history]
@@ -859,6 +859,15 @@ source = "rack"
 label = "Rack power"
 range = 600
 legend = "both"
+span = 4
+
+[[dashboards.charts.widgets]]
+id = "plain"
+type = "graph"
+values = ["cpu.usage"]
+labels = ["CPU"]
+label = "Plain"
+ranges = false
 span = 4
 
 [profiles.{profile}]
@@ -1178,6 +1187,21 @@ def test_zoom(T):
 		expect(power.get_by_role('button', name='Reset zoom')).to_be_hidden()
 		power.get_by_role('radio', name='10 min', exact=True).click()
 
+		# A graph without ranges to pick: from Reset zoom the focus goes to the chart itself, not nowhere.
+		plain = page.get_by_role('region', name='Plain', exact=True)
+		plain.scroll_into_view_if_needed()
+		plain_chart = plain.get_by_role('img')
+		expect(plain.get_by_role('radio')).to_have_count(0)
+		expect(plain_chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+		page.mouse.dblclick(*at(plain_chart, 0.5))
+		expect(plain_chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+		back = plain.get_by_role('button', name='Reset zoom')
+		back.focus()
+		page.keyboard.press('Enter')
+		expect(back).to_be_hidden()
+		expect(plain_chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+		expect(plain_chart).to_be_focused()
+
 		zoom_touch(T)
 		zoom_shots(T)
 	finally:
@@ -1191,8 +1215,8 @@ def touch(cdp, kind, points):
 
 def zoom_touch(T):
 	"""On a phone's width, by touch (as Chromium's DevTools give it, not a hand): one finger reads a
-	value and zooms nothing; two fingers spread come closer around their middle; a double tap twice
-	as close."""
+	value and zooms nothing; two fingers spread come closer around their middle, and the one left
+	when the other lifts reads nothing; a double tap twice as close."""
 	page = T.page(viewport=PHONE, is_mobile=True, has_touch=True, device_scale_factor=2)
 	settled = Settled(page)
 	page.goto(BASE + '/#/tab/charts')
@@ -1220,6 +1244,30 @@ def zoom_touch(T):
 	touch(cdp, 'touchEnd', [])
 	expect(chart).to_have_attribute('aria-label', re.compile(r'^3 min of 10 min: '))
 	expect(load.get_by_role('button', name='Reset zoom')).to_be_visible()
+	load.get_by_role('button', name='Reset zoom').tap()
+	expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+	# One of two fingers lifted while the other stays and moves, which DevTools' touch points can't
+	# say (they lift all at once), so by pointer events made here, near the newest points (a service
+	# just started has no others): the one left reads no value on its way and moves nothing; once it
+	# is up too, a finger reads again.
+	fingers = """(wrap, [steps, y]) => {
+		for (const [type, id, x] of steps) wrap.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+	}"""
+	wrap = load.locator('.chart-wrap')
+	tip = load.locator('.chart-tip')
+	(a, y), (b, _) = at(chart, 0.90), at(chart, 0.98)
+	wrap.evaluate(fingers, [[['pointerdown', 901, a], ['pointerdown', 902, b], ['pointermove', 901, a - 10], ['pointermove', 902, b + 10], ['pointerup', 902, b + 10]], y])
+	pinched = chart.get_attribute('aria-label')
+	check(re.match(r'^\d min of 10 min: ', pinched or ''), f'two fingers made here pinched nothing: {pinched}')
+	wrap.evaluate(fingers, [[['pointermove', 901, a], ['pointermove', 901, a + 10], ['pointermove', 901, a + 20]], y])
+	expect(tip).to_be_hidden()
+	now = chart.get_attribute('aria-label')
+	check(span_of(now) == span_of(pinched), f'the finger left after a pinch moved the chart: {pinched} → {now}')
+	wrap.evaluate(fingers, [[['pointerup', 901, a + 20], ['pointerdown', 903, b - 6], ['pointermove', 903, b - 4]], y])
+	expect(tip).to_be_visible()
+	wrap.evaluate(fingers, [[['pointerup', 903, b - 4]], y])
+	wrap.dispatch_event('pointerleave')
+	expect(tip).to_be_hidden()
 	load.get_by_role('button', name='Reset zoom').tap()
 	expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
 	# A double tap.
