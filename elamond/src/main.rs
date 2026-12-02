@@ -1402,13 +1402,13 @@ fn revoke(args: &[String]) -> Result<(), String> {
 	let keep: Vec<_> = clients.iter().filter(|c| !chosen.contains(&c.id)).cloned().collect();
 	store::save_clients(&keep).map_err(|e| e.to_string())?;
 	let gone: Vec<&store::Client> = clients.iter().filter(|c| chosen.contains(&c.id)).collect();
-	println!("Unpaired {} phone(s): {}.", gone.len(), gone.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", "));
-	// Each one's own profile, under the same lock: taken out when nothing else has it.
+	// Each one's own profile, under the same lock: taken out when nothing else has it. All written
+	// before anything is printed: output cut short (`| head`) leaves no table behind (G184).
 	let place = store::Place::here();
-	for c in &gone {
-		if let Some(said) = phones::release(&place, c, &keep, store::now(), false) {
-			println!("  {}: {said}.", c.name);
-		}
+	let said: Vec<String> = gone.iter().filter_map(|c| phones::release(&place, c, &keep, store::now(), false).map(|s| format!("  {}: {s}.", c.name))).collect();
+	println!("Unpaired {} phone(s): {}.", gone.len(), gone.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", "));
+	for line in said {
+		println!("{line}");
 	}
 	// A phone that came by this one's token and asked for a key of its own stays paired: after
 	// Import pairings, the new phone. Unless that is known for sure, it is the one to look at.
