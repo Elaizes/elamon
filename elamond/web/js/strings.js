@@ -114,6 +114,8 @@ export const S = {
 		rangeAll: 'All',
 		rangeFailed: 'Couldn’t load “{0}”. Showing the live readings.',
 		chartSummary: 'Last {0}: {1}',
+		chartZoomed: '{0} of {1}: {2}',
+		zoomReset: 'Reset zoom',
 		chartSeries: '{0} {1}, peak {2}',
 		chartNoData: '{0}, no readings yet',
 		chartNow: 'now',

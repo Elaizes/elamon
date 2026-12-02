@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-	chartX, timeAtX, nearestIndex, firstVisibleIndex, lastVisibleIndex, niceCeiling, niceBinary, chartScale, chartRange, timeTicks, axisLabels, tooltipLeft,
+	chartX, timeAtX, nearestIndex, nearestShown, firstVisibleIndex, lastVisibleIndex, niceCeiling, niceBinary, chartScale, chartRange, timeTicks, axisLabels, tooltipLeft,
 	ZOOM_LEAST, ZOOM_WHOLE, zoomMoved, zoomSelected, zoomShown, isZoomed,
 } from '../js/chartmath.js';
 
@@ -20,6 +20,15 @@ test('nearest and first visible points', () => {
 	assert.equal(nearestIndex([], 5), -1);
 	assert.equal(firstVisibleIndex(t, 15), 1);
 	assert.equal(firstVisibleIndex(t, -5), 0);
+	// Read where the chart shows: from 12 to 28 the nearest to 27 is 30, past its edge, so 20.
+	assert.equal(nearestShown(t, 27, 12, 28), 2);
+	assert.equal(nearestShown(t, 13, 12, 28), 2);
+	assert.equal(nearestShown(t, 12, 10, 28), 1);
+	assert.equal(nearestShown(t, 28, 12, 30), 3);
+	// None shown: a gap wider than the part zoomed in, or no points.
+	assert.equal(nearestShown(t, 13, 12, 18), -1);
+	assert.equal(nearestShown([], 13, 0, 99), -1);
+	assert.equal(nearestShown(t, 99, 0, 99), 3);
 });
 
 test('round scales', () => {

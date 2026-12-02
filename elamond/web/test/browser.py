@@ -985,6 +985,295 @@ def test_ranges(T):
 		delete_file(page, CHARTS)
 
 
+def span_of(label):
+	"""The span a zoomed chart's description says, in seconds ("3 min of 10 min: …" → 180); None for one shown whole."""
+	m = re.match(r'^(\d+) (s|min|h|days?) of ', label or '')
+	return int(m.group(1)) * {'s': 1, 'min': 60, 'h': 3600, 'day': 86400, 'days': 86400}[m.group(2)] if m else None
+
+
+def age_of(tip):
+	"""How long ago the moment a live graph's pointer reads was, in seconds; None while it reads none."""
+	if not tip.is_visible():
+		return None
+	text = tip.text_content() or ''
+	if text.startswith('now'):
+		return 0
+	m = re.match(r'^(\d+) (s|min) ago', text)
+	return int(m.group(1)) * (60 if m.group(2) == 'min' else 1) if m else None
+
+
+def at(locator, share, y=0.5):
+	"""A point on `locator`: `share` of its width from its left, `y` of its height from its top."""
+	b = locator.bounding_box()
+	return b['x'] + b['width'] * share, b['y'] + b['height'] * y
+
+
+# The wheel's events as the page's own listener at the window sees them: whether one was taken.
+WHEELS = "() => { window.__wheels = []; addEventListener('wheel', (e) => __wheels.push(e.defaultPrevented), { passive: true }); }"
+THEMES = ['light', 'dark', 'black']
+
+
+def test_zoom(T):
+	"""A graph zoomed by a drag, a double click and Ctrl+wheel, moved along by a sideways wheel and
+	Shift+wheel, and shown whole again by Reset zoom (by mouse, and by Tab and Enter) or another
+	range; a click and a plain wheel are what they were, the card's height what it was. The zoom
+	kept as the settings are taken up again and the page hidden and shown, and gone on another
+	dashboard. A timeline the same, briefly; two fingers and a double tap on a phone's width.
+	Screenshots of the zoomed dashboard in each theme, wide and on a phone."""
+	page = T.page(viewport={'width': 1366, 'height': 640}, allow=[(404, r'^/api/v1/admin/file$')])
+	page.goto(BASE + '/#/admin')
+	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+	wave = Wave()
+	try:
+		save_file(page, CHARTS, charts(T.profile, RANGES))
+		settled = Settled(page)
+		page.goto(BASE + '/#/tab/charts')
+		page.evaluate(WHEELS)
+		settled.wait()
+		load = page.get_by_role('region', name='Load', exact=True)
+		chart = load.get_by_role('img')
+		reset = load.get_by_role('button', name='Reset zoom')
+		tip = load.locator('.chart-tip')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+		expect(reset).to_be_hidden()
+		height = load.bounding_box()['height']
+
+		# A click zooms nothing: the double click after it, at the newest point, comes twice as close
+		# to all of it. (A service just started has its last minute or so: the zoom keeps to it.)
+		page.mouse.click(*at(chart, 0.3))
+		page.mouse.dblclick(*at(chart, 0.999))
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: CPU \d'))
+		expect(reset).to_be_visible()
+		check(abs(load.bounding_box()['height'] - height) < 0.5, f'Reset zoom moved the card: {height} px, now {load.bounding_box()["height"]}')
+
+		# Its right edge reads the newest point; Shift+wheel moves along into the past (a minute and
+		# more: nothing there, or older), a sideways wheel back.
+		page.mouse.move(*at(chart, 0.999))
+		until(page, lambda: age_of(tip) is not None and age_of(tip) <= 5, 'the right edge to read the newest point')
+		page.keyboard.down('Shift')
+		page.mouse.wheel(0, -300)
+		page.keyboard.up('Shift')
+		until(page, lambda: age_of(tip) is None or age_of(tip) >= 30, 'Shift+wheel to move into the past')
+		check(page.evaluate('__wheels.at(-1)') is True, 'Shift+wheel over a zoomed chart went to the page too')
+		for _ in range(20):
+			page.mouse.wheel(300, 0)
+			page.wait_for_timeout(100)
+			if age_of(tip) is not None and age_of(tip) <= 5:
+				break
+		until(page, lambda: age_of(tip) is not None and age_of(tip) <= 5, 'a sideways wheel to move back to the newest point')
+		check(page.evaluate('__wheels.at(-1)') is True, 'a sideways wheel over a zoomed chart went to the page too')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: CPU \d'))
+
+		# Ctrl+wheel closer under the pointer, and the page not zoomed with it.
+		page.mouse.move(*at(chart, 0.5))
+		page.keyboard.down('Control')
+		page.mouse.wheel(0, -200)
+		page.keyboard.up('Control')
+		until(page, lambda: (span_of(chart.get_attribute('aria-label')) or 600) < 300, 'Ctrl+wheel to come closer')
+		check(page.evaluate('__wheels.at(-1)') is True, 'Ctrl+wheel over a chart went to the page too')
+		# Out again past all of it: shown whole.
+		page.keyboard.down('Control')
+		for _ in range(6):
+			page.mouse.wheel(0, 200)
+		page.keyboard.up('Control')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+		expect(reset).to_be_hidden()
+
+		# A drag: its band while it goes, the part it went over once let go.
+		page.mouse.move(*at(chart, 0.2))
+		page.mouse.down()
+		page.mouse.move(*at(chart, 0.5), steps=6)
+		expect(load.locator('.zoom-band')).to_be_visible()
+		shot(page, '24-zoom-selecting', full=False)
+		page.mouse.up()
+		expect(load.locator('.zoom-band')).to_be_hidden()
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^3 min of 10 min: '))
+		# Let go out of the chart, past its right edge and under it: the half up to that edge.
+		x, y = at(chart, 0.5)
+		page.mouse.move(x, y)
+		page.mouse.down()
+		box = chart.bounding_box()
+		page.mouse.move(box['x'] + box['width'] + 8, box['y'] + box['height'] + 30, steps=6)
+		page.mouse.up()
+		until(page, lambda: span_of(chart.get_attribute('aria-label')) in (60, 120), f'a drag let go out of the chart to show the half to its edge: {chart.get_attribute("aria-label")}')
+		expect(load.locator('.zoom-band')).to_be_hidden()
+		shot(page, '25-zoom-dragged', full=False)
+
+		# Reset zoom by mouse; then by Tab and Enter, the focus going to the range picked.
+		reset.click()
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+		expect(reset).to_be_hidden()
+		page.mouse.dblclick(*at(chart, 0.7))
+		expect(reset).to_be_visible()
+		own = load.get_by_role('radio', name='10 min', exact=True)
+		own.focus()
+		page.keyboard.press('Tab')
+		expect(reset).to_be_focused()
+		page.keyboard.press('Enter')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+		expect(own).to_be_focused()
+
+		# Kept as the settings are taken up again, and through the page hidden and shown.
+		page.mouse.dblclick(*at(chart, 0.999))
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+		save_file(page, CHARTS, charts(T.profile, RANGES, title='Charts again'))
+		expect(page.get_by_role('tab', name='Charts again')).to_be_visible()
+		settled.wait()
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: CPU \d'))
+		expect(reset).to_be_visible()
+		page.evaluate(HIDE)
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: CPU, no readings yet'))
+		page.evaluate(SHOW)
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: CPU \d'))
+
+		# Another range: shown whole; zoomed, the long range too, its moments under it.
+		with page.expect_response(history_of('charts/load', '1h')) as got:
+			load.get_by_role('radio', name='1 h', exact=True).click()
+		check(got.value.status == 200, f'1 h answered {got.value.status}')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 1 h: CPU \d'))
+		expect(reset).to_be_hidden()
+		page.mouse.dblclick(*at(chart, 0.999))
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^30 min of 1 h: CPU \d'))
+		own.click()
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+		expect(reset).to_be_hidden()
+
+		# A plain wheel scrolls the page, zoomed or not, and zooms nothing.
+		page.mouse.dblclick(*at(chart, 0.5))
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+		before = page.evaluate('scrollY')
+		wheel_until(page, at(chart, 0.5), lambda: page.evaluate('scrollY') > before, 'a plain wheel over a zoomed chart to scroll the page')
+		check(page.evaluate('__wheels.at(-1)') is False, 'a plain wheel over a chart was taken from the page')
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+
+		# Another dashboard and back: shown whole.
+		page.get_by_role('tab', name='Overview').click()
+		expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+		page.get_by_role('tab', name='Charts again').click()
+		expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+		expect(reset).to_be_hidden()
+
+		# The timeline: a drag, a double click, Reset zoom, another range.
+		power = page.get_by_role('region', name='Rack power', exact=True)
+		bar = power.get_by_role('img')
+		power.scroll_into_view_if_needed()
+		expect(bar).to_have_attribute('aria-label', re.compile(r'^Last 10 min: On line'))
+		page.mouse.move(*at(bar, 0.5))
+		page.mouse.down()
+		page.mouse.move(*at(bar, 1.0), steps=6)
+		page.mouse.up()
+		expect(bar).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+		page.mouse.dblclick(*at(bar, 0.6))
+		expect(bar).to_have_attribute('aria-label', re.compile(r'^3 min of 10 min: '))
+		shot(page, '26-zoom-timeline', full=False)
+		power.get_by_role('button', name='Reset zoom').click()
+		expect(bar).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+		expect(power.get_by_role('button', name='Reset zoom')).to_be_hidden()
+		page.mouse.dblclick(*at(bar, 0.6))
+		expect(bar).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+		with page.expect_response(history_of('charts/power', '1h')) as got:
+			power.get_by_role('radio', name='1 h', exact=True).click()
+		check(got.value.status == 200, f'the timeline\'s 1 h answered {got.value.status}')
+		expect(bar).to_have_attribute('aria-label', re.compile(r'^Last 1 h: '))
+		expect(power.get_by_role('button', name='Reset zoom')).to_be_hidden()
+		power.get_by_role('radio', name='10 min', exact=True).click()
+
+		zoom_touch(T)
+		zoom_shots(T)
+	finally:
+		wave.end()
+		delete_file(page, CHARTS)
+
+
+def touch(cdp, kind, points):
+	cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(points)]})
+
+
+def zoom_touch(T):
+	"""On a phone's width, by touch (as Chromium's DevTools give it, not a hand): one finger reads a
+	value and zooms nothing; two fingers spread come closer around their middle; a double tap twice
+	as close."""
+	page = T.page(viewport=PHONE, is_mobile=True, has_touch=True, device_scale_factor=2)
+	settled = Settled(page)
+	page.goto(BASE + '/#/tab/charts')
+	settled.wait()
+	load = page.get_by_role('region', name='Load', exact=True)
+	chart = load.get_by_role('img')
+	expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: CPU \d'))
+	chart.scroll_into_view_if_needed()
+	cdp = page.context.new_cdp_session(page)
+	# One finger across: the value read, nothing zoomed.
+	x0, y = at(chart, 0.3)
+	touch(cdp, 'touchStart', [(x0, y)])
+	for k in range(1, 6):
+		touch(cdp, 'touchMove', [(x0 + 12 * k, y)])
+	expect(load.locator('.chart-tip')).to_be_visible()
+	touch(cdp, 'touchEnd', [])
+	expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+	# Two fingers spread three times as far apart around the middle.
+	(a, y), (b, _) = at(chart, 0.4), at(chart, 0.6)
+	touch(cdp, 'touchStart', [(a, y), (b, y)])
+	mid = (a + b) / 2
+	for k in range(1, 7):
+		half = (b - a) / 2 * (1 + 2 * k / 6)
+		touch(cdp, 'touchMove', [(mid - half, y), (mid + half, y)])
+	touch(cdp, 'touchEnd', [])
+	expect(chart).to_have_attribute('aria-label', re.compile(r'^3 min of 10 min: '))
+	expect(load.get_by_role('button', name='Reset zoom')).to_be_visible()
+	load.get_by_role('button', name='Reset zoom').tap()
+	expect(chart).to_have_attribute('aria-label', re.compile(r'^Last 10 min: '))
+	# A double tap.
+	x, y = at(chart, 0.5)
+	for _ in range(2):
+		touch(cdp, 'touchStart', [(x, y)])
+		touch(cdp, 'touchEnd', [])
+		page.wait_for_timeout(60)
+	expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+
+
+def zoom_shots(T):
+	"""The charts' dashboard zoomed, each chart differently, in each theme: wide (1920) and on a phone (390)."""
+	for theme in THEMES:
+		for name, viewport, extra in [('wide', {'width': 1920, 'height': 1080}, {}), ('phone', PHONE, {'is_mobile': True, 'has_touch': True, 'device_scale_factor': 2})]:
+			page = T.page(viewport=viewport, **extra)
+			page.add_init_script(f"localStorage.setItem('elamon.theme', JSON.stringify('{theme}'))")
+			settled = Settled(page)
+			page.goto(BASE + '/#/tab/charts')
+			settled.wait()
+			# Each live, its readings in.
+			for label, read in [('Load', 'CPU'), ('Memory', 'RAM'), ('Wave', 'Wave')]:
+				expect(page.get_by_role('region', name=label, exact=True).get_by_role('img')).to_have_attribute('aria-label', re.compile(rf'^Last [^:]+: {read} \d'))
+			expect(page.get_by_role('region', name='Rack power', exact=True).get_by_role('img')).to_have_attribute('aria-label', re.compile(r'^Last 10 min: (On|No)'))
+			# The fixed scale's graph on its last hour, its newest minutes picked out by a drag.
+			load = page.get_by_role('region', name='Load', exact=True)
+			with page.expect_response(history_of('charts/load', '1h')):
+				load.get_by_role('radio', name='1 h', exact=True).click()
+			img = load.get_by_role('img')
+			expect(img).to_have_attribute('aria-label', re.compile(r'^Last 1 h: CPU \d'))
+			page.mouse.move(*at(img, 0.9))
+			page.mouse.down()
+			page.mouse.move(*at(img, 1.0), steps=4)
+			# Its band on the way, the card alone.
+			load.screenshot(path=str(SHOTS / f'28-zoom-band-{name}-{theme}.png'), animations='disabled')
+			page.mouse.up()
+			expect(load.get_by_role('button', name='Reset zoom')).to_be_visible()
+			# Two series, and a gap, live: their newest half (a service just started has a minute or two).
+			for label, share in [('Memory', 0.999), ('Wave', 0.999)]:
+				card = page.get_by_role('region', name=label, exact=True)
+				img = card.get_by_role('img')
+				img.scroll_into_view_if_needed()
+				page.mouse.dblclick(*at(img, share))
+				expect(card.get_by_role('button', name='Reset zoom')).to_be_visible()
+			power = page.get_by_role('region', name='Rack power', exact=True)
+			power.get_by_role('img').scroll_into_view_if_needed()
+			page.mouse.dblclick(*at(power.get_by_role('img'), 0.999))
+			expect(power.get_by_role('button', name='Reset zoom')).to_be_visible()
+			# The pointer off the charts: nothing read.
+			page.mouse.move(1, 1)
+			page.evaluate('scrollTo(0, 0)')
+			shot(page, f'27-zoom-{name}-{theme}')
+
+
 def kv(page):
 	"""The admin panel's labels and values, the first of each label."""
 	return page.evaluate("""() => {
@@ -1452,7 +1741,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_ranges, test_admin, test_files, test_races, test_control, test_editor, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_forget]
 
 
 def main():

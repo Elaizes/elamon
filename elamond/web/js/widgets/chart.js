@@ -1,8 +1,9 @@
 // Lines over time on a canvas, as the app's LineChart draws them: the newest point at the right
 // edge, the window back from it, a long pause breaking the line, a fade under each, the newest
 // point a dot; a scale that follows the data to round numbers unless fixed; a dashed grid and its
-// top value on a large chart.
-import { chartX, chartRange, firstVisibleIndex, CHART_GRID_ROWS } from '../chartmath.js';
+// top value on a large chart. Zoomed, the part of the window it shows: the lines entering and
+// leaving through its edges, the scale following what is seen, the dot only where it is seen.
+import { chartX, chartRange, firstVisibleIndex, lastVisibleIndex, zoomShown, CHART_GRID_ROWS } from '../chartmath.js';
 
 const LINE_WIDTH = 2;
 const DOT = 3;
@@ -11,8 +12,8 @@ const FILL_ALPHA = 0.22;
 
 /**
  * @typedef {{ t: number[], v: (number | null)[], color: string, gapMs: number | number[] }} Line
- * @typedef {{ lines: Line[], windowMs: number, tLast?: number, maxValue?: number | null, minValue?: number | null, minScale: number, binary: boolean,
- *   grid?: boolean, gridColor?: string, label?: (scale: number) => string, labelColor?: string, font?: string, fill?: boolean }} ChartOpts
+ * @typedef {{ lines: Line[], windowMs: number, tLast?: number, zoom?: import('../chartmath.js').ZoomWindow, maxValue?: number | null, minValue?: number | null,
+ *   minScale: number, binary: boolean, grid?: boolean, gridColor?: string, label?: (scale: number) => string, labelColor?: string, font?: string, fill?: boolean }} ChartOpts
  */
 
 /** The newest time of any line. @param {Line[]} lines */
@@ -23,18 +24,20 @@ function lastTime(lines) {
 }
 
 /**
- * Draws `opts.lines` on `ctx`, `width` by `height` CSS pixels; the scale and right edge it drew with.
+ * Draws `opts.lines` on `ctx`, `width` by `height` CSS pixels; the scale and right edge of the range
+ * it drew with, and the moments it shows (`from`, `to`: the range's, or the part of it zoomed in).
  * @param {CanvasRenderingContext2D} ctx @param {number} width @param {number} height @param {ChartOpts} opts
- * @returns {{ scale: number, bottom: number, tLast: number }}
+ * @returns {{ scale: number, bottom: number, tLast: number, from: number, to: number }}
  */
 export function drawChart(ctx, width, height, opts) {
 	const tLast = opts.tLast ?? lastTime(opts.lines);
-	const tStart = tLast - opts.windowMs;
+	const [from, to] = Number.isFinite(tLast) ? zoomShown(opts.zoom || [0, 1], tLast - opts.windowMs, tLast) : [tLast, tLast];
 	let top = 0;
 	let least = 0;
 	if (Number.isFinite(tLast)) {
 		for (const l of opts.lines) {
-			for (let i = firstVisibleIndex(l.t, tStart); i < l.t.length; i++) {
+			const end = lastVisibleIndex(l.t, to);
+			for (let i = firstVisibleIndex(l.t, from); i <= end; i++) {
 				const v = l.v[i];
 				if (v != null && v > top) top = v;
 				if (v != null && v < least) least = v;
@@ -58,7 +61,7 @@ export function drawChart(ctx, width, height, opts) {
 		ctx.restore();
 	}
 	if (Number.isFinite(tLast)) {
-		for (const l of opts.lines) drawLine(ctx, l, range, tLast, opts.windowMs, width, height, opts.fill !== false);
+		for (const l of opts.lines) drawLine(ctx, l, range, from, to, width, height, opts.fill !== false);
 	}
 	if (opts.label && opts.labelColor) {
 		ctx.save();
@@ -68,7 +71,7 @@ export function drawChart(ctx, width, height, opts) {
 		ctx.fillText(opts.label(scale), 4, 2);
 		ctx.restore();
 	}
-	return { scale, bottom: range.bottom, tLast };
+	return { scale, bottom: range.bottom, tLast, from, to };
 }
 
 /** Where `v` is on a chart from `range.bottom` to `range.top`. @param {number} v @param {{ bottom: number, top: number }} range @param {number} height */
@@ -77,17 +80,20 @@ function yOf(v, range, height) {
 }
 
 /**
- * One line and the fade under it, smoothed through the midpoints between its points.
- * @param {CanvasRenderingContext2D} ctx @param {Line} l @param {{ bottom: number, top: number }} scale @param {number} tLast @param {number} windowMs @param {number} width @param {number} height @param {boolean} fill
+ * One line and the fade under it from moment `from` to `to`, smoothed through the midpoints between its points.
+ * @param {CanvasRenderingContext2D} ctx @param {Line} l @param {{ bottom: number, top: number }} scale @param {number} from @param {number} to @param {number} width @param {number} height @param {boolean} fill
  */
-function drawLine(ctx, l, scale, tLast, windowMs, width, height, fill) {
+function drawLine(ctx, l, scale, from, to, width, height, fill) {
 	if (!l.t.length) return;
+	// Never 0, so a point is never at no place at all.
+	const span = Math.max(to - from, 1);
 	/** @type {[number, number][][]} */
 	const runs = [];
 	/** @type {[number, number][]} */
 	let run = [];
 	let pt = -Infinity;
-	for (let i = firstVisibleIndex(l.t, tLast - windowMs); i < l.t.length; i++) {
+	const end = lastVisibleIndex(l.t, to);
+	for (let i = firstVisibleIndex(l.t, from); i <= end; i++) {
 		const v = l.v[i];
 		const t = l.t[i];
 		if (v == null) {
@@ -99,7 +105,7 @@ function drawLine(ctx, l, scale, tLast, windowMs, width, height, fill) {
 			runs.push(run);
 			run = [];
 		}
-		run.push([chartX(t, tLast, windowMs, width), yOf(v, scale, height)]);
+		run.push([chartX(t, to, span, width), yOf(v, scale, height)]);
 		pt = t;
 	}
 	if (run.length) runs.push(run);
@@ -137,9 +143,11 @@ function drawLine(ctx, l, scale, tLast, windowMs, width, height, fill) {
 			ctx.fill();
 		} else ctx.stroke(path);
 	}
+	// The newest point a dot, where the part shown has it.
 	const last = l.v[l.v.length - 1];
-	if (last != null) {
-		const x = chartX(l.t[l.t.length - 1], tLast, windowMs, width);
+	const tNewest = l.t[l.t.length - 1];
+	if (last != null && tNewest >= from && tNewest <= to) {
+		const x = chartX(tNewest, to, span, width);
 		const y = yOf(last, scale, height);
 		ctx.fillStyle = withAlpha(l.color, 0.25);
 		ctx.beginPath();

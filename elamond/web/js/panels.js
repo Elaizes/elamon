@@ -465,9 +465,10 @@ export function mountMachine(root, ctx, tab) {
 			pageHead.append(back, h('h2', { class: 'page-title' }, (d && d.title) || current));
 		}
 		// The points and lines kept of dashboards off screen go: useless there, and the first line of
-		// their stream brings them back (G179). This one's stay, for a `ui` that changed under it.
+		// their stream brings them back (G179). Their zooms go too: a dashboard left and come back to
+		// shows all of each range. This one's stay, for a `ui` that changed under it.
 		const own = `${current}/`;
-		for (const k of [...s.memory.keys()]) if ((k.endsWith('#points') || k.endsWith('#lines')) && !k.startsWith(own)) s.memory.delete(k);
+		for (const k of [...s.memory.keys()]) if ((k.endsWith('#points') || k.endsWith('#lines') || k.endsWith('#zoom')) && !k.startsWith(own)) s.memory.delete(k);
 		view = dashboardView(ui, current, {
 			runAction: run,
 			change(body) {

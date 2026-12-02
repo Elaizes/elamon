@@ -1,13 +1,14 @@
 // `graph`: lines over time with the newest values. Small, a tile without a grid (the overview's
 // network); medium or large, a card with a grid, the long ranges `/api/v1/history` gives beside its
-// own, a time axis on those, and a finger or pointer reading the values at a moment.
+// own, a time axis on those, a finger or pointer reading the values at a moment, and a zoom (zoom.js).
 import { h, setText, setStyle } from '../dom.js';
 import { api } from '../api.js';
 import { card, captionLine, accent, chips, captionOf } from './common.js';
 import { sharpCanvas, cssColor } from './canvas.js';
 import { drawChart } from './chart.js';
 import { Hist, keptHist, rangeChips, rangeLabel, spanLabel } from '../history.js';
-import { timeTicks, axisLabels, nearestIndex, timeAtX, chartX, tooltipLeft } from '../chartmath.js';
+import { timeTicks, axisLabels, nearestShown, timeAtX, chartX, tooltipLeft, isZoomed, zoomShown } from '../chartmath.js';
+import { zoomable } from './zoom.js';
 import { errorText } from '../errors.js';
 import { S, fill } from '../strings.js';
 import * as F from '../format.js';
@@ -31,30 +32,40 @@ function tickText(unit, ms) {
 }
 
 /**
- * The moments from `start` to `end` under a chart as wide, at round times of the browser's clock.
- * @param {CanvasRenderingContext2D} ctx @param {number} width @param {number} start @param {number} end @param {string} color
+ * The moments from `start` to `end` under a chart as wide, at round times of the browser's clock;
+ * none in the `room` at its right end that Reset zoom takes.
+ * @param {CanvasRenderingContext2D} ctx @param {number} width @param {number} start @param {number} end @param {string} color @param {number} [room]
  */
-export function drawAxis(ctx, width, start, end, color) {
+export function drawAxis(ctx, width, start, end, color, room = 0) {
 	const ticks = timeTicks(start, end, Math.floor(width / AXIS_SPACING));
 	ctx.font = '11px system-ui, sans-serif';
 	ctx.fillStyle = color;
 	ctx.textBaseline = 'top';
-	const texts = ticks.times.map((t) => tickText(ticks.unit, t));
-	const xs = ticks.times.map((t) => ((t - start) / (end - start)) * width);
-	const widths = texts.map((t) => ctx.measureText(t).width);
-	for (const [i, left] of axisLabels(xs, widths, width, AXIS_GAP)) ctx.fillText(texts[i], left, 2);
+	const labels = ticks.times
+		.map((t) => {
+			const text = tickText(ticks.unit, t);
+			return { text, x: ((t - start) / (end - start)) * width, width: ctx.measureText(text).width };
+		})
+		.filter((l) => room <= 0 || l.x + l.width / 2 <= width - room - AXIS_GAP);
+	const at = axisLabels(
+		labels.map((l) => l.x),
+		labels.map((l) => l.width),
+		width,
+		AXIS_GAP,
+	);
+	for (const [i, left] of at) ctx.fillText(labels[i].text, left, 2);
 }
 
 /**
  * A widget's long ranges beside its live one: their chips (none for none), the one picked kept in
  * the page's memory, the computer asked for it, and a note while it loads or when it couldn't, which
  * goes back to the live range. `read` makes of an answer what the widget draws, `shown` draws it
- * again; with `why`, the note's title says why it couldn't.
+ * again, `picked` hears a chip picked; with `why`, the note's title says why it couldn't.
  * @template T
  * @param {import('./common.js').Widget} w @param {import('./common.js').Env} env @param {import('../history.js').RangeChip[]} chipsOf
- * @param {{ read: (r: any, chip: import('../history.js').RangeChip) => T, shown: () => void, why?: boolean }} opts
+ * @param {{ read: (r: any, chip: import('../history.js').RangeChip) => T, shown: () => void, picked?: () => void, why?: boolean }} opts
  */
-export function longRange(w, env, chipsOf, { read, shown, why = false }) {
+export function longRange(w, env, chipsOf, { read, shown, picked, why = false }) {
 	const memoryKey = `${w.id}#range`;
 	const note = h('p', { class: 'graph-note muted' });
 	note.hidden = true;
@@ -67,7 +78,10 @@ export function longRange(w, env, chipsOf, { read, shown, why = false }) {
 	/** @type {ReturnType<typeof chips> | null} */
 	let picker = null;
 	if (chipsOf.length) {
-		picker = chips(S.panels.rangeChips, chipsOf.map((c) => ({ value: c.range ? c.range.key : '', text: rangeLabel(c) })), '', (key) => pick(key));
+		picker = chips(S.panels.rangeChips, chipsOf.map((c) => ({ value: c.range ? c.range.key : '', text: rangeLabel(c) })), '', (key) => {
+			picked?.();
+			pick(key);
+		});
 		if (!env.live) picker.el.setAttribute('aria-disabled', 'true');
 		const kept = env.memory.get(memoryKey);
 		if (kept && env.live && chipsOf.some((c) => c.range && c.range.key === kept)) {
@@ -135,6 +149,14 @@ export function longRange(w, env, chipsOf, { read, shown, why = false }) {
 		get long() {
 			return long;
 		},
+		/** The name of the range drawn: the long one's once its answer is there, '' for the live one meanwhile. */
+		get drawn() {
+			return long && long.data ? long.key : '';
+		},
+		/** The chip checked, where the focus may go. */
+		get checked() {
+			return picker ? /** @type {HTMLElement | null} */ (picker.el.querySelector('[aria-checked="true"]')) : null;
+		},
 		/** A data line: one of a new stream or dashboard (`anew`), or the first after a drop, asks for the long range again, as it may have moved on. @param {boolean} anew */
 		line(anew) {
 			if ((anew || stale) && long && env.live) fetchLong();
@@ -167,7 +189,12 @@ export function create(w, env) {
 			hist.replace({ t: r.t || [], v: r.v || [] });
 			return { hist, step: r.step_ms || 0 };
 		},
-		shown: () => chart.redraw(),
+		shown() {
+			describe();
+			chart.redraw();
+		},
+		// Another range shows all of itself.
+		picked: () => zoom?.reset(),
 		why: true,
 	});
 	/** The long range's answer from the computer, once there is one. */
@@ -199,6 +226,8 @@ export function create(w, env) {
 	});
 
 	const hist = () => answer()?.hist ?? live;
+	/** The right edge of the range drawn: its newest point, or now for a long range. @param {Hist} hh */
+	const endOf = (hh) => (answer() ? Math.max(hh.lastTime, Date.now()) : hh.lastTime);
 	const chart = sharpCanvas(`chart${small ? ' small' : w.height === 'large' ? ' large' : ''}`, (ctx, width, height) => {
 		const hh = hist();
 		const got = answer();
@@ -208,7 +237,8 @@ export function create(w, env) {
 		const drawn = drawChart(ctx, width, height, {
 			lines,
 			windowMs: hh.windowMs,
-			tLast: got ? Math.max(hh.lastTime, Date.now()) : undefined,
+			tLast: got ? endOf(hh) : undefined,
+			zoom: zoom ? zoom.win() : undefined,
 			maxValue: max,
 			// The bottom the settings give it (G181); 0, or under it, otherwise.
 			minValue: typeof w.min === 'number' ? w.min : null,
@@ -219,33 +249,49 @@ export function create(w, env) {
 			label: small ? undefined : (v) => F.number(v, first.format, first.unit),
 			labelColor: muted,
 		});
-		scale = drawn.scale;
 		tLast = drawn.tLast;
+		seen = [drawn.from, drawn.to];
 		if (pointerX != null) drawPointer(ctx, width, height);
 		if (axis) axis.redraw();
 	});
 	chart.el.setAttribute('role', 'img');
-	let scale = 1;
 	let tLast = 0;
+	/** The moments the chart shows: its range, or the part of it zoomed in. */
+	let seen = [0, 0];
 	/** @type {number | null} */
 	let pointerX = null;
 	const tip = h('div', { class: 'chart-tip', role: 'presentation' });
 	tip.hidden = true;
 	const wrap = h('div', { class: 'chart-wrap' }, chart.el, tip);
+	// A medium or large graph zooms; a small one's tile (and a value's spark) doesn't.
+	const zoom = small
+		? null
+		: zoomable(wrap, {
+				memory: env.memory,
+				id: w.id,
+				shown: () => range.drawn,
+				changed() {
+					describe();
+					chart.redraw();
+				},
+				after: () => range.checked,
+			});
 	/** @type {ReturnType<typeof sharpCanvas> | null} */
 	let axis = null;
 	if (!small) {
+		// The moments of a long range, and of a live one zoomed in.
 		axis = sharpCanvas('chart-axis', (ctx, width) => {
-			const hh = hist();
-			if (!answer() || !hh.size) return;
-			drawAxis(ctx, width, tLast - hh.windowMs, tLast, cssColor(el, 'var(--muted)'));
+			if (!hist().size || (!answer() && !(zoom && isZoomed(zoom.win())))) return;
+			drawAxis(ctx, width, seen[0], seen[1], cssColor(el, 'var(--muted)'), zoom ? zoom.room() : 0);
 		});
 		axis.el.setAttribute('aria-hidden', 'true');
 	}
 
-	if (!small) {
+	if (zoom) {
+		// After the zoom's own: no value read while a selection or a pinch goes on.
 		wrap.addEventListener('pointermove', (e) => {
-			pointerX = e.offsetX;
+			pointerX = zoom.reading(e);
+			if (pointerX == null) tip.hidden = true;
 			chart.redraw();
 		});
 		wrap.addEventListener('pointerleave', () => {
@@ -259,10 +305,15 @@ export function create(w, env) {
 	function drawPointer(ctx, width, height) {
 		const hh = hist();
 		const x0 = /** @type {number} */ (pointerX);
-		const i = nearestIndex(hh.t, timeAtX(x0, tLast, hh.windowMs, width));
-		if (i < 0) return;
+		const [from, to] = seen;
+		const span = Math.max(to - from, 1);
+		const i = nearestShown(hh.t, timeAtX(x0, to, span, width), from, to);
+		if (i < 0) {
+			tip.hidden = true;
+			return;
+		}
 		const t = hh.t[i];
-		const x = Math.min(Math.max(chartX(t, tLast, hh.windowMs, width), 0), width);
+		const x = Math.min(Math.max(chartX(t, to, span, width), 0), width);
 		ctx.save();
 		ctx.strokeStyle = cssColor(el, 'var(--muted)');
 		ctx.lineWidth = 1;
@@ -291,17 +342,24 @@ export function create(w, env) {
 		body.append(cap.el);
 	}
 
+	/** For a screen reader: the range, or the part of it zoomed in ("3 h of 24 h"), and each series' newest and peak there. */
 	function describe() {
 		const hh = hist();
-		const span = range.long ? rangeLabel(range.long.chip) : spanLabel(liveMs);
+		const span = range.long && range.long.data ? rangeLabel(range.long.chip) : spanLabel(liveMs);
+		/** @type {import('../chartmath.js').ZoomWindow} */
+		const win = zoom ? zoom.win() : [0, 1];
+		const zoomed = isZoomed(win);
+		const end = endOf(hh);
+		const [from, to] = zoomed && Number.isFinite(end) ? zoomShown(win, end - hh.windowMs, end) : [-Infinity, Infinity];
 		const parts = series.map((ser, k) => {
-			const vs = hh.v[k].filter((v) => v != null);
+			const vs = hh.v[k].filter((v, i) => v != null && hh.t[i] >= from && hh.t[i] <= to);
 			const name = ser.label || w.label || '';
 			if (!vs.length) return fill(S.panels.chartNoData, name);
 			const newest = /** @type {number} */ (vs[vs.length - 1]);
 			return fill(S.panels.chartSeries, name, F.number(newest, ser.format, ser.unit), F.number(Math.max(.../** @type {number[]} */ (vs)), ser.format, ser.unit));
-		});
-		chart.el.setAttribute('aria-label', fill(S.panels.chartSummary, span, parts.join('; ')));
+		}).join('; ');
+		const part = spanLabel(Math.round((win[1] - win[0]) * hh.windowMs));
+		chart.el.setAttribute('aria-label', zoomed ? fill(S.panels.chartZoomed, part, span, parts) : fill(S.panels.chartSummary, span, parts));
 	}
 
 	/** @param {import('./common.js').WidgetState | undefined} s @param {import('./common.js').Data | null} data */

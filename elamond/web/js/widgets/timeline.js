@@ -1,12 +1,14 @@
 // `timeline`: when a source was on line, on battery, or nothing was known, as a bar over its range:
 // live, the stream's segments; a long range, the computer's, carried on to now by the stream's.
 // Under it the time, and each state's duration, share of the known time, or both (`legend`); a
-// pointer on it reads one stretch.
+// pointer on it reads one stretch. It zooms as a graph does (zoom.js), the legend telling the part shown.
 import { h, setText, setStyle } from '../dom.js';
 import { card, captionLine, captionOf } from './common.js';
 import { sharpCanvas, cssColor } from './canvas.js';
 import { drawAxis, longRange } from './graph.js';
+import { zoomable } from './zoom.js';
 import { rangeChips, rangeLabel, spanLabel } from '../history.js';
+import { isZoomed, zoomShown } from '../chartmath.js';
 import { stretches, stretchAt, timeIn, legendEntries, legendMode, splice, TIMELINE_STATES } from '../timeline.js';
 import { S, fill } from '../strings.js';
 import * as F from '../format.js';
@@ -37,10 +39,13 @@ export function create(w, env) {
 	const range = longRange(w, env, rangeChips(liveMs, w.ranges), {
 		read: (r) => ({ from: r.from, to: r.to, segments: /** @type {import('../timeline.js').Segment[]} */ (Array.isArray(r.segments) ? r.segments : []) }),
 		shown: () => redraw(),
+		// Another range shows all of itself.
+		picked: () => zoom.reset(),
 	});
 	const mode = legendMode(w.legend);
 	/** @type {import('../timeline.js').Segment[]} */
 	let live = [];
+	/** What the bar shows: the segments, and the moments from `start` to `end` (the range, or the part of it zoomed in). */
 	/** @type {{ segments: import('../timeline.js').Segment[], start: number, end: number }} */
 	let view = { segments: [], start: 0, end: 0 };
 	/** @type {number | null} */
@@ -78,20 +83,23 @@ export function create(w, env) {
 	});
 	bar.el.setAttribute('role', 'img');
 	const axis = sharpCanvas('chart-axis', (ctx, width) => {
-		if (view.segments.length && view.end > view.start) drawAxis(ctx, width, view.start, view.end, cssColor(el, 'var(--muted)'));
+		if (view.segments.length && view.end > view.start) drawAxis(ctx, width, view.start, view.end, cssColor(el, 'var(--muted)'), zoom.room());
 	});
 	axis.el.setAttribute('aria-hidden', 'true');
-	bar.el.addEventListener('pointermove', (e) => {
-		pointerX = e.offsetX;
+	const wrap = h('div', { class: 'chart-wrap' }, bar.el);
+	const zoom = zoomable(wrap, { memory: env.memory, id: w.id, shown: () => range.drawn, changed: () => redraw(), after: () => range.checked });
+	// After the zoom's own: no stretch read while a selection or a pinch goes on.
+	wrap.addEventListener('pointermove', (e) => {
+		pointerX = zoom.reading(e);
 		bar.redraw();
 	});
-	bar.el.addEventListener('pointerleave', () => {
+	wrap.addEventListener('pointerleave', () => {
 		pointerX = null;
 		bar.redraw();
 	});
 
 	if (range.chips) body.append(range.chips);
-	body.append(range.note, bar.el, axis.el, touched, legends, cap.el);
+	body.append(range.note, wrap, axis.el, touched, legends, cap.el);
 
 	/** One stretch as a pointer reads it: "On battery · 16/11/2026, 14:02 – 14:14 · 12 min". @param {import('../timeline.js').Segment} s */
 	function stretchText(s) {
@@ -106,8 +114,11 @@ export function create(w, env) {
 		const segments = !long ? live : history ? splice(history.segments, history.to, live) : [];
 		const end = Math.max(segments.length ? segments[segments.length - 1].to : 0, history ? history.to : 0);
 		const start = history && long && long.key === 'all' ? history.from : end - (long && long.chip.range && long.chip.range.ms != null ? long.chip.range.ms : liveMs);
-		view = { segments, start, end };
-		const totals = segments.length ? timeIn(segments, start, end) : new Map();
+		const win = zoom.win();
+		const [from, to] = zoomShown(win, start, end);
+		view = { segments, start: from, end: to };
+		// The legend tells the part shown.
+		const totals = segments.length ? timeIn(segments, from, to) : new Map();
 		const entries = legendEntries(totals, mode, TIMELINE_STATES);
 		legends.replaceChildren(
 			...entries.map((e) => {
@@ -117,7 +128,8 @@ export function create(w, env) {
 			}),
 		);
 		const span = long ? rangeLabel(long.chip) : spanLabel(liveMs);
-		bar.el.setAttribute('aria-label', fill(S.panels.chartSummary, span, entries.map(legendText).join(', ')));
+		const told = entries.map(legendText).join(', ');
+		bar.el.setAttribute('aria-label', isZoomed(win) ? fill(S.panels.chartZoomed, spanLabel(to - from), span, told) : fill(S.panels.chartSummary, span, told));
 		bar.redraw();
 	}
 

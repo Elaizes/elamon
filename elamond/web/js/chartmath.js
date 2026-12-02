@@ -28,6 +28,19 @@ export function nearestIndex(times, t) {
 	return lo > 0 && Math.abs(t - times[lo - 1]) <= Math.abs(times[lo] - t) ? lo - 1 : lo;
 }
 
+/**
+ * The point a pointer at moment `t` reads on a chart showing `from` to `to`: the nearest, or where
+ * that is past an edge the one beside it inside; -1 for none shown.
+ * @param {number[]} times @param {number} t @param {number} from @param {number} to
+ */
+export function nearestShown(times, t, from, to) {
+	let i = nearestIndex(times, t);
+	if (i < 0) return -1;
+	if (times[i] > to) i--;
+	else if (times[i] < from) i++;
+	return i >= 0 && i < times.length && times[i] >= from && times[i] <= to ? i : -1;
+}
+
 /** The first point to draw from `tStart` on: the last one at or before it, so the line enters from the edge. @param {number[]} times @param {number} tStart */
 export function firstVisibleIndex(times, tStart) {
 	if (times.length === 0) return 0;
