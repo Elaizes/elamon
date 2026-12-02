@@ -1,15 +1,19 @@
 package io.github.elaizes.elamon.ui
 
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import io.github.elaizes.elamon.Points
 import io.github.elaizes.elamon.lastTime
 
@@ -140,5 +144,91 @@ class ChartMathTest {
 		}
 		assertEquals(0f, ChartRange(-20f, 20f).y(20f, 100f))
 		assertEquals(50f, ChartRange(-20f, 20f).y(0f, 100f))
+	}
+
+	@Test
+	fun lastVisibleEndsJustAfterTheWindow() {
+		val p = Fixed(longArrayOf(1000, 2000, 3000, 4000))
+		assertEquals(2, lastVisibleIndex(p, 2500))
+		assertEquals(1, lastVisibleIndex(p, 2000))
+		assertEquals(0, lastVisibleIndex(p, 500))
+		assertEquals(3, lastVisibleIndex(p, 9000))
+		assertEquals(-1, lastVisibleIndex(Fixed(longArrayOf()), 9000))
+	}
+
+	private fun zoomFixture() = kotlinx.serialization.json.Json.parseToJsonElement(
+		java.io.File(System.getProperty("elamon.fixtures") ?: error("elamon.fixtures isn't set; run the tests through Gradle"), "zoom.json").readText(),
+	).jsonObject
+
+	private fun kotlinx.serialization.json.JsonElement.zoom() = jsonArray.let { Zoom(it[0].jsonPrimitive.double, it[1].jsonPrimitive.double) }
+
+	private fun assertNear(want: Zoom, got: Zoom, case: String) {
+		assertTrue(abs(want.start - got.start) <= 1e-9 && abs(want.end - got.end) <= 1e-9, "$case: $got")
+	}
+
+	/** elamond/fixtures/zoom.json: a chart's zoom, as the page works it out. */
+	@Test
+	fun zoomAsThePageHasIt() {
+		val fx = zoomFixture()
+		assertEquals(Thresholds.ZOOM_LEAST, fx.getValue("least").jsonPrimitive.double)
+		assertEquals(Thresholds.ZOOM_WHOLE, fx.getValue("whole").jsonPrimitive.double)
+		val moved = fx.getValue("moved").jsonArray.map { it.jsonObject }
+		val selected = fx.getValue("selected").jsonArray.map { it.jsonObject }
+		val shown = fx.getValue("shown").jsonArray.map { it.jsonObject }
+		val visible = fx.getValue("visible").jsonArray.map { it.jsonObject }
+		assertTrue(moved.isNotEmpty() && selected.isNotEmpty() && shown.isNotEmpty() && visible.isNotEmpty())
+		for (c in moved) {
+			val num = { k: String -> c.getValue(k).jsonPrimitive.double }
+			assertNear(c.getValue("gives").zoom(), c.getValue("window").zoom().moved(num("from"), num("to"), num("factor")), c.toString())
+		}
+		for (c in selected) {
+			val num = { k: String -> c.getValue(k).jsonPrimitive.double }
+			assertNear(c.getValue("gives").zoom(), c.getValue("window").zoom().selected(num("a"), num("b")), c.toString())
+		}
+		for (c in shown) {
+			val num = { k: String -> c.getValue(k).jsonPrimitive.long }
+			val want = c.getValue("gives").jsonArray.map { it.jsonPrimitive.long }
+			assertEquals(want[0] to want[1], c.getValue("window").zoom().shown(num("start"), num("end")), c.toString())
+		}
+		for (c in visible) {
+			val p = Fixed(c.getValue("times").jsonArray.map { it.jsonPrimitive.long }.toLongArray())
+			val num = { k: String -> c.getValue(k).jsonPrimitive.long }
+			assertEquals(c.getValue("first").jsonPrimitive.int, firstVisibleIndex(p, num("start")), c.toString())
+			assertEquals(c.getValue("last").jsonPrimitive.int, lastVisibleIndex(p, num("end")), c.toString())
+		}
+	}
+
+	@Test
+	fun zoomedOrNot() {
+		assertFalse(Zoom.WHOLE.isZoomed)
+		assertTrue(Zoom(0.0, 0.5).isZoomed)
+		assertTrue(Zoom(0.5, 1.0).isZoomed)
+		// Out as far as it goes, it isn't zoomed any more.
+		assertEquals(Zoom.WHOLE, Zoom(0.25, 0.75).moved(0.5, 0.5, 0.5))
+		// A double tap twice closer, the moment under it staying under it.
+		assertNear(Zoom(0.05, 0.55), Zoom.WHOLE.moved(0.1, 0.1, Thresholds.ZOOM_DOUBLE_TAP), "a tap near the left edge")
+	}
+
+	/** What JSON can't hold: a pinch of two fingers in one place, a moment past the edges, a broken distance. */
+	@Test
+	fun zoomPastNumbersChangesNothing() {
+		val z = Zoom(0.25, 0.75)
+		for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+			assertEquals(z, z.moved(bad, 0.5, 2.0), "from $bad")
+			assertEquals(z, z.moved(0.5, bad, 2.0), "to $bad")
+		}
+		assertEquals(z, z.selected(Double.NaN, 0.5))
+		assertEquals(z, z.selected(0.5, Double.NaN))
+		// A selection past the edges ends at them.
+		assertNear(z.selected(0.0, 0.5), z.selected(Double.NEGATIVE_INFINITY, 0.5), "from far left")
+		assertNear(z.selected(0.5, 1.0), z.selected(0.5, Double.POSITIVE_INFINITY), "to far right")
+		assertEquals(z, z.moved(0.5, 0.5, Double.NaN))
+		assertEquals(z, z.moved(0.5, 0.5, Double.NEGATIVE_INFINITY))
+		// Two fingers that started in one place and moved apart: infinitely closer is as close as it goes.
+		assertNear(Zoom(0.49, 0.51), Zoom.WHOLE.moved(0.5, 0.5, Double.POSITIVE_INFINITY), "an infinite factor")
+		assertTrue(Zoom.WHOLE.moved(0.5, 0.5, Double.POSITIVE_INFINITY).let { it.end - it.start >= Thresholds.ZOOM_LEAST - 1e-12 })
+		// A range of nothing shows nothing; one the other way round, no less.
+		assertEquals(0L to 0L, Zoom(0.3, 0.6).shown(0, 0))
+		assertEquals(1000L to 1000L, Zoom.WHOLE.shown(1000, 1000))
 	}
 }

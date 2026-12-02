@@ -90,6 +90,7 @@ class ProtocolContractTest {
 		"formats" to "FormatTest: every case the service formats",
 		"chart-range" to "ChartMathTest: a chart's bottom and top, as the page has them",
 		"range-names" to "HistoryRangesTest: what is a range's name, what its chip says, the chips in order",
+		"zoom" to "ChartMathTest: a chart's zoom, as the page works it out",
 		"0.9/ntfy" to "a message to ntfy, which the app never reads; elamond's own tests",
 		"0.10/actions-displays" to "MonitorsTest: the answers to a monitor's action, by case",
 		"0.11/admin-preview" to "EditorTest: the preview's request as the app writes it, its answer read as a ui and a data line",

@@ -8,6 +8,8 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToLong
 import io.github.elaizes.elamon.Points
 import io.github.elaizes.elamon.data.Segment
 
@@ -40,6 +42,21 @@ fun firstVisibleIndex(p: Points, tStart: Long): Int {
 	while (lo < hi) {
 		val mid = (lo + hi + 1) ushr 1
 		if (p.t(mid) <= tStart) lo = mid else hi = mid - 1
+	}
+	return lo
+}
+
+/**
+ * The last point to draw up to [tEnd]: the first one at or after it, so the line leaves through the
+ * edge; the newest when none is; -1 when there are none.
+ */
+fun lastVisibleIndex(p: Points, tEnd: Long): Int {
+	if (p.size == 0) return -1
+	var lo = 0
+	var hi = p.size - 1
+	while (lo < hi) {
+		val mid = (lo + hi) ushr 1
+		if (p.t(mid) < tEnd) lo = mid + 1 else hi = mid
 	}
 	return lo
 }
@@ -134,6 +151,55 @@ fun Points.peak(tStart: Long): Float {
 		if (!v.isNaN() && (top.isNaN() || v > top)) top = v
 	}
 	return top
+}
+
+// ---- zoom ----------------------------------------------------------------------------------------
+
+/**
+ * The part of a chart's or a timeline's range it shows: from [start] to [end], shares of the range
+ * (0 its oldest moment, 1 its newest), 0 to 1 when it isn't zoomed. Over a live range it moves on
+ * with the data. Never narrower than [Thresholds.ZOOM_LEAST] of the range. The page's chartmath.js
+ * works it out the same way: elamond/fixtures/zoom.json holds the cases both are tested on.
+ */
+data class Zoom(val start: Double = 0.0, val end: Double = 1.0) {
+	/** Shows less than all of its range. */
+	val isZoomed: Boolean get() = start > 0.0 || end < 1.0
+
+	/**
+	 * This window once the moment under [from] (a share of the chart's width from its left) is
+	 * brought to [to] and the window made [factor] times narrower: a pinch, a double tap, a pan.
+	 * Kept inside the range; all of it once it is [Thresholds.ZOOM_WHOLE] wide or more. A factor
+	 * that isn't above 0, or a place that isn't a number, changes nothing.
+	 */
+	fun moved(from: Double, to: Double, factor: Double): Zoom {
+		if (!(factor > 0.0) || !from.isFinite() || !to.isFinite()) return this
+		val span = end - start
+		val next = min(max(span / factor, Thresholds.ZOOM_LEAST), 1.0)
+		if (next >= Thresholds.ZOOM_WHOLE) return WHOLE
+		val at = start + from * span
+		val s = min(max(at - to * next, 0.0), 1.0 - next)
+		return Zoom(s, min(s + next, 1.0))
+	}
+
+	/** The part of the chart from [a] to [b] (shares of its width, either way round) shown alone. */
+	fun selected(a: Double, b: Double): Zoom {
+		val lo = min(max(min(a, b), 0.0), 1.0)
+		val hi = min(max(max(a, b), 0.0), 1.0)
+		return moved((lo + hi) / 2, HALF, 1 / (hi - lo))
+	}
+
+	/** The moments it shows of a range from [start] to [end] (Unix ms), the first and the last. */
+	fun shown(start: Long, end: Long): Pair<Long, Long> {
+		val span = (end - start).toDouble()
+		return (start + this.start * span).roundToLong() to (start + this.end * span).roundToLong()
+	}
+
+	companion object {
+		/** Not zoomed: all of the range. */
+		val WHOLE = Zoom()
+
+		private const val HALF = 0.5
+	}
 }
 
 // ---- time axes -----------------------------------------------------------------------------------

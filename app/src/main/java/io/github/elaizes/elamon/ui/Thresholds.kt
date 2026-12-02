@@ -12,6 +12,15 @@ object Thresholds {
 
 	/** Rows the dashed grid divides a chart into. */
 	const val CHART_GRID_ROWS = 4
+
+	/** A chart or a timeline zoomed in shows no less than this share of its range ([Zoom]). */
+	const val ZOOM_LEAST = 1.0 / 50
+
+	/** Zoomed out to this share of its range or more, a chart shows all of it again. */
+	const val ZOOM_WHOLE = 0.999
+
+	/** How much closer a double tap brings a chart. */
+	const val ZOOM_DOUBLE_TAP = 2.0
 }
 
 /** Where a reading sits on the way from fine to too much. */
