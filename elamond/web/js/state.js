@@ -4,8 +4,9 @@
 const PREFIX = 'elamon.';
 
 /**
- * What was saved while the page is open, read before the browser's storage: where that storage is
- * refused (a private window, a policy), a pick still holds until the page is left (G174).
+ * What the browser's storage refused to keep (a private window, a policy), read before it: a pick
+ * still holds until the page is left (G174). Only that: what the storage took is read from it, so
+ * a pick made in another tab shows here too (G193).
  * @type {Map<string, any>}
  */
 const kept = new Map();
@@ -26,11 +27,12 @@ export function load(key, fallback) {
 
 /** @param {string} key @param {any} value */
 export function save(key, value) {
-	kept.set(key, value);
 	try {
 		if (value === undefined) localStorage.removeItem(PREFIX + key);
 		else localStorage.setItem(PREFIX + key, JSON.stringify(value));
+		kept.delete(key);
 	} catch {
 		// Private windows may refuse; the page works without.
+		kept.set(key, value);
 	}
 }
