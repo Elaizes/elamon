@@ -2,23 +2,19 @@
 //! a web service on 127.0.0.1, files of a scratch folder; and how often they are read.
 
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::*;
 use crate::access::Role;
+use crate::history::disk::tests::scratch;
+use crate::journal::tests::ended;
 use crate::settings::{self, Source};
 use crate::values::View;
 
 /// A folder of its own for a test.
-fn scratch(name: &str) -> PathBuf {
-	let dir = std::env::temp_dir().join(format!("elamond-feeds-{name}-{}", data_encoding::HEXLOWER.encode(&crate::store::random_bytes::<6>())));
-	std::fs::create_dir_all(&dir).unwrap();
-	dir
-}
-
 /// The settings `text`, read.
 fn config(text: &str) -> Config {
 	settings::read_sources(&[Source::new("a.toml", text)]).unwrap_or_else(|m| panic!("{}", settings::join_mistakes(&m)))
@@ -53,18 +49,6 @@ fn error(o: &Outcome) -> String {
 
 fn values(o: &Outcome) -> Vec<(String, V)> {
 	o.result.clone().unwrap_or_else(|f| panic!("{}", f.text()))
-}
-
-/// Whether process `pid` has ended (a zombie its parent hasn't reaped yet counts), waiting up to 5 s.
-fn ended(pid: i32) -> bool {
-	for _ in 0..50 {
-		match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-			Err(_) => return true,
-			Ok(s) if s.rsplit_once(')').and_then(|(_, r)| r.split_whitespace().next()) == Some("Z") => return true,
-			Ok(_) => std::thread::sleep(Duration::from_millis(100)),
-		}
-	}
-	false
 }
 
 /// The process ids a script wrote to `file`, once it has written `n` of them (within 5 s).
@@ -132,7 +116,7 @@ async fn a_command_that_hangs_is_killed_with_what_it_started() {
 	assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
 	assert_eq!((error(&o), o.exit), ("timed out after 1 s".to_string(), None));
 	for pid in pids(&file, 2) {
-		assert!(ended(pid), "process {pid} still runs");
+		assert!(ended(pid).await, "process {pid} still runs");
 	}
 	// One that ends at once leaves nothing behind either, and isn't waited for.
 	let s = script(&dir, "leave", "sleep 300 &\necho $!\n");
@@ -140,7 +124,7 @@ async fn a_command_that_hangs_is_killed_with_what_it_started() {
 	let o = once(&command(&[&s], "format = \"text\"\ntimeout = 10")).await;
 	assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
 	let Some((_, V::Int(pid))) = values(&o).pop() else { panic!("{o:?}") };
-	assert!(ended(pid as i32), "process {pid} still runs");
+	assert!(ended(pid as i32).await, "process {pid} still runs");
 	std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -689,14 +673,14 @@ async fn a_source_changed_or_taken_out_stops() {
 	// Changed: the old read is killed, the new source reads anew.
 	rt.apply(&hang("second", 59));
 	for pid in &first {
-		assert!(ended(*pid), "process {pid} still runs");
+		assert!(ended(*pid).await, "process {pid} still runs");
 	}
 	assert_eq!(reads(&rt, "hang"), 0);
 	let second = pids(&dir.join("second"), 2);
 	// Taken out.
 	rt.apply(&config(""));
 	for pid in &second {
-		assert!(ended(*pid), "process {pid} still runs");
+		assert!(ended(*pid).await, "process {pid} still runs");
 	}
 	assert!(rt.snapshots().is_empty());
 	// The service stopping.
@@ -705,7 +689,7 @@ async fn a_source_changed_or_taken_out_stops() {
 	let third = pids(&dir.join("third"), 2);
 	rt.stop().await;
 	for pid in &third {
-		assert!(ended(*pid), "process {pid} still runs");
+		assert!(ended(*pid).await, "process {pid} still runs");
 	}
 	// Before it starts, nothing runs.
 	let idle = Runtime::default();
