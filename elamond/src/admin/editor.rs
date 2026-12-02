@@ -52,7 +52,7 @@ fn editor_file(hub: &Hub) -> Named {
 }
 
 /// The editor is on: `[web] editor`; 403 `admin_off` with `editor` otherwise.
-fn editor_off(hub: &Hub) -> Option<Response> {
+pub(crate) fn editor_off(hub: &Hub) -> Option<Response> {
 	(!hub.config().web.editor).then(|| error_with(ErrorCode::AdminOff, "editor"))
 }
 

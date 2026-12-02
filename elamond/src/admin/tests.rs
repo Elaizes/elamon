@@ -585,3 +585,60 @@ async fn a_profile_written_from_the_editor_keeps_following_the_files() {
 	assert_eq!(status, StatusCode::NOT_FOUND);
 	remove_test_dir(&hub.dir);
 }
+
+#[tokio::test]
+async fn a_page_of_another_site_gets_nothing_by_the_cookie() {
+	// S29: a page on another port of this host is the same site, and `SameSite` lets its requests
+	// carry the cookie; `Sec-Fetch-Site` says where they come from, and only the page itself (or an
+	// address typed in) is let in, reading or not.
+	let (hub, _tx) = hub(true);
+	let p = store::new_pairing(&hub.dir, crate::access::Role::Owner, None, false).unwrap();
+	let (_, headers, _) = send(&hub, browser("POST", "/api/v1/pair", None, Some(ORIGIN), &json!({ "code": p.code, "device": "" }).to_string())).await;
+	let (token, _) = cookie_of(&headers).expect("a cookie");
+	let from = |site: Option<&str>, path: &str| {
+		let mut r = browser("GET", path, Some(&token), None, "");
+		if let Some(s) = site {
+			r.headers_mut().insert("sec-fetch-site", s.parse().unwrap());
+		}
+		r
+	};
+	for site in ["same-site", "cross-site"] {
+		let (status, _, v) = send(&hub, from(Some(site), "/api/v1/admin/values?source=displays")).await;
+		assert_eq!((status, v["error"].as_str()), (StatusCode::FORBIDDEN, Some("bad_origin")), "{site}");
+		assert_eq!(send(&hub, from(Some(site), "/api/v1/ui")).await.0, StatusCode::FORBIDDEN, "{site}");
+	}
+	for site in [Some("same-origin"), Some("none"), None] {
+		assert_eq!(send(&hub, from(site, "/api/v1/ui")).await.0, StatusCode::OK, "{site:?}");
+	}
+	// A phone's token is no cookie: the header changes nothing for it.
+	let mut phone = crate::server::tests::request_from("GET", "/api/v1/ui", "t-owner", "android/0.11.2", "");
+	phone.headers_mut().insert("sec-fetch-site", "cross-site".parse().unwrap());
+	assert_eq!(router(hub.clone()).oneshot(phone).await.unwrap().status(), StatusCode::OK);
+	remove_test_dir(&hub.dir);
+}
+
+#[tokio::test]
+async fn a_source_s_values_are_for_its_role_in_the_admin_api() {
+	// G138: with the admin API open to admin, a source of the owner's is the owner's there too.
+	let text = format!("{}\n[web]\nrole = \"admin\"\n[sources.backup]\nkind = \"command\"\ncommand = [\"backup-status\"]\nformat = \"lines\"\nrole = \"owner\"\n", crate::server::tests::SETTINGS);
+	let config = crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", format!("control = true\n{text}"))]).unwrap();
+	let (hub, tx) = hub(true);
+	hub.set_config(config.clone());
+	let mut frame = crate::server::tests::frame(&config, 2);
+	frame.values = Arc::new(crate::fixtures::sources_values(&config));
+	tx.send(Arc::new(frame)).unwrap();
+	let backup = |list: &Value| list["values"].as_array().unwrap().iter().filter(|v| v["address"].as_str().unwrap().starts_with("backup.")).count();
+	let (status, admin) = call(&hub, "GET", "/api/v1/admin/values", "admin", "").await;
+	assert_eq!(status, StatusCode::OK, "{admin}");
+	assert_eq!(backup(&admin), 0);
+	assert!(backup(&call(&hub, "GET", "/api/v1/admin/values", "owner", "").await.1) > 0);
+	assert_eq!(call(&hub, "GET", "/api/v1/admin/values?source=backup", "admin", "").await.0, StatusCode::NOT_FOUND);
+	// `[web] editor = false`: no preview of the editor's draft either.
+	let mut c = config.clone();
+	c.web.editor = false;
+	hub.set_config(c);
+	let body = json!({ "editor": { "dashboards": { "overview": { "title": "Mine" } } }, "dashboard": "overview" });
+	let (status, v) = call(&hub, "POST", "/api/v1/admin/preview", "owner", &body.to_string()).await;
+	assert_eq!((status, v["error"].as_str(), v["message"].as_str()), (StatusCode::FORBIDDEN, Some("admin_off"), Some("editor")));
+	remove_test_dir(&hub.dir);
+}

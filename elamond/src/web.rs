@@ -133,6 +133,13 @@ pub fn same_origin(headers: &HeaderMap) -> bool {
 	}
 }
 
+/// Whether a browser says a request comes from another page than the service's own (`Sec-Fetch-Site`
+/// neither `same-origin` nor `none`, the latter being an address typed or a bookmark): refused
+/// whatever it asks. Without the header (an older browser, a script), it is judged as before.
+pub fn from_elsewhere(headers: &HeaderMap) -> bool {
+	headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()).is_some_and(|s| !matches!(s.trim(), "same-origin" | "none"))
+}
+
 /// Whether a request by a browser's cookie needs to come from the page: anything but reading.
 pub fn changes(method: &Method) -> bool {
 	!matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)

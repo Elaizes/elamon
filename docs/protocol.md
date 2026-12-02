@@ -477,10 +477,13 @@ browser, is 401 `unauthorized`. A request let in by the cookie is of kind `web`,
 `Elamon-Client` says. A cookie whose token is no one's (revoked, or from before a restore) is
 answered 401 with the cookie cleared (`Max-Age=0`).
 
-Every request let in by the cookie other than `GET` and `HEAD` must come from the page: its `Origin`
-is `https://` and the `Host` it was sent to, or, without `Origin`, it has
-`Sec-Fetch-Site: same-origin`. Any other is 403 `bad_origin`, and does nothing. This is on top of
-`SameSite=Strict`, with which no other site's page sends the cookie at all.
+Every request let in by the cookie other than `GET`, `HEAD` and `OPTIONS` must come from the page:
+its `Origin` is `https://` and the `Host` it was sent to, or, without `Origin`, it has
+`Sec-Fetch-Site: same-origin`. And none, whatever its method, may say it comes from elsewhere: a
+`Sec-Fetch-Site` other than `same-origin` or `none` (an address typed in, a bookmark). Any other is
+403 `bad_origin`, and does nothing. This is on top of `SameSite=Strict`, with which no other site's
+page sends the cookie at all; a page on another port of the same host is the same site, though,
+and `Sec-Fetch-Site` is what tells it apart.
 
 [`POST /api/v1/unpair`](#post-apiv1unpair) by the cookie (*Forget this browser*) unpairs the
 browser and clears the cookie. `elamond clients` shows a browser as `web 0.11.0`, by its name.

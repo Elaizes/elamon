@@ -81,6 +81,12 @@ pub async fn preview(State(hub): State<Arc<Hub>>, Extension(who): Extension<Call
 }
 
 fn preview_now(hub: &Arc<Hub>, who: &Caller, app: &ClientApp, req: PreviewRequest) -> Response {
+	// The editor's draft only while the editor is on; a file's draft is the admin panel's (S29).
+	if req.editor.is_some()
+		&& let Some(r) = super::editor::editor_off(hub)
+	{
+		return r;
+	}
 	let mut config = match settings_with(hub, &req.files, req.editor.as_ref()) {
 		Ok(c) => c,
 		Err(r) => return r,

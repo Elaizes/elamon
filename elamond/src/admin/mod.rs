@@ -649,15 +649,19 @@ async fn values(State(hub): State<Arc<Hub>>, Extension(who): Extension<Caller>, 
 	let Some(id) = q.source else {
 		return Json(json!({ "sources": sources_of(&config), "values": values_now(&hub, who.role) })).into_response();
 	};
-	let kind = if config.feeds.contains_key(&id) {
-		config.feeds.get(&id).map(|f| f.kind.as_str()).unwrap_or("command")
-	} else if config.sources.contains_key(&id) {
-		"nut"
+	// The least role that may see what is printed: a source's own (G138).
+	let (kind, role) = if let Some(f) = config.feeds.get(&id) {
+		(f.kind.as_str(), f.role)
+	} else if let Some(s) = config.sources.get(&id) {
+		("nut", s.role)
 	} else if id == "displays" {
-		"displays"
+		("displays", config.displays.role)
 	} else {
 		return error(ErrorCode::NotFound);
 	};
+	if who.role < role {
+		return error(ErrorCode::NotFound);
+	}
 	let asked = id.clone();
 	let listed = tokio::time::timeout(
 		Duration::from_secs(20),
@@ -691,7 +695,8 @@ pub(crate) fn values_now(hub: &Hub, role: Role) -> Vec<Value> {
 		.values
 		.scalars
 		.iter()
-		.filter(|(a, _)| crate::values::address_role(a) <= role)
+		// A source's by its own `role` (G138).
+		.filter(|(a, _)| frame.values.def(a).map_or(Role::Glance, |d| d.role) <= role)
 		.map(|(a, s)| json!({ "address": a, "now": crate::format::format(s.v.shown(), s.format, s.unit), "unit": s.unit, "format": s.format }))
 		.collect()
 }

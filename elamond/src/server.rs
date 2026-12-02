@@ -841,7 +841,9 @@ fn bearer(header: &str) -> Option<&str> {
 
 /// Every request behind a token: the client it is, and the app it says it is. A phone's token comes
 /// as `Authorization: Bearer`, a browser's in its cookie, and each is let in by its own way alone.
-/// A request by the cookie that changes anything must come from the page itself.
+/// A request by the cookie that changes anything must come from the page itself; and none, reading
+/// or not, may come from another site's page (another port of this host is the same site, which
+/// `SameSite` lets through), as `Sec-Fetch-Site` tells it (S29).
 async fn auth(State(hub): State<Arc<Hub>>, mut req: Request, next: Next) -> Response {
 	let bearer_token = req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(bearer).map(str::to_string);
 	let (token, by_cookie) = match bearer_token {
@@ -857,7 +859,7 @@ async fn auth(State(hub): State<Arc<Hub>>, mut req: Request, next: Next) -> Resp
 		}
 		return refused;
 	};
-	if by_cookie && crate::web::changes(req.method()) && !crate::web::same_origin(req.headers()) {
+	if by_cookie && ((crate::web::changes(req.method()) && !crate::web::same_origin(req.headers())) || crate::web::from_elsewhere(req.headers())) {
 		eprintln!("web: \"{}\" ({}): {} {} not from the page itself; refused", who.name, who.id, req.method(), req.uri().path());
 		return crate::web::bad_origin();
 	}
@@ -1510,7 +1512,7 @@ pub(crate) mod tests {
 
 	/// What the test hubs' settings add to the built-in ones: a link with a unit, an action with a
 	/// parameter, a profile.
-	const SETTINGS: &str = r#"
+	pub(crate) const SETTINGS: &str = r#"
 mdns = false
 [links.web]
 name = "Web"
