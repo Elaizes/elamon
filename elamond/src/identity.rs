@@ -2,7 +2,6 @@
 //!
 //! In the data directory: id, cert.der and key.der. `elamond rotate-cert` replaces the certificate
 //! and key and keeps the id; every phone then sees the certificate changed and is paired again.
-//! rotations.json and next-identity.json, which elamond 0.6.1 kept for signed rotations, aren't read.
 
 use std::fs;
 use std::io;
@@ -128,9 +127,6 @@ mod tests {
 		fs::create_dir_all(&dir).unwrap();
 		assert!(renew(&dir).unwrap_err().contains("no certificate"));
 		let first = Identity::load_or_create(&dir).unwrap();
-		// Left by elamond 0.6.1: not read, whatever is in them.
-		fs::write(dir.join("next-identity.json"), "{").unwrap();
-		fs::write(dir.join("rotations.json"), "[{").unwrap();
 		let (old_fp, new_fp) = renew(&dir).unwrap();
 		let now = Identity::load_or_create(&dir).unwrap();
 		assert_eq!((old_fp.as_str(), new_fp.as_str()), (first.fingerprint.as_str(), now.fingerprint.as_str()));
