@@ -404,20 +404,47 @@ Graphs reach back further than `history_minutes`: the service keeps every value 
 spark of the settings shows, and every number of each source with `history = true` (256 a
 source at most), at three steps, each point the mean of the readings in it:
 
-| step | kept | |
+| step | kept | for the ranges |
 |---|---|---|
-| 10 seconds | a day | the `1h` and `24h` ranges |
-| 5 minutes | 30 days | `7d` and `30d` |
-| an hour | for good, or `keep` days | `1y` and `all` |
+| 10 seconds | a day | up to a day: `1h`, `12h`, `24h` |
+| 5 minutes | 30 days | over a day, up to 30 days: `36h`, `48h`, `7d`, `30d` |
+| an hour | for good, or `keep` days | longer than that: `90d`, `1y`, `all` |
 
 ```toml
 [history]
 keep = "all"   # or a number of days, 30 or more: hourly points older than that go
+ranges = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]   # the chips over graphs and timelines
 ```
 
 | key | type | default | |
 |---|---|---|---|
 | `keep` | `"all"`, or an integer of days, 30 or more | `"all"` | how long the hourly points are kept; the others keep their windows |
+| `ranges` | a list of range names, 12 at most | `["1h", "24h", "7d", "30d", "1y", "all"]` | the long ranges every `medium` or `large` graph and every timeline offers beside its own `range`; `[]` leaves none anywhere |
+
+**A range's name** is a whole number and `h`, `d` or `y` (hours, days, years of 365 days), from
+`1h` to `10y`, or `all`: `12h`, `36h`, `2d`, `90d`, `2y`. The number has no leading zero, and no
+two names of the list are as long as each other (`24h` and `1d`); `elamond check` names the one
+that is wrong, by its file and line. The list is one for the whole service: a widget offers all of
+it or, with `ranges = false`, none. The app and the page put the chips in order of length whatever
+the list's order, and say each as its name does: *36 h*, *2 days*, *Year*, *2 years*, *All*.
+
+How fine a range is drawn follows from how long it is: from the points of the finest step still
+kept that far back, joined into buckets of as few of them as keep the buckets to 730.
+
+| range | from the points of every | a point on the graph every |
+|---|---|---|
+| `1h` | 10 s | 10 s |
+| `12h` | 10 s | 1 min |
+| `24h` | 10 s | 2 min |
+| `36h`, `48h` | 5 min | 5 min |
+| `7d` | 5 min | 15 min |
+| `30d` | 5 min | 1 h |
+| `90d` | 1 h | 3 h |
+| `1y` | 1 h | 12 h |
+| `all` | 1 h | the fewest whole hours that keep it to 800 points |
+
+So 36 and 48 hours are coarser than 24: the 10-second points go after a day, and what is longer is
+drawn from the 5-minute ones.
 
 It is in `~/.local/share/elamon/history/` (the service's data folder), a file for each value and
 step, 8 bytes a point, and a file of power changes for each `nut` source (its last 10 000). The
@@ -964,7 +991,7 @@ the clock on a computer without a CPU temperature); a string left empty isn't sh
 | `gauge` | a ring | `min` (0), `max` (number or address; the address's own) |
 | `meter` | a bar | `min`, `max` |
 | `status` | a state as a coloured word | `map`, `levels` |
-| `graph` | lines over time, the newest values above them | `values` (list of addresses), `labels` (one per value), `colors` (one per value), `range` (seconds, at most `history_minutes`; all of it by default), `height` (`small`, `medium`, `large`), `min`, `max` (a fixed scale, a number or an address; it grows to fit otherwise), `floor` (the least the scale goes down to), `empty` (shown while the first value is missing), `ranges` (bool, `true` by default: a `medium` or `large` graph offers the [long history](#the-long-history), 1 hour to all of it, beside its own `range`; a `small` one never does) |
+| `graph` | lines over time, the newest values above them | `values` (list of addresses), `labels` (one per value), `colors` (one per value), `range` (seconds, at most `history_minutes`; all of it by default), `height` (`small`, `medium`, `large`), `min`, `max` (a fixed scale, a number or an address; it grows to fit otherwise), `floor` (the least the scale goes down to), `empty` (shown while the first value is missing), `ranges` (bool, `true` by default: a `medium` or `large` graph offers the [long ranges](#the-long-history) beside its own `range`, those `[history] ranges` names, 1 hour to all of it unless it says otherwise; a `small` one never does) |
 | `timeline` | when a source was on line, on battery, or nothing was known, as a bar | `source` (required: a `nut` source's id, or `{item}` in a dashboard with `for_each = "ups"`), `range` (seconds, 600–2 592 000; 86 400, a day, by default), `ranges` (bool, `true` by default, as a graph's), `legend` (`duration`, `percent` or `both`; `duration` by default: what the legend under the bar tells of each state over the range shown — how long it lasted, its share of the time something was known (on line and on battery; *No data* is told by its duration alone), or both: `On battery · 4% · 12 min`; an app before 0.8.1 tells durations) |
 | `list` | rows of a label and a value | `items`: list of `{ label, value, text, format, unit, map, empty, when }`: `value` an address, or `text` a string that holds values (each may `for_each`); a row with nothing to show is left out |
 | `bars` | one bar per item of a collection | `source`, `field`, `max` (number or address), `labels` (the field under each bar; none by default), `unit` and `format` (in place of the field's own) |

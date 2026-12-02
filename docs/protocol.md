@@ -21,8 +21,8 @@ Every shape below, with each optional field filled in, is in
 tests read them, so the two can't drift apart. What each version added is in a folder of its own,
 `elamond/fixtures/<version>`, listed under that version below: [0.7](#what-came-with-elamond-07),
 [0.8](#what-came-with-elamond-08), [0.8.1](#what-came-with-elamond-081),
-[0.9](#what-came-with-elamond-09), [0.10](#what-came-with-elamond-010) and
-[0.11](#what-came-with-elamond-011).
+[0.9](#what-came-with-elamond-09), [0.10](#what-came-with-elamond-010),
+[0.11](#what-came-with-elamond-011) and [0.11.6](#what-came-with-elamond-0116).
 
 ## Versions and what each side can do
 
@@ -37,7 +37,8 @@ tests read them, so the two can't drift apart. What each version added is in a f
   needs it for nothing it draws, as the service describes only the types the client lists and a
   client ignores keys it doesn't know; it says which dictionary the service speaks, so a client
   can tell why it never sees a type. A key that changes only how a client words what it draws
-  comes without a new number: elamond 0.8.1 added `legend` of `timeline` to 3.
+  comes without a new number: elamond 0.8.1 added `legend` of `timeline` to 3, and 0.11.6 let
+  `ranges` hold any [range name](#range-names) where it held six.
 - `min_app` is the oldest app version that understands this service.
 - `version` is the service's own.
 
@@ -248,6 +249,28 @@ mistake, and a sound one with its difference), `admin-save.json` (the answers to
 `admin-preview.json`, `editor.json` (the description the editor builds its forms from),
 `editor-dashboard.json` (a dashboard written from the editor: the request, and the file it makes),
 `editor-profile.json`, `ui-owner.json` (`ui` for an `owner` of kind `web`).
+
+### What came with elamond 0.11.6
+
+The long ranges of graphs and timelines are the settings' to name
+([`[history] ranges`](config.md#the-long-history)), where there were six. The API stays 2,
+`widgets` 3 and the settings schema 3: nothing is added but what a name may be.
+
+| new | where |
+|---|---|
+| `ranges` of `graph` and `timeline` holds any [range names](#range-names), as the settings list them; without the key in the settings, the six there were | [widgets in `ui`](#widgets-in-ui) |
+| `range` of `/history` is any range name, whether `ranges` lists it or not | [`GET /api/v1/history`](#get-apiv1history) |
+
+What an app of 0.11.5 or before sees of a 0.11.6 service whose settings name ranges of their own:
+the chips of the names it knows (`1h`, `24h`, `7d`, `30d`, `1y`, `all`) and none for the others,
+which it leaves out as it does any name it can't read. Any client must: a name of another shape
+is skipped, never an error. An app or a page of 0.11.6 with an older service gets the six names in
+`ranges`; were it to ask that service for another, the answer would be 400 `bad_param`.
+
+The fixtures 0.11.6 adds: `range-names.json` (names with the seconds they span and how a chip says
+them, what is no name, and the chips a list makes), which the service's, the page's and the app's
+tests all read; `0.11.6/ui-ranges.toml` and `ui-ranges.json` (settings that name nine ranges, and
+their `ui`). `0.11/editor.json` changes in one hint, that of a widget's `ranges`.
 
 ## Discovery
 
@@ -640,14 +663,36 @@ reads, beside `id`, `type`, `span`, `label`, `icon`, `color` and `open`:
 | `media` | |
 | `log` | `scope` (`system`, `user` or `unit`), `unit` (with `scope` `unit`), `level`, `lines`, `search` (bool) |
 
-`ranges` is `["1h", "24h", "7d", "30d", "1y", "all"]`, on a `graph` (not a `small` one) and on a
-`timeline`, unless the widget's settings say `ranges = false`: the long ranges
-[`/history`](#get-apiv1history) answers for it. A client offers them beside the widget's own
-`range`, which the stream fills as before: say chips `10 min` (its own), `1 h`, `24 h`, `7 days`,
-`30 days`, `Year`, `All`, leaving out one as long as its own. On a long one it fetches `/history`,
+`ranges` is a list of [range names](#range-names), `["1h", "24h", "7d", "30d", "1y", "all"]` unless
+the settings' `[history] ranges` names others (since 0.11.6), on a `graph` (not a `small` one) and
+on a `timeline`, unless the widget's settings say `ranges = false` or the settings' list is empty:
+the long ranges the widget offers, which [`/history`](#get-apiv1history) answers for it. A client
+offers them beside the widget's own `range`, which the stream fills as before: say chips `10 min`
+(its own), `1 h`, `24 h`, `7 days`, `30 days`, `Year`, `All`. On a long one it fetches `/history`,
 draws its points over that window, adds a stream's point only once `step_ms` has passed since the
 newest it has, and fetches again when it comes back to the screen. Which one is chosen is the
 client's to keep, not the service's.
+
+### Range names
+
+A range's name is `all`, or a whole number and a unit: `h` for hours, `d` for days, `y` for years
+of 365 days. The number is of the digits `0`–`9`, six at most, without a leading zero, and the
+range it gives is an hour at least and ten years at most: `1h`, `12h`, `36h`, `2d`, `90d`, `1y`,
+`10y`, `87600h`; not `0h`, `01h`, `90m`, `2w`, `1.5h`, `1H`, `11y` nor `ALL`.
+
+What a client does with a widget's `ranges`:
+
+- A name that isn't one by this rule it skips, without an error: a later service may know more.
+- The chips come in order of length, the shortest first and `all` last, whatever the list's order,
+  the widget's own `range` among them by its length.
+- Of two names as long as each other (`24h` and `1d`; the settings refuse such a list, a client
+  takes it all the same) the first in the list stays. One as long as the widget's own `range` is
+  left out. With no long one left there are no chips at all.
+- A chip says what the name does, not what the length comes to: `36h` is *36 h* and `2d` *2 days*,
+  `1d` *1 day*, `1y` *Year*, `2y` *2 years*, `all` *All*.
+
+[`elamond/fixtures/range-names.json`](../elamond/fixtures/range-names.json) holds the cases the
+service, the page and the app are all tested on.
 
 A `timeline`'s `legend` says what its legend tells of each state over the range shown: `duration`
 (how long it lasted, as without the key), `percent` (its share of the time something was known,
@@ -854,7 +899,7 @@ client's `ui`. `widgets` as for the stream.
 
 ## `GET /api/v1/history`
 
-The long history of one graph or timeline, over one of the long ranges. The service keeps every
+The long history of one graph or timeline, over a range by its name. The service keeps every
 value graphs and sparks show, and every number of a UPS source, at three steps
 ([config.md](config.md#the-long-history)): every 10 seconds for a day, every 5 minutes for 30 days,
 every hour from then on. Query:
@@ -862,7 +907,7 @@ every hour from then on. Query:
 | name | |
 |---|---|
 | `widget` | the id of a `graph` or a `timeline` in the client's `ui`: the one it has now, for its role, profile and the widget types it last said it draws |
-| `range` | `1h`, `24h`, `7d`, `30d`, `1y` or `all` |
+| `range` | a [range name](#range-names): `1h`, `24h`, `7d`, `30d`, `1y`, `all`, and since 0.11.6 any other, `36h` or `90d` |
 
 A graph's:
 
@@ -871,12 +916,22 @@ A graph's:
   "t": [1700000040000, 1700000160000, …], "v": [[206.0, null, …], [210.0, 212.5, …]] }
 ```
 
+A range of a length is answered from the points of the finest step that are kept so long: every
+10 seconds up to a day, every 5 minutes up to 30 days, every hour past that. `step_ms` is the
+fewest of those steps that keep the buckets to 730, and the buckets are as many as fit in the
+range whole:
+
 | `range` | from the points of every | `step_ms` | buckets |
 |---|---|---|---|
 | `1h` | 10 s | 10 s | 360 |
+| `12h` | 10 s | 1 min | 720 |
+| `13h` | 10 s | 70 s | 668 |
 | `24h` | 10 s | 2 min | 720 |
+| `36h` | 5 min | 5 min | 432 |
+| `48h` | 5 min | 5 min | 576 |
 | `7d` | 5 min | 15 min | 672 |
 | `30d` | 5 min | 1 h | 720 |
+| `90d` | 1 h | 3 h | 720 |
 | `1y` | 1 h | 12 h | 730 |
 | `all` | 1 h | the fewest whole hours, 1 at least, that keep the buckets to 800 | from the oldest point on |
 
@@ -895,14 +950,16 @@ A timeline's:
   "segments": [{ "from": 1699395200123, "to": 1699977600000, "state": "none" }, …] }
 ```
 
-`to` is now (Unix ms), `from` the range before it (for `all`, the first change the service has
-kept); `segments` cover that, by the rules of a timeline's state in the [stream](#get-apiv1stream).
+`to` is now (Unix ms), `from` the range before it, as long as its name says (for `all`, the first
+change the service has kept); `segments` cover that, by the rules of a timeline's state in the
+[stream](#get-apiv1stream).
 
-Any of the six ranges is answered, whatever `ranges` lists. 404 `no_such_widget` for an id that
+Any range name is answered, whatever `ranges` lists (before 0.11.6, any of the six there were, and
+400 for another). 404 `no_such_widget` for an id that
 isn't a `graph` or a `timeline` in the client's `ui`: as everywhere, a client gets the history only
 of what its role sees. 400 `bad_param`, with `widget` or `range` in `message`, for one missing or
-not one of those; 500 `storage` when the history can't be read at all (a file that can't be read
-is taken as empty). A service before 0.7 answers 404 `not_found`; its `ui` has no `ranges` either.
+not one of those (a `range` that is no name); 500 `storage` when the history can't be read at all
+(a file that can't be read is taken as empty). A service before 0.7 answers 404 `not_found`; its `ui` has no `ranges` either.
 
 ## `GET /api/v1/log`
 

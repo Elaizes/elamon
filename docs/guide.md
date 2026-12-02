@@ -413,9 +413,9 @@ disk, fewer points the older they are. Each point is the mean of the readings in
 
 | Every | Kept | For the ranges |
 |---|---|---|
-| 10 seconds | a day | 1 h, 24 h |
-| 5 minutes | 30 days | 7 days, 30 days |
-| hour | for good, or `keep` days | Year, All |
+| 10 seconds | a day | up to a day: 1 h, 24 h |
+| 5 minutes | 30 days | over a day, up to 30 days: 7 days, 30 days |
+| hour | for good, or `keep` days | longer: Year, All |
 
 **What is kept:**
 
@@ -431,6 +431,19 @@ A source keeps 256 numbers at most.
 own range (*10 min* on most graphs). Tap one to see that far back, and drag a finger across the
 graph to read a moment. A small graph has no chips, and `ranges = false` in a widget's settings
 leaves them out.
+
+**Ranges of your own.** The chips are *1 h*, *24 h*, *7 days*, *30 days*, *Year* and *All* unless
+the settings name others, for every graph and timeline at once:
+
+```toml
+[history]
+ranges = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]
+```
+
+A name is a whole number and `h`, `d` or `y` (hours, days, years), from `1h` to `10y`, or `all`;
+twelve at most ([docs/config.md](config.md#the-long-history)). A range of a day or less is drawn
+from the 10-second points, a longer one from the 5-minute ones, so *36 h* and *48 h* are coarser
+than *24 h*.
 
 - **It survives restarts.** The service writes it every 5 minutes and as it stops, so a crash loses
   those minutes at most; after a restart, the graphs start from it.
