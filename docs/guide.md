@@ -146,8 +146,8 @@ Manager's unit alone and prints what needs root.
 
 2. **`elamond setup`**, which the install ran, installs a systemd user unit
    (`~/.config/systemd/user/elamond.service`) that runs the binary. Where there are no settings, it
-   writes those to start from: `~/.config/elamon/elamond.toml` and `elamond.d/dashboards.toml`
-   ([section 14](#where-the-settings-live)). Then it starts the service.
+   writes those to start from: `~/.config/elamon/elamond.toml`, `elamond.d/dashboards.toml` and
+   `elamond.d/events.toml` ([section 14](#where-the-settings-live)). Then it starts the service.
 
    You can run it again at any time. It changes only what changed, and restarts the service when
    the binary was moved or updated. `--print` shows what it would do without doing it;
@@ -1417,7 +1417,7 @@ every key).
    (the file itself stays out of the Nix store).
 4. Try it: `elamond notify --level warning "Hello from the computer"`. `elamond check` says
    `Events: 7 rules on; sent on to phone.`, and `elamond events` lists what was told, each with
-   how sending it went.
+   how sending it went (`-n 50`: the last fifty).
 
 **What the server sees.** A notification passes through the ntfy server in the clear, so a target
 starts with `names = false`: it sends `A disk is 93% full`, `A unit failed`, `The UPS is on
@@ -1945,7 +1945,7 @@ This section is how the pieces fit together. **Every key, widget and value is in
   replaces the earlier one whole.
 - **For editors.** The starter files begin with `#:schema elamond-schema.json`
   (`../elamond-schema.json` in `elamond.d/`). Editors that read it (taplo, Even Better TOML)
-  suggest keys and mark mistakes.
+  suggest keys and mark mistakes. `elamond schema` prints it, for an editor elsewhere.
 - **NixOS and Home Manager.** `services.elamond.settings` takes the place of the starter files.
   The module holds the standard setup as defaults, and what you set replaces just that key
   ([below](#nixos-module)). `elamond.d/` stays yours, `phones.toml` with it, so each phone has its

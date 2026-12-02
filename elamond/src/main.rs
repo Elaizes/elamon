@@ -83,7 +83,8 @@ Usage:
   elamond backup FILE                  save the identity, the paired phones and the rest to FILE,
                                        unencrypted, for only you to read (not the graphs' history)
   elamond restore FILE                 put a backup back, the service stopped (--force: running);
-                                       --with-settings puts elamond.toml and elamond.d back too
+                                       --with-settings puts elamond.toml and elamond.d back too;
+                                       --with-old-phones lets back phones unpaired since
   elamond snapshot                     print one reading as JSON
   elamond check [FILE]                 read the settings as the service would (with FILE in its
                                        place) and name the file and line of each mistake; say how
@@ -112,7 +113,9 @@ Usage:
   elamond events [-n COUNT]            the last events, each with how sending it went
   elamond setup                        install the service for this user (systemd user unit, starter
                                        settings) and print what needs root: lingering, the firewall,
-                                       the polkit rule (--print: only show it; --no-start)
+                                       the polkit rule (--print: only show it; --no-start;
+                                       --multiple-sessions: power off and restart with others
+                                       logged in too)
   elamond setup --check                tell whether the service, and what it uses, works here (the
                                        journal too: whether the system's can be read)
   elamond update [--check] [--yes]     install the newest release over this binary, after asking,

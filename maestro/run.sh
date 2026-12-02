@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end run on an emulator that adb sees: builds nothing, starts a throwaway elamond from
+# End-to-end run on an emulator that adb sees: builds nothing but the simulated upsd it needs,
+# starts a throwaway elamond from
 # elamond/target/release on 127.0.0.1 (the emulator reaches it as 10.0.2.2), installs the debug APK
 # (io.github.elaizes.elamon.debug, beside the real app and never in its place), pairs, walks every
 # screen and the settings' own dashboard with an action's choice, makes the phone a glance one and an
@@ -9,8 +10,8 @@
 # forgets the computer in the app (the computer unpairs it, keeping its table) and pairs once more,
 # given that table by name, and leaves the screenshots in $OUT. The test's own settings are a
 # drop-in, elamond.d/test.toml, over the
-# starter elamond.toml and elamond.d/dashboards.toml the service writes at its first start (read
-# after them, its name coming after dashboards.toml).
+# starter elamond.toml, elamond.d/dashboards.toml and elamond.d/events.toml the service writes at
+# its first start (read after them, its name coming after dashboards.toml and events.toml).
 #   cargo build --release (in elamond/) and ./gradlew :app:assembleDebug first.
 #   ELAMOND=path/to/elamond   another build of the service than elamond/target/release/elamond.
 #   FONT_SCALE=2.0 maestro/run.sh   repeats the screens with a large font; the phone's own comes back after.

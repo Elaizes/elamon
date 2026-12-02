@@ -47,7 +47,7 @@ jobs:
 
   # elamond built and tested on each distribution the guide names, as someone building it there
   # from source would: Fedora, Arch and openSUSE with their own Rust, Debian and Ubuntu with
-  # rustup's, theirs being older than 1.88. A C compiler is all the crates need besides; Python
+  # rustup's, theirs being older than 1.89. A C compiler is all the crates need besides; Python
   # serves the release install.sh is tried on, made there from what was built.
   distros:
     runs-on: ubuntu-latest
