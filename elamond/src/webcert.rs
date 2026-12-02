@@ -218,7 +218,8 @@ pub fn not_after(cert: &[u8]) -> Option<u64> {
 
 /// UTCTime (`YYMMDDHHMMSSZ`) or GeneralizedTime (`YYYYMMDDHHMMSSZ`) as Unix time.
 fn der_time(tag: u8, s: &str) -> Option<u64> {
-	let s = s.strip_suffix('Z')?;
+	// Digits only: a byte count is no character count once a file holds anything else (G142).
+	let s = s.strip_suffix('Z').filter(|s| s.bytes().all(|b| b.is_ascii_digit()))?;
 	let (year, rest) = match tag {
 		0x17 if s.len() == 12 => {
 			let yy: u64 = s[..2].parse().ok()?;
@@ -271,6 +272,10 @@ mod tests {
 		assert_eq!(der_time(0x18, "20260213000000Z"), Some(1_770_940_800));
 		assert_eq!(der_time(0x18, "20000301000000Z"), Some(951_868_800));
 		assert_eq!(der_time(0x17, "2602130000Z"), None);
+		// G142: twelve bytes, but not twelve digits: none, not a panic on a cut through a character.
+		assert_eq!(der_time(0x17, "2é260213000Z"), None);
+		assert_eq!(der_time(0x18, "202é260213000Z"), None);
+		assert_eq!(der_time(0x17, "+60213000000Z"), None);
 		let ck = rcgen::generate_simple_self_signed(vec!["desk.example.net".into()]).unwrap();
 		// rcgen's are good until 4096-01-01.
 		assert_eq!(not_after(ck.cert.der()), Some(67_090_118_400));
