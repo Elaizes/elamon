@@ -119,6 +119,13 @@ appId: io.github.elaizes.elamon.debug
     notVisible: "Reset zoom"
     timeout: 10000
 - assertVisible: "Last 24 h: .*"
+# The tab at its top again, as it was found: a tab keeps where it was scrolled to, and
+# editor-admin.yaml later looks for the role under the computer's name here.
+- swipe:
+    direction: DOWN
+- extendedWaitUntil:
+    visible: "This phone's role: .*"
+    timeout: 10000
 # CPU's graph again, on 36 hours and zoomed, as ranges-gone.yaml finds it.
 - tapOn: "Overview"
 - waitForAnimationToEnd
