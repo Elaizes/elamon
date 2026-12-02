@@ -1,10 +1,11 @@
-# The long ranges the settings name (0.11.6), and the zoom. run.sh gave the test service
-# [history] ranges, 12, 36 and 48 hours among the six. On CPU's page the Load graph offers them,
-# shortest first after its own 10 minutes; a double tap zooms the live graph (its summary for a
-# screen reader says which part it shows) and Reset zoom undoes it; "36 h" opens without a word
-# of what couldn't be loaded, a double tap zooms it, and another chip undoes that. Then the same
-# double tap and Reset zoom on the Test tab's timeline. Two fingers maestro can't do: the pinch is
-# tried on a phone. Right after look.yaml, the computer's screen is open; left on Overview.
+# The long ranges the settings name (0.11.6), and the zoom. run.sh has just given the test service
+# [history] ranges in a drop-in, 12, 36 and 48 hours among the six. On CPU's page the Load graph
+# offers them, shortest first after its own 10 minutes; a double tap zooms the live graph (its
+# summary for a screen reader says which part it shows) and Reset zoom undoes it; "36 h" opens
+# without a word of what couldn't be loaded, a double tap zooms it, and another chip undoes that.
+# Then the same double tap and Reset zoom on the Test tab's timeline, and back to CPU's graph,
+# left on 36 hours and zoomed for ranges-gone.yaml. Two fingers maestro can't do: the pinch is
+# tried on a phone. Right after look.yaml, the computer's screen is open.
 appId: io.github.elaizes.elamon.debug
 ---
 - tapOn: "Overview"
@@ -18,10 +19,11 @@ appId: io.github.elaizes.elamon.debug
 - extendedWaitUntil:
     visible: "Cores"
     timeout: 10000
-# The graph's own range and the long ones, 12 h among them, before 24 h.
+# The graph's own range and the long ones, 12 h among them, before 24 h: the service reads the
+# drop-in within moments, and the app its new ui.
 - extendedWaitUntil:
     visible: "12 h"
-    timeout: 10000
+    timeout: 30000
 - runFlow:
     when:
       visible: "24 h"
@@ -29,11 +31,15 @@ appId: io.github.elaizes.elamon.debug
       - assertVisible:
           text: "24 h"
           rightOf: "12 h"
-# Live, zoomed by a double tap: half of the 10 minutes, and the button to undo it.
+# Live, zoomed by a double tap: half of the 10 minutes, and the button to undo it. The delay is
+# from one tap's start to the next one's: with maestro's own 100 ms the second touches some 20 ms
+# after the first lifts, sooner than Android takes for a double tap (40 ms), and nothing zooms.
 - extendedWaitUntil:
     visible: "Last 10 min: CPU.*"
     timeout: 10000
-- doubleTapOn: "Last 10 min: CPU.*"
+- doubleTapOn:
+    text: "Last 10 min: CPU.*"
+    delay: 250
 - extendedWaitUntil:
     visible: "Reset zoom"
     timeout: 10000
@@ -66,7 +72,9 @@ appId: io.github.elaizes.elamon.debug
     timeout: 10000
 - takeScreenshot: 71-range-36-h
 # Zoomed in over the long range, the time under it that of the part shown.
-- doubleTapOn: "Last 36 h: CPU.*"
+- doubleTapOn:
+    text: "Last 36 h: CPU.*"
+    delay: 250
 - extendedWaitUntil:
     visible: "Reset zoom"
     timeout: 10000
@@ -98,7 +106,9 @@ appId: io.github.elaizes.elamon.debug
 - scrollUntilVisible:
     element: "(On line|On battery|No data) · .*"
     timeout: 30000
-- doubleTapOn: "Last 24 h: .*"
+- doubleTapOn:
+    text: "Last 24 h: .*"
+    delay: 250
 - extendedWaitUntil:
     visible: "Reset zoom"
     timeout: 10000
@@ -109,5 +119,34 @@ appId: io.github.elaizes.elamon.debug
     notVisible: "Reset zoom"
     timeout: 10000
 - assertVisible: "Last 24 h: .*"
+# CPU's graph again, on 36 hours and zoomed, as ranges-gone.yaml finds it.
 - tapOn: "Overview"
 - waitForAnimationToEnd
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- tapOn: "CPU"
+- extendedWaitUntil:
+    visible: "12 h"
+    timeout: 10000
+- repeat:
+    times: 3
+    while:
+      notVisible: "36 h"
+    commands:
+      - swipe:
+          from: "12 h"
+          direction: LEFT
+          duration: 1500
+      - waitForAnimationToEnd
+- tapOn: "36 h"
+- extendedWaitUntil:
+    visible: "Last 36 h: CPU.*"
+    timeout: 20000
+- doubleTapOn:
+    text: "Last 36 h: CPU.*"
+    delay: 250
+- extendedWaitUntil:
+    visible: "Reset zoom"
+    timeout: 10000

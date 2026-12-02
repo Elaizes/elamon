@@ -136,11 +136,6 @@ params.mode = { choices = ["quiet", "fast"], labels = { quiet = "Quiet", fast = 
 name = "Local web"
 url = "http://{host}:$((PORT + 1))"
 
-# The long ranges each graph and timeline offers: the six there always were, and 12, 36 and 48
-# hours among them (0.11.6), which ranges-zoom.yaml opens.
-[history]
-ranges = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]
-
 # A dashboard of the settings' own: a choice for the action above and a reading.
 [dashboards.test]
 title = "Test"
@@ -356,9 +351,15 @@ fi
 # and the app's own theme kept across a restart; the Test tab's timeline tells shares of the time.
 flow -e NAME="$NAME" maestro/look.yaml
 (run_elamond values greet) | grep 'greet\.word.*hello' > /dev/null || fail "elamond values greet doesn't read the command: $( (run_elamond values greet) )"
-# The long ranges the drop-in names (0.11.6): CPU's graph over 36 hours, answered; a double tap
-# zooms it and Reset zoom or another chip undoes it; the same on the Test tab's timeline.
+# The long ranges (0.11.6), named in a drop-in of their own with the computer's screen open: CPU's
+# graph offers them, 36 hours is answered, a double tap zooms it and Reset zoom or another chip
+# undoes it; the same on the Test tab's timeline. Then the drop-in goes with 36 hours shown and
+# zoomed: the graph is back on its own range without a word, the six chips there always were over
+# it, as every other scenario sees them.
+printf '%s\n' '[history]' 'ranges = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]' > "$work/cfg/elamond.d/ranges.toml"
 flow maestro/ranges-zoom.yaml
+rm "$work/cfg/elamond.d/ranges.toml"
+flow maestro/ranges-gone.yaml
 # The dashboard editor (0.11), the computer's to give to the role owner alone: the phone made one,
 # the Test tab edited in the app and saved, found in the editor's file as edited (a gauge between
 # Test load and Rack power), then back to the files; an admin again, no editor in the menu. Not on

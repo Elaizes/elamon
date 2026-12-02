@@ -1,0 +1,22 @@
+# The settings name the long ranges no more (run.sh took the drop-in away) while CPU's graph shows
+# 36 hours, zoomed: the chip goes, and the graph is back on its own 10 minutes, whole, without a
+# word of what couldn't be loaded; the six chips there always were are over it. Right after
+# ranges-zoom.yaml; left on Overview.
+appId: io.github.elaizes.elamon.debug
+---
+- extendedWaitUntil:
+    notVisible: "36 h"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Last 10 min: CPU.*"
+    timeout: 10000
+- assertNotVisible: "Reset zoom"
+- assertNotVisible: "Couldn.t load.*"
+- assertNotVisible: "12 h"
+- assertVisible: "1 h"
+- assertVisible: "24 h"
+- assertVisible: "7 days"
+- takeScreenshot: 74-ranges-gone
+- back
+- tapOn: "Overview"
+- waitForAnimationToEnd

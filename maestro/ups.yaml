@@ -30,25 +30,13 @@ appId: io.github.elaizes.elamon.debug
 - assertVisible: "Output"
 - takeScreenshot: 31-ups-power
 # A long range from /history: the timeline's chips come first on the tab ("Power", like the watts
-# graph further down, which has the same chips). The settings name 12, 36 and 48 hours too
-# (run.sh), so the row runs past the card's edge: swiped along from 24 h, slowly, not to fling it,
-# to bring 7 days on screen, and back for 24 h.
-- swipe:
-    from: "24 h"
-    direction: LEFT
-    duration: 1500
-- waitForAnimationToEnd
+# graph further down, which has the same chips).
 - tapOn: "7 days"
 - extendedWaitUntil:
     notVisible: "Loading…"
     timeout: 20000
 - assertNotVisible: "Couldn.t load.*"
 - takeScreenshot: 32-ups-power-7-days
-- swipe:
-    from: "7 days"
-    direction: RIGHT
-    duration: 1500
-- waitForAnimationToEnd
 - tapOn: "24 h"
 # The beeper is under Station, which starts closed. The screen changes every second (the watts
 # graph), and the scroll at times misses what is in view (E10): tried again.
