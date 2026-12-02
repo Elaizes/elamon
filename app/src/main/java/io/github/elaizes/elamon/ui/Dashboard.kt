@@ -530,7 +530,8 @@ private fun BarsWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val max = (w.max ?: s?.max ?: Thresholds.PERCENT.toDouble()).takeIf { it > 0 } ?: 1.0
 	val colors = values.indices.map { i -> levelColor(s?.levels?.getOrNull(i), null, accent) ?: accent }
 	val res = resources()
-	val description = if (values.isEmpty()) null else res.getQuantityString(
+	// None while there are no numbers to tell: not "average NaN%" (A153).
+	val description = if (values.none { it != null && !it.isNaN() }) null else res.getQuantityString(
 		R.plurals.a11y_bars, values.size, w.label.orEmpty(), values.size,
 		Fmt.number(values.filterNotNull().average(), w.format, w.unit), Fmt.number(values.filterNotNull().maxOrNull() ?: 0.0, w.format, w.unit),
 	)
