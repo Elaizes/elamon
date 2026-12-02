@@ -248,8 +248,12 @@ fun MachineScreen(
 							}
 						}
 						state.conn == Conn.Unreadable -> Centered {
-							Notice(Icons.Default.Warning, stringResource(R.string.machine_unreadable_title), state.refused?.text(resources())) {
-								Button(onClick = { vm.retry() }) { Text(stringResource(R.string.retry)) }
+							Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+								Notice(Icons.Default.Warning, stringResource(R.string.machine_unreadable_title), state.refused?.text(resources())) {
+									Button(onClick = { vm.retry() }) { Text(stringResource(R.string.retry)) }
+								}
+								// The likely why, when the computer asks for a newer app (A163).
+								if (state.compat != Compat.Ok) CompatBanner(state.compat, state.hello?.version.orEmpty())
 							}
 						}
 						state.conn == Conn.Incompatible -> Centered {
