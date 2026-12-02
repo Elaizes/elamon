@@ -45,6 +45,11 @@ export function errorSentence(e) {
 			sentence = said ? why[/** @type {string} */ (detail)] : E.writes_off;
 			break;
 		}
+		case 'admin_off':
+			// `editor`: the editor alone is off ([web] editor = false), not the admin panel (G151).
+			sentence = detail === 'editor' ? E.editor_off : E.codes.admin_off;
+			said = detail === 'editor';
+			break;
 		case 'read_only':
 			sentence = detail ? fill(E.read_only_why, detail) : E.read_only;
 			said = true;

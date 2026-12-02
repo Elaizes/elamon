@@ -293,6 +293,7 @@ export const S = {
 			writes_off: "The computer doesn't take changes to its settings from here now.",
 			writes_off_settings: 'Writing the settings from here is off ([web] write = false in the settings).',
 			writes_off_held: 'Control is held off at the computer (elamond control off): nothing is written or changed from here until the person there turns it on again (elamond control on).',
+			editor_off: 'The dashboard editor is turned off in the settings ([web] editor = false).',
 			writes_off_control: 'The settings say control = false: a settings file may add a command, so files are saved from here only while clients may act. The dashboard editor still writes dashboards.',
 			read_only: 'This file is read-only.',
 			read_only_why: 'This file is read-only: {0}.',

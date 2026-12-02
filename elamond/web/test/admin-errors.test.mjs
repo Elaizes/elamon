@@ -18,6 +18,10 @@ test('each code of the admin API has a sentence', () => {
 	assert.equal(errorSentence(new ApiError(403, 'control_disabled', null, { error: 'control_disabled' })), `${S.panels.errControlDisabled}.`);
 	assert.equal(errorSentence(from(save.not_allowed)), "Your role doesn't allow this.");
 	assert.equal(errorSentence(from(save.admin_off)), S.admin.errors.codes.admin_off);
+	// The editor alone off is said as such, not as the admin panel (G151).
+	const editorOff = errorSentence(new ApiError(403, 'admin_off', 'editor', { error: 'admin_off', message: 'editor' }));
+	assert.equal(editorOff, S.admin.errors.editor_off);
+	assert.match(editorOff, /\[web\] editor = false/);
 	assert.equal(errorSentence(from(save.at_computer)), S.admin.errors.codes.at_computer);
 	assert.equal(errorSentence(from(save.bad_name)), S.admin.errors.codes.bad_name);
 });
