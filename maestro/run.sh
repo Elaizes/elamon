@@ -304,7 +304,7 @@ flow maestro/profile-back.yaml
 # The UPS tab of the simulated upsd: the status, the power, a long range, the beeper switched off
 # (the station's own value says so afterwards). Here, as the phone has every tab again.
 flow -e NAME="$NAME" maestro/ups.yaml
-(run_elamond values rack) | grep -E 'ups\.beeper\.status' | grep -qi disabled || fail "the beeper wasn't switched off on the simulated upsd: $( (run_elamond values rack) )"
+(run_elamond values rack) | grep -E 'ups\.beeper\.status' | grep -i disabled > /dev/null || fail "the beeper wasn't switched off on the simulated upsd: $( (run_elamond values rack) )"
 # The settings' own sources and the journal, live; a level chip leaves only the warnings. Meanwhile
 # the counter goes up every 2 s from 100, each step a line in this user's journal, every fifth a
 # warning.
@@ -329,7 +329,7 @@ kill "$writer" 2>/dev/null || true
 writer=$!
 flow maestro/events.yaml
 wait "$writer" 2>/dev/null || true
-(run_elamond events) | grep -q 'notify: maestro event two' || fail "elamond events doesn't list what elamond notify made: $( (run_elamond events) )"
+(run_elamond events) | grep 'notify: maestro event two' > /dev/null || fail "elamond events doesn't list what elamond notify made: $( (run_elamond events) )"
 [[ -f "$work/cfg/elamond.d/events.toml" ]] || fail "the service wrote no elamond.d/events.toml with its starter settings"
 # Monitors: what the stand-in Hyprland was told, as Control asked it, and the activity log.
 flow maestro/monitors.yaml
@@ -349,7 +349,7 @@ fi
 # What is the phone's own: the app starts on the computer opened last, Back to the list; the scale
 # and the app's own theme kept across a restart; the Test tab's timeline tells shares of the time.
 flow -e NAME="$NAME" maestro/look.yaml
-(run_elamond values greet) | grep -q 'greet\.word.*hello' || fail "elamond values greet doesn't read the command: $( (run_elamond values greet) )"
+(run_elamond values greet) | grep 'greet\.word.*hello' > /dev/null || fail "elamond values greet doesn't read the command: $( (run_elamond values greet) )"
 # The dashboard editor (0.11), the computer's to give to the role owner alone: the phone made one,
 # the Test tab edited in the app and saved, found in the editor's file as edited (a gauge between
 # Test load and Rack power), then back to the files; an admin again, no editor in the menu. Not on
@@ -394,9 +394,9 @@ grep -q "keeps its profile $own\\|It replaces" "$work/pair2.log" || fail "pairin
 # Forget computer: the computer unpairs the phone too, and keeps its table, noted, for it to pair
 # again. Paired again by code, without --yes: the person lets it in and gives it that table by name.
 flow -e NAME="$NAME" maestro/forget.yaml
-(run_elamond clients) | grep -q '^No phones are paired' || fail "the phone is still paired after Forget computer: $( (run_elamond clients) )"
+(run_elamond clients) | grep '^No phones are paired' > /dev/null || fail "the phone is still paired after Forget computer: $( (run_elamond clients) )"
 if ! { grep -q '^# Unpaired ' "$phones" && grep -qx "\[profiles.$own\]" "$phones"; }; then fail "its table isn't kept with a note: $(cat "$phones")"; fi
-(run_elamond check) | grep -q "\[profiles.$own\] is no paired phone's" || fail "elamond check doesn't name the table no phone has"
+(run_elamond check) | grep "\[profiles.$own\] is no paired phone's" > /dev/null || fail "elamond check doesn't name the table no phone has"
 mkfifo "$work/answers"
 run_elamond pair < "$work/answers" > "$work/pair3.log" 2>&1 &
 pairing=$!
