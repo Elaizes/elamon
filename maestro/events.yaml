@@ -31,6 +31,11 @@ appId: io.github.elaizes.elamon.debug
 - assertVisible: ".*maestro event one"
 - takeScreenshot: 46-events-warnings
 - tapOn: "Info"
+# Again: the warnings alone took the page back to its top.
+- swipe:
+    start: 50%, 24%
+    end: 50%, 6%
+    duration: 800
 - extendedWaitUntil:
     visible: ".*maestro event two"
     timeout: 20000
