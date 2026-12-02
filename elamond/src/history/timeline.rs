@@ -286,21 +286,8 @@ fn rewrite(path: &Path, changes: &[Change]) -> io::Result<()> {
 	if let Some(dir) = path.parent() {
 		fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
 	}
-	let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-	let tmp = path.with_file_name(format!(".{name}.tmp"));
 	let text: String = changes.iter().map(Change::line).collect();
-	let written = fs::OpenOptions::new()
-		.write(true)
-		.create(true)
-		.truncate(true)
-		.mode(0o600)
-		.open(&tmp)
-		.and_then(|mut f| f.write_all(text.as_bytes()))
-		.and_then(|()| fs::rename(&tmp, path));
-	if written.is_err() {
-		let _ = fs::remove_file(&tmp);
-	}
-	written
+	crate::store::replace_as(path, text.as_bytes(), 0o600)
 }
 
 /// A stretch of one state, from and to Unix ms.

@@ -388,7 +388,7 @@ impl Store {
 		}
 	}
 
-	/// Writes `state.json` when it changed: a new file renamed over it, not synced.
+	/// Writes `state.json` when it changed, in one step.
 	fn save_seen(&self) {
 		let mut seen = lock(&self.seen);
 		if !seen.changed {
@@ -404,20 +404,10 @@ impl Store {
 		}
 		let text = serde_json::json!({ "version": 2, "sources": sources }).to_string();
 		let path = self.dir.join(STATE);
-		let tmp = self.dir.join(format!(".{STATE}.tmp"));
-		let written = fs::DirBuilder::new()
-			.recursive(true)
-			.mode(0o700)
-			.create(&self.dir)
-			.and_then(|()| fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp))
-			.and_then(|mut f| f.write_all(text.as_bytes()))
-			.and_then(|()| fs::rename(&tmp, &path));
+		let written = fs::DirBuilder::new().recursive(true).mode(0o700).create(&self.dir).and_then(|()| crate::store::replace_as(&path, text.as_bytes(), 0o600));
 		match written {
 			Ok(()) => seen.changed = false,
-			Err(e) => {
-				let _ = fs::remove_file(&tmp);
-				eprintln!("history: can't write {} ({e})", path.display());
-			}
+			Err(e) => eprintln!("history: can't write {} ({e})", path.display()),
 		}
 	}
 
@@ -620,22 +610,9 @@ fn tidy(mut records: Vec<Point>, slots: Range<u32>) -> Vec<Point> {
 	out
 }
 
-/// `path` holding `records` alone: a new file beside it renamed over it, not synced.
+/// `path` holding `records` alone, in one step.
 fn rewrite(path: &Path, records: &[Point]) -> io::Result<()> {
-	let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-	let tmp = path.with_file_name(format!(".{name}.tmp"));
-	let written = fs::OpenOptions::new()
-		.write(true)
-		.create(true)
-		.truncate(true)
-		.mode(0o600)
-		.open(&tmp)
-		.and_then(|mut f| f.write_all(&encode(records)))
-		.and_then(|()| fs::rename(&tmp, path));
-	if written.is_err() {
-		let _ = fs::remove_file(&tmp);
-	}
-	written
+	crate::store::replace_as(path, &encode(records), 0o600)
 }
 
 /// What `elamond check` says of the history in `dir`: how much there is, in how many files, and
