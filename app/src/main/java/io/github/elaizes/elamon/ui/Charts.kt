@@ -186,8 +186,10 @@ fun LineChart(
 				// below, and right while it is shown. Zoomed in before it, the line leaves through the right edge.
 				val room = ChartStyle.haloRoom.toPx()
 				val right = if (tLast <= to) size.width + room else size.width
+				// The moment at the canvas's own edge, past the newest point's place: the line is drawn up to it.
+				val edge = if (tLast <= to) to else timeAtX(size.width, to, shownMs, w)
 				clipRect(top = -room, right = right, bottom = h + room) {
-					for (k in series.indices) drawSeries(series[k], cache.tracer(k), cache.line, range, from, to, shownMs, zoomed, w, h)
+					for (k in series.indices) drawSeries(series[k], cache.tracer(k), cache.line, range, from, to, edge, shownMs, zoomed, w, h)
 				}
 			}
 			if (label != null && grid) {
@@ -321,16 +323,17 @@ private class Tracer {
 }
 
 /**
- * [s]'s line from [from] to [to], [shownMs] apart, a point past each edge so that it crosses them; its
- * newest point a dot, unless [zoomed] to a part without it.
+ * [s]'s line from [from] to [to], [shownMs] apart, a point past each edge so that it crosses them: the
+ * right one is at [edge], the canvas's own, which is past [to] where the newest point isn't shown.
+ * Its newest point a dot, unless [zoomed] to a part without it.
  */
-private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, range: ChartRange, from: Long, to: Long, shownMs: Long, zoomed: Boolean, w: Float, h: Float) {
+private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, range: ChartRange, from: Long, to: Long, edge: Long, shownMs: Long, zoomed: Boolean, w: Float, h: Float) {
 	val p = s.points
 	if (p.size == 0) return
 	tr.begin(h, s.fill)
 	var pt = 0L
 	// Up to the first point past the right edge, and no further.
-	for (i in firstVisibleIndex(p, from)..lastVisibleIndex(p, to)) {
+	for (i in firstVisibleIndex(p, from)..lastVisibleIndex(p, edge)) {
 		val t = p.t(i)
 		val value = p.v(i)
 		if (value.isNaN()) {
