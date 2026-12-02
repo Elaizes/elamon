@@ -702,7 +702,7 @@ class Editor {
 		if (this.profileCard && this.mistakes.prof.size) {
 			this.profileCard.el.open = true;
 		}
-		if (this.profileCard) this.profileCard.render();
+		if (this.profileCard) this.profileCard.mark();
 	}
 
 	// ------------------------------------------------------------ status

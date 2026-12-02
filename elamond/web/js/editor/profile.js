@@ -6,7 +6,7 @@ import { S, fill } from '../strings.js';
 import * as state from '../state.js';
 import { isDirty } from './draft.js';
 import { origins, fromWords } from './describe.js';
-import { keyFields } from './form.js';
+import { keyFields, markField } from './form.js';
 
 /**
  * @typedef {{
@@ -108,6 +108,18 @@ export function profileCard(pc) {
 		if (dirty && !dot) summary.append(h('span', { class: 'ed-dirty' }, S.editor.unsaved));
 		else if (!dirty && dot) dot.remove();
 	};
+	/**
+	 * The service's mistakes on the fields as they are, none drawn anew: the focus and the caret stay
+	 * where they are while the preview answers (G152).
+	 */
+	const mark = () => {
+		const m = pc.mistakes();
+		for (const f of body.querySelectorAll('.ed-field[data-key]')) {
+			const field = /** @type {HTMLElement} */ (f);
+			const k = field.dataset.key || '';
+			markField(field, m.get(field.closest('.ed-android') ? `${ANDROID}.${k}` : k) || []);
+		}
+	};
 	render();
-	return { el, render, renderSummary };
+	return { el, render, renderSummary, mark };
 }
