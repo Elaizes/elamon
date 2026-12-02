@@ -234,16 +234,11 @@ fun KeyField(
 			}
 		}
 		if (key.kind != "bool") KeyControl(key, value, onChange, env, path, isError = mistakes.isNotEmpty())
-		key.hint?.takeIf { it.isNotBlank() }?.let { Hint(it) }
-		if (value == null && key.default != null && key.default !is JsonNull) Hint(stringResource(R.string.editor_default, asText(key.default)))
-		fixedIn?.let { Hint(stringResource(R.string.editor_fixed, it)) }
+		key.hint?.takeIf { it.isNotBlank() }?.let { Caption(it) }
+		if (value == null && key.default != null && key.default !is JsonNull) Caption(stringResource(R.string.editor_default, asText(key.default)))
+		fixedIn?.let { Caption(stringResource(R.string.editor_fixed, it)) }
 		Mistakes(mistakes)
 	}
-}
-
-@Composable
-private fun Hint(text: String) {
-	Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** What the computer found wrong, each a line in the error's colour. */
@@ -328,7 +323,7 @@ private fun IntControl(key: EditorKey, value: JsonElement?, onChange: (JsonEleme
 	}
 	val outside = (value as? JsonPrimitive)?.content?.toLongOrNull()?.let { n -> (min != null && n < min) || (max != null && n > max) } == true
 	TextControl(value, onChange, key, isError || outside || (value != null && (value as? JsonPrimitive)?.isString == true), keyboard = KeyboardType.Number, parse = ::intOf)
-	if (min != null || max != null) Hint(stringResource(R.string.editor_between, min?.toString() ?: "…", max?.toString() ?: "…"))
+	if (min != null || max != null) Caption(stringResource(R.string.editor_between, min?.toString() ?: "…", max?.toString() ?: "…"))
 }
 
 /** A value's address: typed, or picked among those the computer has, each with its reading now. */
@@ -663,7 +658,7 @@ fun PickDialog(title: String, items: List<PickItem>, onPick: (String) -> Unit, o
 						modifier = Modifier.fillMaxWidth(),
 					)
 				}
-				if (found.isEmpty()) Hint(stringResource(R.string.editor_nothing_found))
+				if (found.isEmpty()) Caption(stringResource(R.string.editor_nothing_found))
 				for (i in found.take(PICK_SHOWN)) {
 					Column(
 						Modifier
@@ -676,10 +671,10 @@ fun PickDialog(title: String, items: List<PickItem>, onPick: (String) -> Unit, o
 							.padding(vertical = Space.s, horizontal = Space.xs),
 					) {
 						Text(i.title, style = MaterialTheme.typography.bodyLarge)
-						i.subtitle?.takeIf { it.isNotBlank() && it != i.title }?.let { Hint(it) }
+						i.subtitle?.takeIf { it.isNotBlank() && it != i.title }?.let { Caption(it) }
 					}
 				}
-				if (found.size > PICK_SHOWN) Hint(pluralStringResource(R.plurals.editor_search_more, found.size - PICK_SHOWN, found.size - PICK_SHOWN))
+				if (found.size > PICK_SHOWN) Caption(pluralStringResource(R.plurals.editor_search_more, found.size - PICK_SHOWN, found.size - PICK_SHOWN))
 			}
 		},
 		confirm = DialogButton(stringResource(R.string.cancel), onClick = onDismiss),

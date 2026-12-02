@@ -517,7 +517,7 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 				}
 			}
 		}
-		captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+		captionOf(scope, w, s)?.let { Caption(it) }
 	}
 }
 
@@ -561,7 +561,7 @@ private fun ListWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			val text = st?.text ?: Fmt.format(st?.v, item.format, item.unit) ?: if (scope.states.isEmpty()) DASH else return@forEachIndexed
 			StatRow(item.label.orEmpty(), text, valueColor = levelColor(st?.level, null, figureGood(item.format)) ?: MaterialTheme.colorScheme.onSurface)
 		}
-		captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+		captionOf(scope, w, s)?.let { Caption(it) }
 	}
 }
 
@@ -609,7 +609,7 @@ private fun GroupWidget(scope: DashScope, w: Widget, modifier: Modifier, columns
 		trailing = if (foldable) ({ FoldMark(folded) }) else null,
 		onTitleClick = if (foldable) ({ scope.folds.toggle(w) }) else null,
 	) {
-		captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+		captionOf(scope, w, s)?.let { Caption(it) }
 		if (!folded) {
 			// Its widgets fill a grid as wide as the group, their spans halved the same way.
 			val inner = Grid.span(w.span, columns).coerceAtLeast(1)

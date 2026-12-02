@@ -454,7 +454,7 @@ fun SelectWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val least = TextSizes.choiceLeast.forText()
 	val most = ((LocalCellWidth.current - cardPadding() * 2 + Space.inner) / (least + Space.inner)).coerceIn(1f, CHOICES_IN_A_ROW.toFloat()).toInt()
 	Section(label, icon(w.icon), modifier, accent = accent(w.color)) {
-		captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+		captionOf(scope, w, s)?.let { Caption(it) }
 		EvenRows(choices, most, Modifier.selectableGroup()) { c ->
 			val on = c.value == now
 			val bg by animateColorAsState(if (on) MaterialTheme.colorScheme.primaryContainer else cardColor(), move, label = "choice")
@@ -511,7 +511,7 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 		accent = accent(w.color),
 		trailing = { Text(text, style = MaterialTheme.typography.titleMedium) },
 	) {
-		captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+		captionOf(scope, w, s)?.let { Caption(it) }
 		Slider(
 			value = shown.toFloat(),
 			// Without ticks it slides freely: what it shows is put on the step.

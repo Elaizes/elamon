@@ -232,7 +232,7 @@ fun TableWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			onTitleClick = if (foldable) ({ scope.folds.toggle(w) }) else null,
 		) {
 			// Under a card's title, as the Displays section's summary was.
-			captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+			captionOf(scope, w, s)?.let { Caption(it) }
 			if (!folded) rowsShown()
 		}
 	}
@@ -257,7 +257,7 @@ fun LazyListScope.tableItems(scope: DashScope, table: ListTable, keys: UniqueKey
 	item(key = keys.of("table/${w.id}")) {
 		Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
 			w.label?.let { Text(it, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Space.card)) }
-			captionOf(scope, w, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Space.card)) }
+			captionOf(scope, w, s)?.let { Caption(it, Modifier.padding(horizontal = Space.card)) }
 			TableControls(scope, w, s?.total, rows.size, inset = Space.card)
 			if (s == null || rows.isEmpty()) {
 				Text(stringResource(if (s == null) R.string.loading else R.string.table_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Space.card))

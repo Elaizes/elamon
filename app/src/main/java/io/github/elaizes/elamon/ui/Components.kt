@@ -144,6 +144,12 @@ fun IconBadge(icon: ImageVector, accent: Color, size: Dp = Sizes.badge) {
 @Composable
 fun cellShape(): Shape = if (LocalDepth.current > 1) LeastShape else InnerShape
 
+/** A line in small, quieter text under what it is about: a widget's caption, a field's hint. */
+@Composable
+fun Caption(text: String, modifier: Modifier = Modifier) {
+	Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
 /** The mark at the end of a row that opens something, its point on the line the row ends on. */
 @Composable
 fun Chevron(tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
