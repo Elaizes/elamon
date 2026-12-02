@@ -88,8 +88,8 @@ class UiCache(private val dir: File) {
 		ifCurrent(id, ticket) {
 			docs[id] = ui
 			_profiles.update { it + (id to ui.profile) }
-			write(file(id, UI), ProtocolJson.encodeToString(UiDoc.serializer(), ui))
-			write(file(id, PROFILE), ProtocolJson.encodeToString(Profile.serializer(), ui.profile))
+			file(id, UI)?.let { writeCached(it, ProtocolJson.encodeToString(UiDoc.serializer(), ui)) }
+			file(id, PROFILE)?.let { writeCached(it, ProtocolJson.encodeToString(Profile.serializer(), ui.profile)) }
 		}
 	}
 
@@ -103,7 +103,7 @@ class UiCache(private val dir: File) {
 	 */
 	suspend fun putData(id: String, data: Map<String, DataLine>, ticket: Long = ticket(id)) = withContext(Dispatchers.IO) {
 		ifCurrent(id, ticket) {
-			write(file(id, DATA), ProtocolJson.encodeToString(DATA_LINES, data.mapValues { it.value.copy(history = null) }))
+			file(id, DATA)?.let { f -> writeCached(f, ProtocolJson.encodeToString(DATA_LINES, data.mapValues { it.value.copy(history = null) })) }
 		}
 	}
 
@@ -113,22 +113,6 @@ class UiCache(private val dir: File) {
 		docs.remove(id)
 		_profiles.update { it - id }
 		for (kind in listOf(UI, DATA, PROFILE)) file(id, kind)?.delete()
-	}
-
-	/** Written whole or not at all: to a file beside it, then moved over it. */
-	private fun write(f: File?, text: String) {
-		f ?: return
-		try {
-			dir.mkdirs()
-			val tmp = File(dir, f.name + ".tmp")
-			tmp.writeText(text)
-			if (!tmp.renameTo(f)) {
-				f.delete()
-				tmp.renameTo(f)
-			}
-		} catch (e: IOException) {
-			// A cache: what isn't kept is asked for again.
-		}
 	}
 
 	companion object {
@@ -142,5 +126,20 @@ class UiCache(private val dir: File) {
 			instance ?: synchronized(this) {
 				instance ?: UiCache(File(context.applicationContext.cacheDir, "ui")).also { instance = it }
 			}
+	}
+}
+
+/** [text] written to [f] of a cache whole or not at all: to a file beside it, then moved over it. */
+fun writeCached(f: File, text: String) {
+	try {
+		f.parentFile?.mkdirs()
+		val tmp = File(f.parentFile, f.name + ".tmp")
+		tmp.writeText(text)
+		if (!tmp.renameTo(f)) {
+			f.delete()
+			tmp.renameTo(f)
+		}
+	} catch (e: IOException) {
+		// A cache: what isn't kept is asked for again.
 	}
 }

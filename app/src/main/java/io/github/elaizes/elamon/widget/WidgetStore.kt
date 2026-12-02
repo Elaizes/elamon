@@ -2,7 +2,6 @@ package io.github.elaizes.elamon.widget
 
 import android.content.Context
 import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import io.github.elaizes.elamon.data.Machine
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.isServiceId
+import io.github.elaizes.elamon.data.writeCached
 
 /**
  * What each computer's home-screen widget shows, by the computer's id: kept in the app's cache, so
@@ -43,17 +43,7 @@ class WidgetStore(private val dir: File) {
 	fun put(id: String, shown: WidgetShown) {
 		val f = file(id) ?: return
 		_shown.update { it + (id to shown) }
-		try {
-			dir.mkdirs()
-			val tmp = File(dir, f.name + ".tmp")
-			tmp.writeText(ProtocolJson.encodeToString(WidgetShown.serializer(), shown))
-			if (!tmp.renameTo(f)) {
-				f.delete()
-				tmp.renameTo(f)
-			}
-		} catch (e: IOException) {
-			// A cache: what isn't kept is read again.
-		}
+		writeCached(f, ProtocolJson.encodeToString(WidgetShown.serializer(), shown))
 	}
 
 	/** Whether the computer [id] is being read now. */
