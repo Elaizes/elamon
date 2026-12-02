@@ -103,28 +103,77 @@ impl Hub {
 	/// An acting request from `who`, described for the log as `what`: refused when its role
 	/// is below `need` (403 `not_allowed`) or, with `control`, when control is off (403
 	/// `control_disabled`), in that order; otherwise `work` runs. Either way it goes in the activity log.
+	///
+	/// A request that goes away while `work` runs (the phone's screen went off, its network changed)
+	/// is logged too, as failed: what it began may be done, or half done (G155).
 	pub async fn act_as(&self, who: &Caller, need: Option<Role>, control: bool, what: String, work: impl Future<Output = Result<Acted, Refusal>>) -> Response {
 		let outcome = if need.is_some_and(|r| who.role < r) {
 			Err(ErrorCode::NotAllowed.into())
 		} else if control && !self.control_now() {
 			Err(ErrorCode::ControlDisabled.into())
 		} else {
-			work.await
+			let mut gone = Gone { hub: self, who, what: &what, armed: true };
+			let outcome = work.await;
+			gone.armed = false;
+			outcome
 		};
 		let (result, message, response) = match outcome {
 			Ok(a) => ("ok".to_string(), a.note, a.response),
 			Err(r) => (r.code.as_str().to_string(), r.message.clone(), r.into_response()),
 		};
+		self.log_act(who, &what, result, message);
+		response
+	}
+
+	fn log_act(&self, who: &Caller, what: &str, result: String, message: Option<String>) {
 		self.activity.record(Entry {
 			t: activity::now_ms(),
 			phone: who.name.clone(),
 			client_id: who.id.clone(),
-			what: activity::clean(&what),
+			what: activity::clean(what),
 			result,
 			message: message.map(|m| activity::clean(&m)),
 			family: (who.family != who.id).then(|| who.family.clone()),
 		});
-		response
+	}
+}
+
+/// What the activity log says of a request that went away while its work ran.
+const WENT_AWAY: &str = "the request went away before it was done";
+/// What a second run of a settings' action is answered while the first runs.
+const ALREADY_RUNNING: &str = "the action is running already";
+
+/// Logs a request dropped while its work ran: armed until the work has an outcome.
+struct Gone<'a> {
+	hub: &'a Hub,
+	who: &'a Caller,
+	what: &'a str,
+	armed: bool,
+}
+
+impl Drop for Gone<'_> {
+	fn drop(&mut self) {
+		if self.armed {
+			self.hub.log_act(self.who, self.what, ErrorCode::Failed.as_str().to_string(), Some(WENT_AWAY.into()));
+		}
+	}
+}
+
+/// A settings' action runs once at a time: its id is taken while it runs (G158).
+struct Running<'a> {
+	hub: &'a Hub,
+	id: String,
+}
+
+impl<'a> Running<'a> {
+	fn take(hub: &'a Hub, id: &str) -> Option<Running<'a>> {
+		hub.running.lock().unwrap_or_else(|p| p.into_inner()).insert(id.to_string()).then(|| Running { hub, id: id.to_string() })
+	}
+}
+
+impl Drop for Running<'_> {
+	fn drop(&mut self) {
+		self.hub.running.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.id);
 	}
 }
 
@@ -368,8 +417,11 @@ async fn run_spec(hub: &Hub, who: &Caller, spec: &Spec, params: &BTreeMap<String
 			let Some((program, args)) = command.split_first() else {
 				return Err(Refusal::failed("the action has no command"));
 			};
+			let Some(_running) = Running::take(hub, id) else {
+				return Err(Refusal::failed(ALREADY_RUNNING));
+			};
 			eprintln!("control: {} ran \"{}\"", who.name, a.name);
-			let limit = Duration::from_secs(a.timeout).clamp(timeout::ACTION_MIN, timeout::ACTION_MAX);
+			let limit =Duration::from_secs(a.timeout).clamp(timeout::ACTION_MIN, timeout::ACTION_MAX);
 			match run_action(program, args, limit).await {
 				Ok(r) => {
 					let note = match (r.timed_out, r.exit_code) {

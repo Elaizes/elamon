@@ -174,6 +174,8 @@ pub struct Hub {
 	/// Why the settings files don't parse, while they don't: control is off meanwhile.
 	settings_broken: Mutex<Option<String>>,
 	pub activity: Activity,
+	/// The settings' actions running now, by id: one run of each at a time (G158).
+	pub running: Mutex<BTreeSet<String>>,
 	/// Unix time the computer booted, as read when the service started: process start times
 	/// count from it.
 	pub boot_time: u64,
@@ -287,6 +289,7 @@ impl Hub {
 			control_off: AtomicBool::new(store::control_held_off(&dir)),
 			settings_broken: Mutex::new(None),
 			activity: Activity::load(&dir),
+			running: Mutex::new(BTreeSet::new()),
 			boot_time: sysinfo::System::boot_time().unwrap_or(0),
 			first_lines: Mutex::new(HashMap::new()),
 			wants: Mutex::new(HashMap::new()),
@@ -1924,6 +1927,30 @@ dashboards = ["overview", "control"]
 		assert_eq!(ui().await["control"]["enabled"], true);
 		hub.set_config(settings(false));
 		assert_eq!(ui().await["control"]["off_reason"], "settings");
+		remove_test_dir(&hub.dir);
+	}
+
+	#[tokio::test]
+	async fn an_action_runs_once_at_a_time_and_a_request_gone_is_logged() {
+		let (hub, _tx) = hub(true);
+		let text = format!("control = true\n{SETTINGS}\n[actions.nap]\nname = \"Nap\"\ncommand = [\"sleep\", \"1\"]\nconfirm = false\n");
+		hub.set_config(crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", text)]).unwrap());
+		let nap = || call(&hub, "POST", "/api/v1/actions/nap", "operate", "");
+		// G158: a second run while the first runs is refused; the first goes on.
+		let first = tokio::spawn({
+			let hub = hub.clone();
+			async move { call(&hub, "POST", "/api/v1/actions/nap", "operate", "").await }
+		});
+		tokio::time::sleep(Duration::from_millis(300)).await;
+		let (status, v) = nap().await;
+		assert_eq!((status, v["error"].as_str(), v["message"].as_str()), (StatusCode::BAD_GATEWAY, Some("failed"), Some("the action is running already")));
+		assert_eq!(first.await.unwrap().1["exit_code"], 0);
+		// G155: a request that goes away while it runs is in the activity log, and the action is
+		// free to run again.
+		assert!(tokio::time::timeout(Duration::from_millis(300), nap()).await.is_err());
+		let log = hub.activity.newest(1);
+		assert_eq!((log[0].what.as_str(), log[0].result.as_str(), log[0].message.as_deref()), ("action Nap", "failed", Some("the request went away before it was done")));
+		assert_eq!(nap().await.1["exit_code"], 0);
 		remove_test_dir(&hub.dir);
 	}
 

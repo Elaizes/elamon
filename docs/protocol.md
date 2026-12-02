@@ -1369,7 +1369,8 @@ Errors are `{ "error": "<code>" }`, some with a `message`, with these statuses (
 `level` nor `muted`), `no_track`, `no_session`, `no_system_bus`, `no_session_bus`,
 `no_power_profiles`, `volume_failed`, `mute_failed`, `timed_out`, or the system's own error text
 (D-Bus, a command, `journalctl`, upsd or the station; for a station's command upsd took without
-saying the station did it, `accepted by upsd but not confirmed by the station`; for a monitor's,
+saying the station did it, `accepted by upsd but not confirmed by the station`; for an action of
+the settings while another run of it hasn't ended, `the action is running already`; for a monitor's,
 `not_applied` when Hyprland didn't show it done in time, `waiting_for_a_screen` when it waits for a
 screen to wake to turn one on). A request whose JSON or query the service can't read at all gets a
 plain-text 400, 415 or 422, and a body over its limit (4 KiB for `pair`, `rekey`, `actions`,
