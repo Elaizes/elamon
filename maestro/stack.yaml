@@ -27,3 +27,10 @@ appId: io.github.elaizes.elamon.debug
     visible: "Cores"
     timeout: 10000
 - takeScreenshot: 15-page-after-settings
+# Settings again, left on top for stack-back.yaml: a start from nothing opens the computer, never
+# Settings, so only the stack brought back shows it.
+- tapOn: "More"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Own theme"
+    timeout: 10000

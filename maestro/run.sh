@@ -280,8 +280,8 @@ phones=$work/cfg/elamond.d/phones.toml
 grep -qx 'use = "phone"' "$phones" || fail "no profile of the phone's own in $phones"
 own=$(sed -n 's/^\[profiles\.\(.*\)\]$/\1/p' "$phones" | tail -n 1)
 flow -e NAME="$NAME" maestro/screens.yaml
-# The computer's page stays open under Settings (A141); the app, its process killed in the background,
-# comes back on the computer (A14).
+# The computer's page stays open under Settings (A141); the app, its process killed in the background
+# with Settings on top, comes back on Settings over the computer (A14).
 flow maestro/stack.yaml
 adb shell input keyevent KEYCODE_HOME
 sleep 2
