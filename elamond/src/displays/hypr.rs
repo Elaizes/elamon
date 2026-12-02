@@ -152,8 +152,6 @@ pub struct Instance {
 	pub instance: String,
 	#[serde(default)]
 	pub time: u64,
-	#[serde(default)]
-	pub pid: u32,
 }
 
 /// `hyprctl` where the service finds it: on its PATH or where programs live.

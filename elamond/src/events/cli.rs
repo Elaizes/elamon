@@ -35,7 +35,7 @@ pub fn notify(args: &[String]) -> Result<(), String> {
 	if !store::data_dir_held(&dir) {
 		return Err("the Elamon service isn't running, so nothing takes the event. Start it: systemctl --user start elamond".into());
 	}
-	let n = Notified { t: crate::activity::now_ms(), level, title: title.map(|t| super::clean(&t, crate::consts::limit::NAME_MAX)).filter(|t| !t.is_empty()), text };
+	let n = Notified { level, title: title.map(|t| super::clean(&t, crate::consts::limit::NAME_MAX)).filter(|t| !t.is_empty()), text };
 	super::spool(&dir, &n).map_err(|e| format!("can't leave the event for the service in {}: {e}", dir.display()))
 }
 

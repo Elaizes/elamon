@@ -325,7 +325,6 @@ impl Events {
 /// What `elamond notify` asks for.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Notified {
-	pub t: u64,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub level: Option<Lvl>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]

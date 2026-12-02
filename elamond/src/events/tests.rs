@@ -422,8 +422,8 @@ fn elamond_notify_leaves_events_for_the_service() {
 	let mut window = VecDeque::new();
 	kept.take_notified(&c, &mut window);
 	assert!(kept.newest(10).is_empty());
-	spool(&dir, &Notified { t: 5, level: None, title: Some("Backup".into()), text: "The backup is done, all of it, and well".into() }).unwrap();
-	spool(&dir, &Notified { t: 6, level: Some(Lvl::Critical), title: None, text: "It failed".into() }).unwrap();
+	spool(&dir, &Notified { level: None, title: Some("Backup".into()), text: "The backup is done, all of it, and well".into() }).unwrap();
+	spool(&dir, &Notified { level: Some(Lvl::Critical), title: None, text: "It failed".into() }).unwrap();
 	std::fs::OpenOptions::new().append(true).open(dir.join(SPOOL_FILE)).unwrap().write_all(b"not ours\n").unwrap();
 	assert_eq!(std::fs::metadata(dir.join(SPOOL_FILE)).unwrap().permissions().mode() & 0o777, 0o600);
 	kept.take_notified(&c, &mut window);
@@ -435,7 +435,7 @@ fn elamond_notify_leaves_events_for_the_service() {
 	kept.take_notified(&c, &mut window);
 	assert_eq!(kept.newest(10).len(), 2);
 	for i in 0..10 {
-		spool(&dir, &Notified { t: 10 + i, level: None, title: None, text: format!("again {i}") }).unwrap();
+		spool(&dir, &Notified { level: None, title: None, text: format!("again {i}") }).unwrap();
 	}
 	kept.take_notified(&c, &mut window);
 	assert_eq!(kept.newest(100).len(), 3);
