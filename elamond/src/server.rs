@@ -44,7 +44,8 @@ pub struct Frame {
 	pub caps: Arc<Caps>,
 	/// The costlier sources read afresh for this reading.
 	pub read: Sources,
-	/// `hello`'s `features` but `control`, which the settings decide when it is asked.
+	/// `hello`'s `features` but those decided when it is asked: `control` by the settings, `admin`
+	/// and `editor` by the asking client's role.
 	pub features: Arc<Vec<&'static str>>,
 }
 
@@ -1649,7 +1650,8 @@ dashboards = ["overview", "control"]
 
 	/// Every route behind a token, the least role it needs and whether it needs control, with a
 	/// body that reads but changes nothing on the computer: a parameter the action hasn't, a value
-	/// out of its range, an unknown player, PID 0. Every route in `router` is here.
+	/// out of its range, an unknown player, PID 0. Every route of `router` behind a token is here
+	/// but the admin API's, which `admin::tests` goes through.
 	const ROUTES: &[(&str, &str, &str, Option<Role>, bool)] = &[
 		("GET", "/api/v1/ui", "", None, false),
 		("GET", "/api/v1/ui?widgets=value,text", "", None, false),

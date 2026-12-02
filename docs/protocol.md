@@ -336,7 +336,8 @@ id and certificate.
 after up to 90 seconds while the person at `elamond pair` decides.
 403: `{ "error": "wrong_code" }`, `{ "error": "no_pairing" }` when no code is pending (or a phone
 that gave it waits to be let in), `{ "error": "pair_declined" }` when the phone wasn't let in,
-`{ "error": "too_many_phones" }` when 64 are paired already; 413 for a body over 4 KiB. `device` is
+`{ "error": "too_many_phones" }` when 64 are paired already; 500 `{ "error": "storage" }` when
+the phone can't be written down; 413 for a body over 4 KiB. `device` is
 cleaned (controls and Unicode format characters taken out, 64 characters kept) and is `Phone` when
 nothing is left.
 
@@ -460,7 +461,10 @@ kind `web`. It is checked as a [change by cookie](#a-browsers-session) is (`Orig
 itself), and, the right code given and the client let in, answered with the same body less `token`
 and with
 
-    Set-Cookie: __Host-elamon=<token>; Max-Age=<cookie_days × 86400>; Path=/; Secure; HttpOnly; SameSite=Strict
+    Set-Cookie: __Host-elamon-<the service id's first 8 characters>=<token>; Max-Age=<cookie_days × 86400>; Path=/; Secure; HttpOnly; SameSite=Strict
+
+The cookie is named for the service: a browser keeps cookies by host alone, not by port, so two
+services on one host (or another of the host's pages) would take each other's otherwise.
 
 `device` may be empty: the service then names the client after its browser and system, from
 `User-Agent` (`Firefox on Linux`, `Chrome on Android`), and keeps nothing else of that header. The
@@ -1126,8 +1130,8 @@ doesn't (400 `bad_param`). Only the person at the computer lets go of `elamond c
 `files` are the settings files in the order they are read: `kind` is `main`, `own` (an elamond.toml
 of the user's beside a main file elsewhere) or `dropin`; `name` is relative to the settings' folder;
 `hash` is 16 hex characters of the file's SHA-256, what a write names as its `base`. `writable` is
-false for a file in the Nix store, a link that leads out of the settings' folder or one the service
-can't write, with the reason in `why`. `settings.sound` is false while the files don't parse (the
+false for a file in the Nix store, a link (wherever it leads), one out of the settings' folder or one
+the service can't write, with the reason in `why`. `settings.sound` is false while the files don't parse (the
 service runs with those read before, control off); `message` then says why, one mistake to a line.
 `certificate` is `null` without `cert_name`. `setup` is what `elamond setup --check` says, a line
 each.
@@ -1235,8 +1239,8 @@ only `elamond control on` lets go of it.
 
 `name` is the main file (`elamond.toml`, or the name of the one `ELAMON_CONFIG` names) or a drop-in,
 `elamond.d/<name>.toml`, the name of letters, digits, `_`, `.` and `-`, starting with a letter or a
-digit, at most 64 characters before `.toml`; any other is 400 `bad_name`, and a link or a file
-whose real path is out of the settings' folder, or one in the Nix store, 403 `read_only`. A new
+digit, at most 64 characters before `.toml`; any other is 400 `bad_name`, and a link (wherever it leads), a file
+out of the settings' folder, or one in the Nix store, 403 `read_only`. A new
 drop-in is a save with `base` `null` (409 `changed_on_disk` if it is there already).
 
 Every write holds the service's one lock of writes and, under it, compares `base` with the file on
@@ -1264,7 +1268,9 @@ asked for among its tabs, and that dashboard's `data` from the reading there is 
 `data` line has it without `type`. A source or action of the draft only is never started: its values
 are missing. A dashboard with `for_each` is shown by its first item's (`gpus.nvidia` for `gpus`).
 422 `bad_settings` with `mistakes` for a draft that doesn't parse, 404 `no_such_dashboard` for a
-dashboard the draft doesn't have or the role sees nothing of (a new one with no widgets yet).
+dashboard the draft doesn't have or the role sees nothing of (a new one with no widgets yet). With
+`[web] editor = false`, a draft of the editor is 403 `admin_off` (`message` `editor`); one of `files`
+is the admin panel's, which that doesn't close.
 
 ## The dashboard editor
 
@@ -1275,6 +1281,9 @@ own. The service writes what is sent to a drop-in of its own, `[web] editor_file
 (`elamond.d/zz-editor.toml` unless the settings say), in TOML it makes itself.
 
 ### `GET /api/v1/admin/editor`
+
+With `?profile=<id>`, the profile described as `profile` is that one rather than the asking client's
+own.
 
 ```json
 {
