@@ -70,7 +70,15 @@ internal class FakeCipher(val keys: MemoryKeys = MemoryKeys()) : TokenCipher {
 
 	override fun seal(plain: ByteArray, aad: ByteArray): Sealed = if (sealing) inner.seal(plain, aad) else throw ProviderException("key store down")
 
-	override fun open(sealed: Sealed, aad: ByteArray): ByteArray = if (opening) inner.open(sealed, aad) else throw GeneralSecurityException("can't open")
+	/** Opens that fail first, the key store busy (A146). */
+	var busy = 0
+	var opens = 0
+
+	override fun open(sealed: Sealed, aad: ByteArray): ByteArray = when {
+		!opening -> throw GeneralSecurityException("can't open")
+		busy > 0 -> { busy--; opens++; throw ProviderException("key store busy") }
+		else -> { opens++; inner.open(sealed, aad) }
+	}
 }
 
 class MachineStoreTest {
@@ -100,6 +108,21 @@ class MachineStoreTest {
 			assertNotNull(m["tokenSealed"])
 			assertNotNull(m["tokenIv"])
 		}
+	}
+
+	@Test
+	fun aKeyStoreBusyAMomentIsAskedAgainAndAKeyThatCantOpenIsNot() {
+		val file = MemoryFile()
+		val cipher = FakeCipher()
+		paired(file, cipher)
+		// A146: the key store failing twice, then opening: the token is there.
+		val again = MachineStore(file, FakeCipher(cipher.keys).apply { busy = 2 })
+		assertEquals("secret-a", again.token(again.get("a")!!))
+		// Another key altogether: no token, at the first try.
+		val other = FakeCipher()
+		val lost = MachineStore(file, other)
+		assertNull(lost.token(lost.get("a")!!))
+		assertEquals(1, other.opens)
 	}
 
 	@Test

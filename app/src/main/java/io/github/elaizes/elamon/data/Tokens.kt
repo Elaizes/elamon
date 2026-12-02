@@ -79,7 +79,8 @@ class GcmTokenCipher(
 
 	@Synchronized
 	override fun open(sealed: Sealed, aad: ByteArray): ByteArray {
-		val key = keys.existing() ?: throw GeneralSecurityException("no key")
+		// No key at all is for good, as the key store not opening it is (MachineStore.token, A146).
+		val key = keys.existing() ?: throw java.security.UnrecoverableKeyException("no key")
 		val c = Cipher.getInstance(TRANSFORMATION)
 		c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(Limits.TOKEN_TAG_BITS, sealed.iv))
 		c.updateAAD(aad)

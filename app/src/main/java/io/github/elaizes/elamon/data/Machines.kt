@@ -97,12 +97,25 @@ class MachineStore(private val file: MachineFile, private val cipher: TokenCiphe
 		val data = machine.tokenSealed ?: return null
 		val iv = machine.tokenIv ?: return null
 		opened[cacheKey(machine.id, data)]?.let { return it }
-		return try {
-			String(cipher.open(Sealed(B64D.decode(data), B64D.decode(iv)), tokenAad(machine.id)), Charsets.UTF_8)
-		} catch (e: Exception) {
-			null
-		}?.also { opened[cacheKey(machine.id, data)] = it }
+		// What says the key can't open it is so for good; anything else of the key store may pass (it
+		// was busy, the phone only just unlocked): asked again a few times before the phone is taken
+		// for unpaired (A146).
+		repeat(TOKEN_TRIES) { n ->
+			try {
+				return String(cipher.open(Sealed(B64D.decode(data), B64D.decode(iv)), tokenAad(machine.id)), Charsets.UTF_8)
+					.also { opened[cacheKey(machine.id, data)] = it }
+			} catch (e: Exception) {
+				if (lostForGood(e) || n == TOKEN_TRIES - 1) return null
+				Thread.sleep(TOKEN_RETRY_MS)
+			}
+		}
+		return null
 	}
+
+	/** The key store's answer that no try opens the token: another key, data that isn't ours, a key gone. */
+	private fun lostForGood(e: Exception): Boolean =
+		e is javax.crypto.AEADBadTagException || e is java.security.UnrecoverableKeyException || e is IllegalArgumentException ||
+			e.javaClass.name == "android.security.keystore.KeyPermanentlyInvalidatedException"
 
 	fun get(id: String): Machine? = _machines.value.find { it.id == id }
 
@@ -146,6 +159,9 @@ class MachineStore(private val file: MachineFile, private val cipher: TokenCiphe
 	}
 
 	companion object {
+		/** How many times a token is opened before the key store's failing counts, and the wait between. */
+		private const val TOKEN_TRIES = 3
+		private const val TOKEN_RETRY_MS = 300L
 		private val B64 = Base64.getEncoder()
 		private val B64D = Base64.getDecoder()
 
