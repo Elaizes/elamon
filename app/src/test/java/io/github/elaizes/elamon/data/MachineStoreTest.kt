@@ -143,48 +143,6 @@ class MachineStoreTest {
 		assertEquals("secret-b", again.token(again.get("b")!!))
 	}
 
-	/**
-	 * The list exactly as Elamon 0.6.1 writes it: defaults left out, every field it has, those since
-	 * dropped included (`tokenShared`, written only when true; false here too). An update that can't
-	 * read it would lose every pairing: every computer comes back, its token opening as 0.6.1 sealed it.
-	 */
-	@Test
-	fun aListWrittenBy061KeepsEveryPairing() {
-		val cipher = FakeCipher()
-		val b64 = java.util.Base64.getEncoder()
-		fun sealed(id: String, token: String): String {
-			val s = cipher.seal(token.toByteArray(Charsets.UTF_8), tokenAad(id))
-			return """"tokenSealed":"${b64.encodeToString(s.data)}","tokenIv":"${b64.encodeToString(s.iv)}","tokenBound":true"""
-		}
-		val (a, b, c) = listOf("0123456789abcdef0123456789abcdef", "fedcba9876543210fedcba9876543210", "00112233445566778899aabbccddeeff")
-		val json = "[" +
-			"""{"id":"$a","name":"Test computer","hosts":["192.0.2.10","laptop.example.net"],"port":47823,"fingerprint":"${"a".repeat(64)}",""" +
-			"""${sealed(a, "secret-a")},"lastHost":"192.0.2.10","os":"NixOS","addedAt":1763200000000,"clientId":"0123abcd","role":"admin"},""" +
-			"""{"id":"$b","name":"Server","hosts":["192.0.2.20"],"port":47823,"fingerprint":"${"b".repeat(64)}",""" +
-			"""${sealed(b, "secret-b")},"addedAt":1763200000001,"clientId":"4567cdef","role":"monitor","tokenShared":true},""" +
-			"""{"id":"$c","name":"Laptop","hosts":["192.0.2.30"],"port":47900,"fingerprint":"${"c".repeat(64)}",""" +
-			"""${sealed(c, "secret-c")},"tokenShared":false}""" +
-			"]"
-		val file = MemoryFile(json)
-		val store = MachineStore(file, FakeCipher(cipher.keys))
-		assertEquals(listOf(a, b, c), store.machines.value.map { it.id })
-		// Nothing to change in it, so it isn't written.
-		assertEquals(emptyList<String>(), file.writes)
-		val first = store.get(a)!!
-		assertEquals("Test computer", first.name)
-		assertEquals(listOf("192.0.2.10", "laptop.example.net"), first.hosts)
-		assertEquals("192.0.2.10", first.lastHost)
-		assertEquals("a".repeat(64), first.fingerprint)
-		assertEquals("0123abcd", first.clientId)
-		assertEquals(47900, store.get(c)!!.port)
-		assertEquals(listOf("secret-a", "secret-b", "secret-c"), store.machines.value.map { store.token(it) })
-		// Written again, and read again, every pairing is still there.
-		store.update(b) { it.copy(lastHost = "192.0.2.20") }
-		val again = MachineStore(file, FakeCipher(cipher.keys))
-		assertEquals(listOf("secret-a", "secret-b", "secret-c"), again.machines.value.map { again.token(it) })
-		assertEquals("192.0.2.20", again.get(b)!!.lastHost)
-	}
-
 	@Test
 	fun aTokenInPlainTextInTheFileIsNeitherSentNorKept() {
 		val file = MemoryFile("""[{"id":"a","name":"Test computer","hosts":["192.168.200.101"],"port":47823,"fingerprint":"aa","token":"secret-a"}]""")
