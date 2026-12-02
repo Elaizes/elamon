@@ -329,18 +329,9 @@ private fun IntControl(key: EditorKey, value: JsonElement?, onChange: (JsonEleme
 /** A value's address: typed, or picked among those the computer has, each with its reading now. */
 @Composable
 private fun AddressControl(key: EditorKey, value: JsonElement?, onChange: (JsonElement?) -> Unit, desc: EditorDescription, isError: Boolean) {
-	var picking by rememberSaveable { mutableStateOf(false) }
-	TextControl(
-		value, onChange, key, isError, keyboard = KeyboardType.Ascii,
-		trailing = { IconButton(onClick = { picking = true }) { Icon(Icons.Default.Search, stringResource(R.string.editor_pick_value)) } },
-	)
-	if (picking) {
-		PickDialog(
-			title = key.name.ifEmpty { stringResource(R.string.editor_pick_value) },
-			items = desc.values.map { PickItem(it.address, it.address, it.now) },
-			onPick = { onChange(JsonPrimitive(it)) },
-			onDismiss = { picking = false },
-		)
+	val pick = stringResource(R.string.editor_pick_value)
+	WithPicker(key.name.ifEmpty { pick }, { desc.values.map { PickItem(it.address, it.address, it.now) } }, onChange) { open ->
+		TextControl(value, onChange, key, isError, keyboard = KeyboardType.Ascii, trailing = { IconButton(onClick = open) { Icon(Icons.Default.Search, pick) } })
 	}
 }
 
@@ -354,10 +345,8 @@ private fun RefControl(key: EditorKey, value: JsonElement?, onChange: (JsonEleme
 	}
 	val now = value.text()
 	val item = items.find { it.value == now }
-	var picking by rememberSaveable { mutableStateOf(false) }
-	PickerField(item?.let { listOfNotNull(it.title, it.subtitle?.takeIf { s -> s != it.title }).joinToString(" · ") } ?: now.orEmpty(), isError) { picking = true }
-	if (picking) {
-		PickDialog(key.name, items, onPick = { onChange(JsonPrimitive(it)) }, onDismiss = { picking = false })
+	WithPicker(key.name, { items }, onChange) { open ->
+		PickerField(item?.let { listOfNotNull(it.title, it.subtitle?.takeIf { s -> s != it.title }).joinToString(" · ") } ?: now.orEmpty(), isError, onClick = open)
 	}
 }
 
@@ -374,20 +363,25 @@ private fun EnumControl(key: EditorKey, value: JsonElement?, onChange: (JsonElem
 		}
 		return
 	}
-	var picking by rememberSaveable { mutableStateOf(false) }
-	PickerField(value?.let(::asText).orEmpty(), isError, placeholder = key.default.text()) { picking = true }
-	if (picking) PickDialog(key.name, choices.map { PickItem(it, it) }, onPick = { onChange(JsonPrimitive(it)) }, onDismiss = { picking = false })
+	WithPicker(key.name, { choices.map { PickItem(it, it) } }, onChange) { open ->
+		PickerField(value?.let(::asText).orEmpty(), isError, placeholder = key.default.text(), onClick = open)
+	}
 }
 
 /** One of its `choices`, or a pattern of its own (`{:.1}`): typed, or picked. */
 @Composable
 private fun FormatControl(key: EditorKey, value: JsonElement?, onChange: (JsonElement?) -> Unit, isError: Boolean) {
+	WithPicker(key.name, { key.choiceValues.map { PickItem(it, it) } }, onChange) { open ->
+		TextControl(value, onChange, key, isError, keyboard = KeyboardType.Ascii, trailing = { IconButton(onClick = open) { Icon(Icons.Default.ArrowDropDown, stringResource(R.string.editor_pick)) } })
+	}
+}
+
+/** [field], with what it calls `open` showing [items] under [title]: the one picked is the value. */
+@Composable
+private fun WithPicker(title: String, items: () -> List<PickItem>, onChange: (JsonElement?) -> Unit, field: @Composable (open: () -> Unit) -> Unit) {
 	var picking by rememberSaveable { mutableStateOf(false) }
-	TextControl(
-		value, onChange, key, isError, keyboard = KeyboardType.Ascii,
-		trailing = { IconButton(onClick = { picking = true }) { Icon(Icons.Default.ArrowDropDown, stringResource(R.string.editor_pick)) } },
-	)
-	if (picking) PickDialog(key.name, key.choiceValues.map { PickItem(it, it) }, onPick = { onChange(JsonPrimitive(it)) }, onDismiss = { picking = false })
+	field { picking = true }
+	if (picking) PickDialog(title, items(), onPick = { onChange(JsonPrimitive(it)) }, onDismiss = { picking = false })
 }
 
 /** Items of the kind its `of` says, each its own field, moved and taken out by the buttons beside it. */
