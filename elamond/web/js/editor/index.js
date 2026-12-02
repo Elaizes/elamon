@@ -20,6 +20,7 @@ import { addDialog } from './add.js';
 import { confirmDialog } from '../actions.js';
 import { mountFrame } from '../shell.js';
 import { errorSentence } from '../admin/errors.js';
+import { previewUi } from '../admin/preview.js';
 import { PREVIEW_MIN_MS, PREVIEW_AFTER_SHAPE_MS, PREVIEW_AFTER_TYPING_MS, intervalOf } from '../consts.js';
 
 /**
@@ -624,10 +625,7 @@ class Editor {
 	/** @param {any} a the preview's answer */
 	previewed(a) {
 		if (this.gone || !a || !a.ui) return;
-		const own = this.ctx.ui();
-		// The page's own `ui` fills in what a preview leaves out (the service, the profile, control).
-		/** @type {import('../types.js').Ui} */
-		const ui = { ...(own || {}), ...a.ui, service: a.ui.service || (own && own.service), profile: a.ui.profile || (own && own.profile), control: a.ui.control || (own && own.control), actions: a.ui.actions || (own && own.actions) || [], dashboards: Array.isArray(a.ui.dashboards) ? a.ui.dashboards : [] };
+		const ui = previewUi(a.ui, this.ctx.ui());
 		// The dashboard the data is of: a `for_each` one's first item's.
 		const of = a.data && typeof a.data.dashboard === 'string' ? a.data.dashboard : this.id;
 		const d = ui.dashboards.find((x) => x.id === of) || ui.dashboards.find((x) => x.id === this.id) || ui.dashboards.find((x) => x.id.startsWith(`${this.id}.`)) || null;

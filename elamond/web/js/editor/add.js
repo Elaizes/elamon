@@ -5,6 +5,7 @@ import { h } from '../dom.js';
 import { S, fill } from '../strings.js';
 import { dashboardView, DRAWS } from '../panels.js';
 import { exampleOf, search } from './describe.js';
+import { previewUi } from '../admin/preview.js';
 
 /**
  * @param {{ desc: import('./describe.js').Editor, ui: import('../types.js').Ui | null, editor: () => Record<string, unknown>,
@@ -101,8 +102,7 @@ export function addDialog(opts) {
 	api('/api/v1/admin/preview', { body: { editor: { ...editor, dashboards }, dashboard: ex, widgets: DRAWS } })
 		.then((answer) => {
 			if (!answer || !answer.ui || !dialog.isConnected) return;
-			const own = opts.ui;
-			drawn = { ui: { ...(own || {}), ...answer.ui, service: answer.ui.service || own?.service, profile: answer.ui.profile || own?.profile }, data: answer.data };
+			drawn = { ui: previewUi(answer.ui, opts.ui), data: answer.data };
 			paint();
 		})
 		.catch(() => {});
