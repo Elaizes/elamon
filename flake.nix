@@ -32,7 +32,8 @@
 				};
 				nativeBuildInputs = [ pkgs.makeWrapper ];
 				# `elamond update`'s tests download, with curl, from a server of their own on 127.0.0.1.
-				nativeCheckInputs = [ pkgs.curl ];
+				# dbus-daemon: a session bus of the tests' own, for the media players'.
+				nativeCheckInputs = [ pkgs.curl pkgs.dbus ];
 				# GPU names come from the PCI database, which NixOS keeps in the store; a web service a
 				# source reads is asked through curl, which a system without it in its PATH gets from here.
 				postFixup = ''

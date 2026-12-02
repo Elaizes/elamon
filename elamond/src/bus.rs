@@ -24,6 +24,8 @@ use crate::errors::{reason, ErrorCode};
 pub struct Bus {
 	system: Link,
 	session: Link,
+	/// Players that didn't answer in time, and when: not asked again for a while (G164).
+	slow: Mutex<HashMap<String, Instant>>,
 }
 
 struct Link {
@@ -129,7 +131,7 @@ pub fn is_player(id: &str) -> bool {
 
 impl Bus {
 	pub fn new() -> Self {
-		Bus { system: Link::new("system", reason::NO_SYSTEM_BUS), session: Link::new("session", reason::NO_SESSION_BUS) }
+		Bus { system: Link::new("system", reason::NO_SYSTEM_BUS), session: Link::new("session", reason::NO_SESSION_BUS), slow: Mutex::new(HashMap::new()) }
 	}
 
 	fn link(&self, scope: Scope) -> &Link {
@@ -398,15 +400,30 @@ impl Bus {
 
 	// ---- media players -------------------------------------------------------------
 
+	/// The players on the session bus, asked all at once, each with a time of its own: one that
+	/// doesn't answer (stopped, frozen) is left out, and not asked again for a while, rather than
+	/// holding up the others and the reading with them (G164).
 	pub async fn players(&self) -> Vec<Player> {
 		let run = async {
 			let c = self.conn(Scope::User).await.ok()?;
 			let dbus = Self::proxy(&c, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus").await.ok()?;
 			let names: Vec<String> = dbus.call("ListNames", &()).await.map_err(|e| self.failed(Scope::User, e)).ok()?;
+			let now = Instant::now();
+			let names: Vec<String> = {
+				let mut slow = self.slow.lock().unwrap_or_else(PoisonError::into_inner);
+				slow.retain(|_, at| now.duration_since(*at) < timeout::PLAYER_AGAIN);
+				names.into_iter().filter(|n| is_player(n) && !slow.contains_key(n)).collect()
+			};
+			let asked = names.iter().map(|n| tokio::time::timeout(timeout::PLAYER, Self::player(&c, n)));
+			let answers = futures_util::future::join_all(asked).await;
 			let mut out = Vec::new();
-			for n in names.into_iter().filter(|n| is_player(n)) {
-				if let Some(p) = Self::player(&c, &n).await {
-					out.push(p);
+			for (n, a) in names.into_iter().zip(answers) {
+				match a {
+					Ok(Some(p)) => out.push(p),
+					Ok(None) => {}
+					Err(_) => {
+						self.slow.lock().unwrap_or_else(PoisonError::into_inner).insert(n, Instant::now());
+					}
 				}
 			}
 			// Playing first, then paused, then the rest.
@@ -422,12 +439,15 @@ impl Bus {
 
 	async fn player(c: &Connection, bus_name: &str) -> Option<Player> {
 		let root = Self::proxy(c, bus_name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2").await.ok()?;
-		let p = Self::proxy(c, bus_name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player").await.ok()?;
+		let props = Self::proxy(c, bus_name, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties").await.ok()?;
 		let name: String = root
 			.get_property("Identity")
 			.await
 			.unwrap_or_else(|_| bus_name.trim_start_matches(protocol::MPRIS_PREFIX).to_string());
-		let meta: HashMap<String, OwnedValue> = p.get_property("Metadata").await.unwrap_or_default();
+		// The player's properties in one call, rather than one each.
+		let all: HashMap<String, OwnedValue> = props.call("GetAll", &("org.mpris.MediaPlayer2.Player",)).await.unwrap_or_default();
+		let get = |k: &str| all.get(k).cloned();
+		let meta: HashMap<String, OwnedValue> = get("Metadata").and_then(|v| v.try_into().ok()).unwrap_or_default();
 		let text = |k: &str| meta.get(k).and_then(|v| String::try_from(v.clone()).ok()).filter(|s| !s.is_empty());
 		let artist = meta
 			.get("xesam:artist")
@@ -439,23 +459,23 @@ impl Bus {
 			i64::try_from(v.clone()).ok().or_else(|| u64::try_from(v.clone()).ok().map(|u| u as i64))
 		});
 		let art_url = text("mpris:artUrl");
-		let flag = |b: Result<bool, zbus::Error>| b.unwrap_or(false);
+		let flag = |k: &str| get(k).and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
 		Some(Player {
 			id: bus_name.to_string(),
 			name,
-			status: p.get_property("PlaybackStatus").await.unwrap_or_else(|_| "Stopped".into()),
+			status: get("PlaybackStatus").and_then(|v| String::try_from(v).ok()).unwrap_or_else(|| "Stopped".into()),
 			title: text("xesam:title"),
 			artist,
 			album: text("xesam:album"),
 			length: length.filter(|l| *l > 0),
-			position: p.get_property::<i64>("Position").await.ok(),
-			volume: p.get_property::<f64>("Volume").await.ok(),
+			position: get("Position").and_then(|v| i64::try_from(v).ok()),
+			volume: get("Volume").and_then(|v| f64::try_from(v).ok()),
 			has_art: art_url.as_deref().and_then(art_path).is_some(),
-			can_next: flag(p.get_property("CanGoNext").await),
-			can_previous: flag(p.get_property("CanGoPrevious").await),
-			can_play: flag(p.get_property("CanPlay").await),
-			can_pause: flag(p.get_property("CanPause").await),
-			can_seek: flag(p.get_property("CanSeek").await),
+			can_next: flag("CanGoNext"),
+			can_previous: flag("CanGoPrevious"),
+			can_play: flag("CanPlay"),
+			can_pause: flag("CanPause"),
+			can_seek: flag("CanSeek"),
 			art_url,
 			track: meta.get("mpris:trackid").and_then(|v| OwnedObjectPath::try_from(v.clone()).ok()),
 		})
@@ -571,8 +591,77 @@ mod tests {
 	use super::*;
 	use std::os::unix::ffi::OsStrExt;
 
+	/// A player that answers: playing, with a next track.
+	struct Answers;
+
+	#[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
+	impl Answers {
+		#[zbus(property)]
+		fn playback_status(&self) -> String {
+			"Playing".into()
+		}
+
+		#[zbus(property)]
+		fn can_go_next(&self) -> bool {
+			true
+		}
+	}
+
+	/// A player that never answers (stopped with Ctrl+Z, frozen).
+	struct Frozen;
+
+	#[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
+	impl Frozen {
+		#[zbus(property)]
+		async fn playback_status(&self) -> String {
+			tokio::time::sleep(Duration::from_secs(3600)).await;
+			"Playing".into()
+		}
+	}
+
+	#[tokio::test]
+	async fn a_frozen_player_holds_up_neither_the_others_nor_the_reading() {
+		// G164: on a session bus of the test's own, if there is a dbus-daemon to make one.
+		struct Daemon(std::process::Child);
+		impl Drop for Daemon {
+			fn drop(&mut self) {
+				let _ = self.0.kill();
+				let _ = self.0.wait();
+			}
+		}
+		let Ok(mut daemon) = std::process::Command::new("dbus-daemon")
+			.args(["--session", "--nofork", "--print-address=1"])
+			.stdout(std::process::Stdio::piped())
+			.stderr(std::process::Stdio::null())
+			.spawn()
+			.map(Daemon)
+		else {
+			eprintln!("no dbus-daemon here: the players' test is skipped");
+			return;
+		};
+		let mut address = String::new();
+		std::io::BufRead::read_line(&mut std::io::BufReader::new(daemon.0.stdout.take().unwrap()), &mut address).unwrap();
+		let on_it = || zbus::connection::Builder::address(address.trim()).unwrap();
+		let path = "/org/mpris/MediaPlayer2";
+		let _good = on_it().name("org.mpris.MediaPlayer2.good").unwrap().serve_at(path, Answers).unwrap().build().await.unwrap();
+		let _frozen = on_it().name("org.mpris.MediaPlayer2.frozen").unwrap().serve_at(path, Frozen).unwrap().build().await.unwrap();
+		let bus = Bus::new();
+		bus.session.state().conn = Some(on_it().method_timeout(timeout::CALL).build().await.unwrap());
+		let started = Instant::now();
+		let players = bus.players().await;
+		let took = started.elapsed();
+		let seen: Vec<(&str, &str, bool)> = players.iter().map(|p| (p.id.as_str(), p.status.as_str(), p.can_next)).collect();
+		assert_eq!(seen, [("org.mpris.MediaPlayer2.good", "Playing", true)]);
+		assert!(took < timeout::CALL / 2, "the players took {took:?}");
+		// The frozen one is left out for a while, not waited for again.
+		let started = Instant::now();
+		assert_eq!(bus.players().await.len(), 1);
+		assert!(started.elapsed() < timeout::PLAYER, "asked the frozen player again");
+	}
+
 	#[test]
 	fn scopes() {
+
 		assert_eq!(Scope::parse(Some("system")), Scope::System);
 		assert_eq!(Scope::parse(Some("user")), Scope::User);
 		assert_eq!(Scope::parse(None), Scope::User);

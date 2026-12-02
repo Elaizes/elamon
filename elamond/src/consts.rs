@@ -135,6 +135,10 @@ pub mod timeout {
 
 	/// One D-Bus round trip, and a whole read of logind, profiles, a unit or the players.
 	pub const CALL: Duration = Duration::from_secs(3);
+	/// One media player's answer (all it is asked at once), and how long one that didn't answer in
+	/// time is left out before it is asked again.
+	pub const PLAYER: Duration = Duration::from_millis(500);
+	pub const PLAYER_AGAIN: Duration = Duration::from_secs(60);
 	/// First wait before connecting to a bus again after it failed; it doubles up to the next.
 	pub const BUS_RETRY_MIN: Duration = Duration::from_secs(1);
 	pub const BUS_RETRY_MAX: Duration = Duration::from_secs(60);
