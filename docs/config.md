@@ -95,7 +95,7 @@ version starts, it writes its own and keeps the one before as `defaults.toml.old
 
 | command | |
 |---|---|
-| `elamond defaults` | prints the settings elamond starts with: the two starter files as one, from `schema` on |
+| `elamond defaults` | prints the settings elamond starts with: the three starter files (`elamond.toml`, `elamond.d/dashboards.toml`, `elamond.d/events.toml`) as one, from `schema` on |
 | `elamond defaults --diff` | what in your settings is other than in those, and what changed in them between defaults.toml.old and this version: by table, `added`, `changed` (and which keys) or `removed` |
 | `elamond defaults TABLE` | one table of them, as TOML to copy into your settings: `dashboards.sensors`, `profiles.default`, `templates.sensor_table` |
 
@@ -235,7 +235,7 @@ scope = "system"
 | `url` | string | required | `http://` or `https://`, or a bare `host:port`; `{host}` becomes the address the client reaches the computer at |
 | `unit` | string | | a systemd service unit clients may start, stop and restart (`unit.*` actions) |
 | `scope` | `user` \| `system` | `user` | the unit's |
-| `icon` | [icon](#icons) | `globe` | |
+| `icon` | [icon](#icons) | `globe` | taken and checked, but no client shows it yet |
 
 ## Sources
 
@@ -252,7 +252,7 @@ The id names the source's values (`eco.battery.charge`, `app.state`: [a source's
 values](#a-sources-values)), and a `nut` source's dashboard (`ups.eco`). It is an id as others are,
 but it may not be the first part of one of the computer's addresses (`cpu`, `mem`, `swap`, `gpu`,
 `temp`, `fan`, `fans`, `disk`, `disk_io`, `net`, `battery`, `power`, `volume`, `link`, `system`,
-`displays`), nor `item`. Each kind takes its own keys: `elamond check` names a key of another
+`display`, `displays`), nor `item`. Each kind takes its own keys: `elamond check` names a key of another
 (`no key "url" here`) and a kind that isn't one of the four (`no source kind "x"; …`). Settings
 without sources are as they were before elamond 0.7.
 
@@ -946,7 +946,8 @@ the clock on a computer without a CPU temperature); a string left empty isn't sh
 
 ### Value and thresholds
 
-`value`, `gauge`, `meter`, `status`, `graph` and `list` rows show values:
+`value`, `gauge`, `meter` and `status` show a value with these keys; a `graph` takes `unit`,
+`format` and `empty` of them, a `list` row `value`, `unit`, `format`, `map` and `empty` (below):
 
 | key | type | |
 |---|---|---|
@@ -970,7 +971,7 @@ the clock on a computer without a CPU temperature); a string left empty isn't sh
 | `graph` | lines over time, the newest values above them | `values` (list of addresses), `labels` (one per value), `colors` (one per value), `range` (seconds, at most `history_minutes`; all of it by default), `height` (`small`, `medium`, `large`), `min`, `max` (a fixed scale, a number or an address; it grows to fit otherwise), `floor` (the least the scale goes down to), `empty` (shown while the first value is missing), `ranges` (bool, `true` by default: a `medium` or `large` graph offers the [long history](#the-long-history), 1 hour to all of it, beside its own `range`; a `small` one never does) |
 | `timeline` | when a source was on line, on battery, or nothing was known, as a bar | `source` (required: a `nut` source's id, or `{item}` in a dashboard with `for_each = "ups"`), `range` (seconds, 600–2 592 000; 86 400, a day, by default), `ranges` (bool, `true` by default, as a graph's), `legend` (`duration`, `percent` or `both`; `duration` by default: what the legend under the bar tells of each state over the range shown — how long it lasted, its share of the time something was known (on line and on battery; *No data* is told by its duration alone), or both: `On battery · 4% · 12 min`; an app before 0.8.1 tells durations) |
 | `list` | rows of a label and a value | `items`: list of `{ label, value, text, format, unit, map, empty, when }`: `value` an address, or `text` a string that holds values (each may `for_each`); a row with nothing to show is left out |
-| `bars` | one bar per item of a collection | `source`, `field`, `max` (number or address), `labels` (the field under each bar; none by default) |
+| `bars` | one bar per item of a collection | `source`, `field`, `max` (number or address), `labels` (the field under each bar; none by default), `unit` and `format` (in place of the field's own) |
 | `table` | rows from a [collection](#collections) | `source`, `columns`, `sort`, `sorts`, `search`, `limit`, `filter`, `hide_empty`, `row_open`, `row_actions`, `expand` (below) |
 | `button` | runs an action, or opens a dashboard | `action`, `params` (fixed values), `open` |
 | `toggle` | a switch | `value` (the state now), `action`, `param` (the parameter it sets), `on`, `off` (its values; `true`/`false` by default), `map` (the state read through it: `{ on = "outlet.1.load.on", off = "outlet.1.load.off" }` for a switch whose values are commands) |

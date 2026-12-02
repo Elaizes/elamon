@@ -28,8 +28,8 @@ history_minutes = 10
 # phones paired.
 # names = ["desk.example.net"]
 
-# The role a phone pairs with when `elamond pair` isn't given --role: glance, monitor, operate
-# or admin.
+# The role a phone pairs with when `elamond pair` isn't given --role: glance, monitor, operate,
+# admin or owner.
 default_role = "admin"
 # The profile each phone's own one (in elamond.d/phones.toml) uses when `elamond pair` isn't
 # given --profile.
