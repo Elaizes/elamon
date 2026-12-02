@@ -2172,16 +2172,20 @@ fn semantics(c: &Config) -> Found {
 				push(format!("{}[{i}]", join(&path, "dashboards")), format!("no dashboard \"{d}\"{}", did_you_mean(d, c.dashboards.keys().map(String::as_str))));
 			}
 		}
-		if let Some(h) = p.header.as_deref().filter(|h| !h.is_empty())
-			&& !c.dashboards.contains_key(h)
-		{
-			push(join(&path, "header"), format!("no dashboard \"{h}\"{}", did_you_mean(h, c.dashboards.keys().map(String::as_str))));
+		if let Some(h) = p.header.as_deref().filter(|h| !h.is_empty()) {
+			if !c.dashboards.contains_key(h) {
+				push(join(&path, "header"), format!("no dashboard \"{h}\"{}", did_you_mean(h, c.dashboards.keys().map(String::as_str))));
+			} else if let Some(each) = c.dashboards.get(h).and_then(|d| d.for_each.as_deref()) {
+				push(join(&path, "header"), format!("dashboard \"{h}\" is one for each of {each}, which a header can't be"));
+			}
 		}
 		for (key, d) in p.android.as_ref().map(AndroidDef::dashboards).into_iter().flatten() {
-			if let Some(d) = d.filter(|d| !d.is_empty())
-				&& c.dashboard_of(d).is_none()
-			{
-				push(join(&join(&path, "android"), key), format!("no dashboard \"{d}\"{}", did_you_mean(d, c.dashboards.keys().map(String::as_str))));
+			if let Some(d) = d.filter(|d| !d.is_empty()) {
+				if c.dashboard_of(d).is_none() {
+					push(join(&join(&path, "android"), key), format!("no dashboard \"{d}\"{}", did_you_mean(d, c.dashboards.keys().map(String::as_str))));
+				} else if let Some(m) = for_each_whole(c, d) {
+					push(join(&join(&path, "android"), key), m);
+				}
 			}
 		}
 	}
@@ -2205,6 +2209,13 @@ fn semantics(c: &Config) -> Found {
 	}
 	crate::events::def::check(c, &mut push);
 	out
+}
+
+/// Why `id` can't be shown as one dashboard: it names one made for each item of a collection,
+/// without saying which item (G137). A profile's tabs may, being one tab for each.
+fn for_each_whole(c: &Config, id: &str) -> Option<String> {
+	let each = c.dashboards.get(id)?.for_each.as_deref()?;
+	Some(format!("dashboard \"{id}\" is one for each of {each}: name one of them, as {id}.<key>"))
 }
 
 fn no_collection(name: &str) -> String {
@@ -2634,6 +2645,8 @@ fn check_widget_semantics(c: &Config, raw: &WidgetDef, path: &str, scope: Scope,
 		};
 		if !known {
 			push(join(path, "open"), format!("no dashboard \"{open}\"{}", did_you_mean(open, c.dashboards.keys().map(String::as_str))));
+		} else if let Some(m) = for_each_whole(c, open) {
+			push(join(path, "open"), m);
 		}
 	}
 	if let Some(action) = w.action.as_deref().filter(|a| !a.contains('{')) {
@@ -3351,6 +3364,27 @@ path = "sys/temp"
 		assert!(e.contains("old.toml:1: units: settings schema 1's units are gone"), "{e}");
 		assert!(e.contains("old.toml:2: links: settings schema 1's [[links]] is gone: give each a table of its own, [links.<id>]"), "{e}");
 		assert!(e.contains("actions: settings schema 1's [[actions]] is gone"), "{e}");
+	}
+
+	#[test]
+	fn a_dashboard_for_each_item_is_shown_one_item_at_a_time() {
+		// G137: as a header, the app's widget or a widget's `open`, the whole of one was taken and
+		// then showed nothing.
+		let text = "[dashboards.each]\ntitle = \"{item.label}\"\nfor_each = \"temps\"\n[[dashboards.each.widgets]]\ntype = \"value\"\nvalue = \"temp.{item}\"\n\
+			[profiles.default]\nheader = \"each\"\ndashboards = [\"t\", \"each\"]\n[profiles.default.android]\nwidget = \"each\"\n\
+			[dashboards.t]\ntitle = \"T\"\n[[dashboards.t.widgets]]\ntype = \"value\"\nvalue = \"cpu.usage\"\nopen = \"each\"\n";
+		let e = mistakes(&[("a.toml", text)]);
+		for want in [
+			"profiles.default.header: dashboard \"each\" is one for each of temps, which a header can't be",
+			"profiles.default.android.widget: dashboard \"each\" is one for each of temps: name one of them, as each.<key>",
+			"dashboards.t.widgets[0].open: dashboard \"each\" is one for each of temps",
+		] {
+			assert!(e.contains(want), "missing: {want}\nin:\n{e}");
+		}
+		// One item of it, and tabs for each: sound.
+		assert!(!e.contains("dashboards["), "{e}");
+		let one = text.replace("header = \"each\"\n", "").replace("widget = \"each\"", "widget = \"each.nvme_composite\"").replace("open = \"each\"", "open = \"each.nvme_composite\"");
+		assert!(read(&[("a.toml", &one)]).is_ok());
 	}
 
 	#[test]
