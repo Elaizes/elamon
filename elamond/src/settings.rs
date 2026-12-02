@@ -2154,12 +2154,12 @@ fn semantics(c: &Config) -> Found {
 		}
 		for (i, d) in p.dashboards.iter().flatten().enumerate() {
 			if c.dashboard_of(d).is_none() {
-				push(format!("{}[{i}]", join(&path, "dashboards")), format!("no dashboard \"{d}\"{}", did_you_mean(d, c.dashboards.keys().map(String::as_str))));
+				push(format!("{}[{i}]", join(&path, "dashboards")), no_dashboard(c, d));
 			}
 		}
 		if let Some(h) = p.header.as_deref().filter(|h| !h.is_empty()) {
 			if !c.dashboards.contains_key(h) {
-				push(join(&path, "header"), format!("no dashboard \"{h}\"{}", did_you_mean(h, c.dashboards.keys().map(String::as_str))));
+				push(join(&path, "header"), no_dashboard(c, h));
 			} else if let Some(each) = c.dashboards.get(h).and_then(|d| d.for_each.as_deref()) {
 				push(join(&path, "header"), format!("dashboard \"{h}\" is one for each of {each}, which a header can't be"));
 			}
@@ -2167,7 +2167,7 @@ fn semantics(c: &Config) -> Found {
 		for (key, d) in p.android.as_ref().map(AndroidDef::dashboards).into_iter().flatten() {
 			if let Some(d) = d.filter(|d| !d.is_empty()) {
 				if c.dashboard_of(d).is_none() {
-					push(join(&join(&path, "android"), key), format!("no dashboard \"{d}\"{}", did_you_mean(d, c.dashboards.keys().map(String::as_str))));
+					push(join(&join(&path, "android"), key), no_dashboard(c, d));
 				} else if let Some(m) = for_each_whole(c, d) {
 					push(join(&join(&path, "android"), key), m);
 				}
@@ -2205,6 +2205,26 @@ fn for_each_whole(c: &Config, id: &str) -> Option<String> {
 
 fn no_collection(name: &str) -> String {
 	format!("no collection \"{name}\"{}", did_you_mean(name, values::COLLECTIONS.iter().map(|c| c.name)))
+}
+
+fn no_dashboard(c: &Config, id: &str) -> String {
+	format!("no dashboard \"{id}\"{}", did_you_mean(id, c.dashboards.keys().map(String::as_str)))
+}
+
+/// What `{item}` is under `for_each` (`outer` without one); none, said at `path`, for a collection
+/// there is none of.
+fn each_scope<'a>(for_each: &Option<ForEach>, outer: Scope<'a>, path: &str, push: &mut impl FnMut(String, String)) -> Option<Scope<'a>> {
+	match for_each {
+		Some(ForEach::Collection(name)) => match values::collection_def(name) {
+			Some(d) => Some(Scope::Collection(d.name)),
+			None => {
+				push(join(path, "for_each"), no_collection(name));
+				None
+			}
+		},
+		Some(ForEach::List(_)) => Some(Scope::List),
+		None => Some(outer),
+	}
 }
 
 /// A source's id is the first part of its values' addresses: not one of the computer's, nor `item`.
@@ -2581,15 +2601,7 @@ fn check_widget_semantics(c: &Config, raw: &WidgetDef, path: &str, scope: Scope,
 		}
 	};
 	// What `{item}` is here.
-	let scope = match &w.for_each {
-		Some(ForEach::Collection(name)) if values::collection_def(name).is_none() => {
-			push(join(path, "for_each"), no_collection(name));
-			return;
-		}
-		Some(ForEach::Collection(name)) => Scope::Collection(values::collection_def(name).map_or("", |d| d.name)),
-		Some(ForEach::List(_)) => Scope::List,
-		None => scope,
-	};
+	let Some(scope) = each_scope(&w.for_each, scope, path, push) else { return };
 	let mut strings = Vec::new();
 	texts(&Value::Object(merged.clone()), path, &mut strings);
 	for (p, s) in &strings {
@@ -2629,7 +2641,7 @@ fn check_widget_semantics(c: &Config, raw: &WidgetDef, path: &str, scope: Scope,
 			c.dashboard_of(open).is_some()
 		};
 		if !known {
-			push(join(path, "open"), format!("no dashboard \"{open}\"{}", did_you_mean(open, c.dashboards.keys().map(String::as_str))));
+			push(join(path, "open"), no_dashboard(c, open));
 		} else if let Some(m) = for_each_whole(c, open) {
 			push(join(path, "open"), m);
 		}
@@ -2661,15 +2673,7 @@ fn check_widget_semantics(c: &Config, raw: &WidgetDef, path: &str, scope: Scope,
 		if item.value.is_some() == item.text.is_some() {
 			push(ipath.clone(), "give either value or text".into());
 		}
-		let iscope = match &item.for_each {
-			Some(ForEach::Collection(name)) if values::collection_def(name).is_none() => {
-				push(join(&ipath, "for_each"), no_collection(name));
-				continue;
-			}
-			Some(ForEach::Collection(name)) => Scope::Collection(values::collection_def(name).map_or("", |d| d.name)),
-			Some(ForEach::List(_)) => Scope::List,
-			None => scope,
-		};
+		let Some(iscope) = each_scope(&item.for_each, scope, &ipath, push) else { continue };
 		for (key, s) in [("label", &item.label), ("value", &item.value), ("text", &item.text), ("empty", &item.empty), ("when", &item.when)] {
 			if let Some(s) = s {
 				check_text(s, &join(&ipath, key), iscope, push);
@@ -2801,7 +2805,7 @@ fn check_source(c: &Config, source: &str, w: &Widget, kind: &str, path: &str, pu
 			(None, Some(open)) => {
 				let each = c.dashboards.get(open).map(|d| d.for_each.as_deref().and_then(values::collection_def).map(|d| d.name));
 				match each {
-					None => push(join(&rpath, "open"), format!("no dashboard \"{open}\"{}", did_you_mean(open, c.dashboards.keys().map(String::as_str)))),
+					None => push(join(&rpath, "open"), no_dashboard(c, open)),
 					Some(each) if each != Some(def.name) => {
 						push(join(&rpath, "open"), format!("dashboard \"{open}\" isn't made for_each = \"{source}\", as the table's rows are"))
 					}
