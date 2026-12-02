@@ -66,6 +66,18 @@ def until(page, cond, what, timeout_ms=WAIT_MS):
 		page.wait_for_timeout(100)
 
 
+def wheel_until(page, at, cond, what):
+	"""The wheel turned over `at` (x, y) a step at a time until `cond()`: a page still drawing may be
+	too short to scroll as far as wanted at the first turn (E29, E31)."""
+	page.mouse.move(*at)
+	deadline = time.monotonic() + WAIT_MS / 1000
+	while not cond():
+		if time.monotonic() > deadline:
+			raise Failure(f'timed out after {WAIT_MS} ms scrolling for {what}')
+		page.mouse.wheel(0, 400)
+		page.wait_for_timeout(100)
+
+
 # The page's own fetch: same origin, its cookie, `Elamon-Client` as api.js says it.
 FETCH = """async ([path, method, body]) => {
 	const { CLIENT } = await import('/web/js/api.js');
@@ -606,25 +618,36 @@ def test_shell(T):
 	page.go_back()
 	expect(page).to_have_url(re.compile(f'#/tab/{re.escape(tabs[0])}$'))
 
-	# The editor from the side bar, for the dashboard on screen; its tools stick under the bar.
+	# The editor from the side bar, for the dashboard on screen; its tools stick under the bar. Its
+	# first preview held back a while, as on a slow computer (E31): the canvas is drawn in full only
+	# once the preview is there, and the page is scrolled only then.
+	held = []
+
+	def held_preview(route):
+		if not held:
+			held.append(route)
+			time.sleep(2)
+		route.continue_()
+
+	page.route(re.compile(r'/api/v1/admin/preview$'), held_preview)
 	side.get_by_role('link', name='Edit this dashboard').click()
 	expect(page).to_have_url(re.compile(f'#/edit/{re.escape(tabs[0])}$'))
 	expect(page.get_by_role('heading', name=re.compile('^Edit: '))).to_be_visible()
 	expect(side.get_by_role('link', name='Edit this dashboard')).to_have_attribute('aria-current', 'page')
+	expect(page.locator('.ed-preview-note')).to_have_text(re.compile(r'^As the service would show it'))
+	check(held, 'the editor asked for no preview')
+	page.unroute(re.compile(r'/api/v1/admin/preview$'))
 	# The wheel over the page, not over the side bar (which scrolls itself where it is taller than the window).
-	page.mouse.move(900, 400)
-	page.mouse.wheel(0, 2000)
-	until(page, lambda: page.evaluate('scrollY') > 0, 'the editor scrolled')
-	until(page, lambda: page.evaluate("Math.abs(document.querySelector('.ed-tools').getBoundingClientRect().top - document.querySelector('.page-top').getBoundingClientRect().bottom) <= 1"), 'the editor\'s tools under the bar')
+	under = "Math.abs(document.querySelector('.ed-tools').getBoundingClientRect().top - document.querySelector('.page-top').getBoundingClientRect().bottom) <= 1"
+	wheel_until(page, (900, 400), lambda: page.evaluate('scrollY') > 0 and page.evaluate(under), 'the editor\'s tools under the bar')
 	check(page.evaluate("document.querySelector('.page-top').getBoundingClientRect().top") == 0, 'the bar left the top while the editor scrolled')
 	page.keyboard.press('Escape')
 	expect(page).to_have_url(re.compile(f'#/tab/{re.escape(tabs[0])}$'))
 
 	# The bar over the page stays while it scrolls.
 	page.set_viewport_size({'width': 1366, 'height': 480})
-	page.mouse.move(900, 300)
-	page.mouse.wheel(0, 1500)
-	until(page, lambda: page.evaluate('scrollY') > 0, 'the dashboard scrolled')
+	expect(page.get_by_role('meter', name='CPU')).to_have_attribute('aria-valuetext', re.compile(r'\d'))
+	wheel_until(page, (900, 300), lambda: page.evaluate('scrollY') > 0, 'the dashboard scrolled')
 	check(page.evaluate("document.querySelector('.page-top').getBoundingClientRect().top") == 0, 'the bar left the top while the page scrolled')
 	page.set_viewport_size(WIDE)
 
