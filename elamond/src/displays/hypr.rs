@@ -5,14 +5,13 @@
 //! `timeout::HYPRCTL`; a Lua string holds only an output's name that passed `fit_name`, and
 //! numbers the service read from Hyprland itself.
 
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::consts::{cadence, timeout};
+use crate::consts::timeout;
+use crate::control::Short;
 
 /// What `eval` answers when the Lua ran.
 const OK: &str = "ok";
@@ -219,39 +218,12 @@ impl Hyprctl {
 /// `program` with `args`, its output if it ended well within `limit`, else why not; killed with
 /// what it started once `limit` passes. The output has to fit in a pipe (64 KiB).
 pub fn run(program: &Path, args: &[&str], limit: Duration) -> Result<String, Failed> {
-	use std::os::unix::process::CommandExt;
-	let mut child = std::process::Command::new(program)
-		.args(args)
-		.env("LC_ALL", "C")
-		.stdin(Stdio::null())
-		.stdout(Stdio::piped())
-		.stderr(Stdio::piped())
-		.process_group(0)
-		.spawn()
-		.map_err(|_| Failed::Missing)?;
-	let deadline = Instant::now() + limit;
-	let status = loop {
-		match child.try_wait() {
-			Ok(Some(s)) => break s,
-			Ok(None) if Instant::now() < deadline => std::thread::sleep(cadence::COMMAND_POLL),
-			_ => {
-				drop(crate::control::Group(Some(child.id() as i32)));
-				let _ = child.wait();
-				return Err(Failed::TimedOut);
-			}
-		}
+	let (out, err) = match crate::control::run_short(program, args, limit, true) {
+		Short::Missing => return Err(Failed::Missing),
+		Short::TimedOut => return Err(Failed::TimedOut),
+		Short::Ended { ok: true, out, .. } => return Ok(out.unwrap_or_default()),
+		Short::Ended { out, err, .. } => (out.unwrap_or_default(), err.unwrap_or_default()),
 	};
-	let mut out = String::new();
-	if let Some(mut o) = child.stdout.take() {
-		let _ = o.read_to_string(&mut out);
-	}
-	if status.success() {
-		return Ok(out);
-	}
-	let mut err = String::new();
-	if let Some(mut e) = child.stderr.take() {
-		let _ = e.read_to_string(&mut err);
-	}
 	let said = if out.trim().is_empty() { err } else { out };
 	let first = said.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("failed");
 	Err(Failed::Said(first.chars().take(200).collect()))
@@ -302,7 +274,7 @@ mod tests {
 
 	#[test]
 	fn a_command_that_hangs_is_killed_in_time() {
-		let started = Instant::now();
+		let started = std::time::Instant::now();
 		assert_eq!(run(Path::new("sleep"), &["10"], Duration::from_millis(200)), Err(Failed::TimedOut));
 		assert!(started.elapsed() < Duration::from_secs(2));
 		assert_eq!(run(Path::new("/nonexistent/hyprctl"), &[], Duration::from_secs(1)), Err(Failed::Missing));

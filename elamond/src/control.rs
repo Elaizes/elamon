@@ -709,28 +709,46 @@ fn run(argv: &[&str]) -> Option<String> {
 }
 
 /// Runs a command that prints little and returns its output, or nothing if it failed, isn't there
-/// or took longer than `limit`; then it is killed with whatever it started. The output is read once
-/// the command has ended, so it has to fit in a pipe (64 KiB on Linux).
+/// or took longer than `limit`, as [run_short] runs it.
 pub fn run_within(argv: &[&str], limit: Duration) -> Option<String> {
+	match run_short(std::path::Path::new(argv[0]), &argv[1..], limit, false) {
+		Short::Ended { ok: true, out, .. } => out,
+		_ => None,
+	}
+}
+
+/// How a short command run by [run_short] went.
+pub enum Short {
+	/// It couldn't be started: it isn't there, or isn't a program.
+	Missing,
+	/// It was still running once its time was up, and was killed with what it started.
+	TimedOut,
+	/// It ended, well or not, with what it printed (none that isn't text); stderr only when asked for.
+	Ended { ok: bool, out: Option<String>, err: Option<String> },
+}
+
+/// Runs `program` with `args`: nothing on its stdin, in the C locale (pactl translates its
+/// answers), in a process group of its own, killed with whatever it started once `limit` passes.
+/// What it prints is read once it has ended, so it has to fit in a pipe (64 KiB on Linux); stderr
+/// only `with_err`. A bare name not on the service's PATH, which a unit may keep short (NixOS's
+/// user units), is looked for where programs live anyway.
+pub fn run_short(program: &std::path::Path, args: &[&str], limit: Duration, with_err: bool) -> Short {
 	use std::os::unix::process::CommandExt;
 	let spawn = |program: &std::path::Path| {
 		std::process::Command::new(program)
-			.args(&argv[1..])
-			// pactl translates its answers.
+			.args(args)
 			.env("LC_ALL", "C")
 			.stdin(Stdio::null())
 			.stdout(Stdio::piped())
-			.stderr(Stdio::null())
+			.stderr(if with_err { Stdio::piped() } else { Stdio::null() })
 			.process_group(0)
 			.spawn()
 	};
-	let mut child = match spawn(std::path::Path::new(argv[0])) {
-		Ok(c) => c,
-		// Not on the service's PATH, which a unit may keep short (NixOS's user units): where
-		// programs live anyway.
-		Err(e) if e.kind() == std::io::ErrorKind::NotFound && !argv[0].contains('/') => spawn(&locate(argv[0], &program_dirs())?).ok()?,
-		Err(_) => return None,
+	let started = match (spawn(program), program.to_str().filter(|p| !p.contains('/'))) {
+		(Err(e), Some(name)) if e.kind() == std::io::ErrorKind::NotFound => locate(name, &program_dirs()).map(|p| spawn(&p)),
+		(spawned, _) => Some(spawned),
 	};
+	let Some(Ok(mut child)) = started else { return Short::Missing };
 	let deadline = Instant::now() + limit;
 	let status = loop {
 		match child.try_wait() {
@@ -739,13 +757,18 @@ pub fn run_within(argv: &[&str], limit: Duration) -> Option<String> {
 			_ => {
 				drop(Group(Some(child.id() as i32)));
 				let _ = child.wait();
-				return None;
+				return Short::TimedOut;
 			}
 		}
 	};
-	let mut out = String::new();
-	child.stdout.take()?.read_to_string(&mut out).ok()?;
-	status.success().then_some(out)
+	Short::Ended { ok: status.success(), out: read_all(child.stdout.take()), err: read_all(child.stderr.take()) }
+}
+
+/// All of `r` as text; none when there is no `r` or it isn't text.
+fn read_all(r: Option<impl Read>) -> Option<String> {
+	let mut text = String::new();
+	r?.read_to_string(&mut text).ok()?;
+	Some(text)
 }
 
 /// Where programs live whether or not the service's PATH says so: the setuid wrappers and the
