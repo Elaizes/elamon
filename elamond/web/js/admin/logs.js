@@ -9,57 +9,43 @@ import { LIST_LIMIT } from '../consts.js';
 /** The source the monitors are asked for by (`elamond values displays`), where the computer has them. */
 const DISPLAYS = 'displays';
 
-/** @type {import('./index.js').Mount} */
-export function mountActivity(main, env) {
-	const T = S.admin.activity;
-	loadInto(main, env, () => env.call(`activity?limit=${LIST_LIMIT}`), (value, reload) => {
-		const entries = /** @type {any[]} */ (value?.entries || []);
-		main.append(
-			head(S.admin.nav.activity, button(S.admin.refresh, reload)),
-			h('p', { class: 'muted' }, fill(T.intro, entries.length)),
-			entries.length
-				? table(
-						[T.when, T.client, T.what, T.result, T.message],
-						entries.map((e) => [
-							h('span', { class: 'adm-nowrap' }, dateTimeMs(e.t)),
-							h('span', null, plain(e.phone), e.family ? h('span', { class: 'adm-sub mono' }, fill(T.family, plain(e.family))) : null),
-							h('span', { class: 'mono' }, plain(e.what)),
-							chip(plain(e.result), e.result === 'ok' ? 'good' : 'bad'),
-							plain(e.message),
-						]),
-						'adm-log',
-					)
-				: h('p', { class: 'note' }, T.none),
-		);
-	});
-	return () => {};
+/**
+ * A log's section: what `admin/<path>` keeps under `key`, its newest first, a row each.
+ * @param {'activity' | 'events'} path @param {string} key @param {{ intro: string, none: string }} T
+ * @param {string[]} columns @param {(entry: any) => import('../dom.js').Child[]} row
+ * @returns {import('./index.js').Mount}
+ */
+function logSection(path, key, T, columns, row) {
+	return (main, env) => {
+		loadInto(main, env, () => env.call(`${path}?limit=${LIST_LIMIT}`), (value, reload) => {
+			const entries = /** @type {any[]} */ (value?.[key] || []);
+			main.append(
+				head(S.admin.nav[path], button(S.admin.refresh, reload)),
+				h('p', { class: 'muted' }, fill(T.intro, entries.length)),
+				entries.length ? table(columns, entries.map(row), 'adm-log') : h('p', { class: 'note' }, T.none),
+			);
+		});
+		return () => {};
+	};
 }
 
-/** @type {import('./index.js').Mount} */
-export function mountEvents(main, env) {
-	const T = S.admin.events;
-	loadInto(main, env, () => env.call(`events?limit=${LIST_LIMIT}`), (value, reload) => {
-		const events = /** @type {any[]} */ (value?.events || []);
-		main.append(
-			head(S.admin.nav.events, button(S.admin.refresh, reload)),
-			h('p', { class: 'muted' }, fill(T.intro, events.length)),
-			events.length
-				? table(
-						[T.when, T.level, T.rule, T.phase, T.text],
-						events.map((e) => [
-							h('span', { class: 'adm-nowrap' }, dateTimeMs(e.t)),
-							chip(plain(e.level), `lv-${String(e.level)}`),
-							h('span', { class: 'mono' }, plain(e.rule), e.code && e.code !== e.rule ? h('span', { class: 'adm-sub' }, plain(e.code)) : null),
-							plain(e.phase),
-							h('span', null, e.title ? h('strong', null, plain(e.title), ' ') : null, plain(e.text)),
-						]),
-						'adm-log',
-					)
-				: h('p', { class: 'note' }, T.none),
-		);
-	});
-	return () => {};
-}
+const A = S.admin.activity;
+export const mountActivity = logSection('activity', 'entries', A, [A.when, A.client, A.what, A.result, A.message], (e) => [
+	h('span', { class: 'adm-nowrap' }, dateTimeMs(e.t)),
+	h('span', null, plain(e.phone), e.family ? h('span', { class: 'adm-sub mono' }, fill(A.family, plain(e.family))) : null),
+	h('span', { class: 'mono' }, plain(e.what)),
+	chip(plain(e.result), e.result === 'ok' ? 'good' : 'bad'),
+	plain(e.message),
+]);
+
+const E = S.admin.events;
+export const mountEvents = logSection('events', 'events', E, [E.when, E.level, E.rule, E.phase, E.text], (e) => [
+	h('span', { class: 'adm-nowrap' }, dateTimeMs(e.t)),
+	chip(plain(e.level), `lv-${String(e.level)}`),
+	h('span', { class: 'mono' }, plain(e.rule), e.code && e.code !== e.rule ? h('span', { class: 'adm-sub' }, plain(e.code)) : null),
+	plain(e.phase),
+	h('span', null, e.title ? h('strong', null, plain(e.title), ' ') : null, plain(e.text)),
+]);
 
 /** @type {import('./index.js').Mount} */
 export function mountSources(main, env, rest) {
