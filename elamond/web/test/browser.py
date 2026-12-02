@@ -799,9 +799,11 @@ def test_admin(T):
 	a = T.page()
 	a.goto(BASE + '/#/admin')
 	expect(a.get_by_role('heading', name='Overview')).to_be_visible()
-	expect(a.get_by_text('0.11.4', exact=True)).to_be_visible()
+	# The service's own version, whatever it is.
+	version = elamond('--version').split()[-1]
+	expect(a.get_by_text(version, exact=True)).to_be_visible()
 	values = kv(a)
-	check(values.get('Version') == '0.11.4', f'the overview says version {values.get("Version")}')
+	check(values.get('Version') == version, f'the overview says version {values.get("Version")}')
 	check(values.get('Certificate') == colon(T.hello['fingerprint']), f'the overview says the certificate {values.get("Certificate")}')
 	check(values.get('Name') == 'Test computer', f'the overview names {values.get("Name")}')
 	shot(a, '08-admin-overview')
