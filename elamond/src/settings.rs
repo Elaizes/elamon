@@ -1806,6 +1806,9 @@ pub fn hint(key: &str) -> &'static str {
 	}
 }
 
+/// What `[history] ranges` is for, in a line, for the JSON Schema: `hint` has a widget's `ranges`.
+const HISTORY_RANGES_HINT: &str = "The long ranges graphs and timelines offer, by name: 12h, 36h, 7d, 1y, all";
+
 /// What a value of `ty` is, to say what was expected.
 fn describe(ty: &Ty) -> String {
 	match ty {
@@ -1938,13 +1941,12 @@ fn check_top(v: &Value, partial: bool, out: &mut Found) {
 			}
 		}
 	}
-	// The long ranges as a list: no more than there may be, none as long as another.
+	// The long ranges as a list: no more than there may be, none as long as another. What isn't a
+	// string in it is told with the rest of the settings' shape, and its names are checked all the same.
 	if let Some(Value::Array(a)) = top.get("history").and_then(|h| h.get("ranges")) {
-		let names: Vec<&str> = a.iter().map(|v| v.as_str().unwrap_or_default()).collect();
-		if a.iter().all(Value::is_string) {
-			for (i, message) in crate::history::range::mistakes(&names) {
-				out.push((i.map_or("history.ranges".into(), |i| format!("history.ranges[{i}]")), message));
-			}
+		let (at, names): (Vec<usize>, Vec<&str>) = a.iter().enumerate().filter_map(|(i, v)| Some((i, v.as_str()?))).unzip();
+		for (i, message) in crate::history::range::mistakes(&names) {
+			out.push((i.map_or("history.ranges".into(), |i| format!("history.ranges[{}]", at[i])), message));
 		}
 	}
 	check(&Value::Object(top), &Ty::Rec("settings"), "", partial, out);
@@ -2923,6 +2925,8 @@ pub fn json_schema() -> Value {
 	for name in RECORDS.iter().filter(|n| **n != "settings") {
 		defs.insert(name.to_string(), object_schema(&record(name)));
 	}
+	// A hint goes by a key's name, and `ranges` is a widget's switch too: the list's own words here.
+	defs["history"]["properties"]["ranges"]["description"] = HISTORY_RANGES_HINT.into();
 	let mut widget = object_schema(&widget_keys(None));
 	let per_type: Vec<Value> = WIDGET_TYPES
 		.iter()
@@ -3050,6 +3054,11 @@ mod tests {
 		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = \"12h\"\n")]), "a.toml:2: history.ranges: should be a list of ranges, not \"12h\"");
 		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = true\n")]), "a.toml:2: history.ranges: should be a list of ranges, not true");
 		assert_eq!(mistakes(&[("a.toml", "[history]\nranges = [\"12h\", 24]\n")]), format!("a.toml:2: history.ranges[1]: should be a range: {what}, not 24"));
+		// What isn't a string doesn't hide what is wrong with the names beside it, each by its own place.
+		assert_eq!(
+			mistakes(&[("a.toml", "[history]\nranges = [\"12h\", 24, \"12h\", \"90m\"]\n")]),
+			format!("a.toml:2: history.ranges[2]: \"12h\" is here twice\na.toml:2: history.ranges[3]: \"90m\" isn't a range: {what}\na.toml:2: history.ranges[1]: should be a range: {what}, not 24")
+		);
 		let e = mistakes(&[("a.toml", "[history]\nrange = [\"12h\"]\n")]);
 		assert!(e.contains("no key \"range\" here; did you mean ranges?"), "{e}");
 		// A widget's own `ranges` stays a switch.
@@ -3777,6 +3786,11 @@ label = "{item.nmae}"
 		}
 		assert!(valid(&schema, &as_json("[[dashboards.a.widgets]]\ntype = \"graph\"\nlabels = [\"a\"]\nicon = \"{item.icon}\"\n"), &schema));
 		assert!(valid(&schema, &as_json("[history]\nkeep = 90\nranges = [\"1h\", \"12h\", \"36h\", \"2y\", \"all\"]\n"), &schema));
+		// The list of names and a widget's switch of the same name are each described as what they are.
+		let said = |at: &str| schema.pointer(at).and_then(Value::as_str).unwrap_or_default().to_string();
+		assert_eq!(said("/$defs/history/properties/ranges/description"), HISTORY_RANGES_HINT);
+		assert_eq!(said("/$defs/widget/properties/ranges/description"), hint("ranges"));
+		assert_eq!(schema.pointer("/$defs/history/properties/ranges/type"), Some(&Value::from("array")));
 	}
 
 	/// docs/config.md names everything the settings take, so the reference can't fall behind them.
