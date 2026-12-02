@@ -209,9 +209,9 @@
 								then each user's ~/.config/elamon/elamond.d/*.toml,
 								phones.toml among them, where each phone paired has a profile of its own. `elamond check` reads it as it is
 								built, so a mistake fails the build with its line. A change restarts the services. It
-								lands in the Nix store, which every user can read: keep secrets (a link's URL with a
-								password in it, a token among an action's arguments) out of it, in a drop-in only its
-								user can read (chmod 600).
+								lands in the Nix store, which every user can read: keep secrets out of it, in a file
+								only its user can read (chmod 600) that a key names (`password_file`, `token_file`),
+								or in the script an action runs; not in a drop-in, which `elamond backup` takes as it is.
 							'';
 						};
 						ddcutil = ddcutilOption lib;
@@ -396,8 +396,9 @@
 								which adds to it as phones.toml does (each phone paired has a profile of its own
 								there). A change restarts the service. `elamond check` reads it as it is built, so a
 								mistake fails `home-manager switch` with its line. It lands in the Nix store, which
-								every user can read: keep secrets (a link's URL with a password in it, a token among
-								an action's arguments) in a drop-in only you can read (chmod 600).
+								every user can read: keep secrets out of it, in a file only you can read (chmod 600)
+								that a key names (`password_file`, `token_file`), or in the script an action runs; not
+								in a drop-in, which `elamond backup` takes as it is.
 							'';
 						};
 						defaults = defaultsOption lib toml;

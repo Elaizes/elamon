@@ -1970,10 +1970,11 @@ it read before, but control is off until they read again, so a half-finished edi
 phones acting on old permissions. `elamond control status` shows the mistake, `elamond check` all
 of them. At start, settings with a mistake stop the service.
 
-**Secrets.** A secret in the settings, such as a link's URL with a password in it or a token among
-an action's arguments, belongs in a file only you can read: `chmod 600` it. Never put one in
-`services.elamond.settings`, which goes into the Nix store where every user can read it. Use a
-drop-in instead.
+**Secrets.** A secret belongs in a file only you can read (`chmod 600`), which the settings name:
+a UPS's `password_file`, a web service's `token_file`. One the settings have no such key for (a
+link's URL with a password in it, a token among an action's arguments) goes in the script the
+action runs, not in the settings. Never put one in `services.elamond.settings`, which goes into the
+Nix store where every user can read it; nor in a drop-in, which `elamond backup` takes as it is.
 
 ### Where the state lives
 
@@ -2405,8 +2406,9 @@ elamond backup ~/elamond.backup
 
 - It writes one file that only you can read (`0600`). It isn't encrypted: whoever reads it can pose
   as this computer to its phones. Keep it out of shared and cloud folders.
-- The backup also carries the settings, `elamond.toml` and the drop-ins in `elamond.d`. A restore
-  puts them back only when asked.
+- The backup also carries the settings, `elamond.toml` and the drop-ins in `elamond.d`, as they
+  are: a secret written in one goes with it. A file a key like `password_file` names doesn't. A
+  restore puts the settings back only when asked.
 - It leaves out the charts' long history (`history/` in the same folder): it is large, and only
   the long ranges of the charts need it. Copy the folder to keep it.
 - It asks nothing, so a script or a timer runs it as it is. `--plain`, which elamond 0.6.1 wanted
