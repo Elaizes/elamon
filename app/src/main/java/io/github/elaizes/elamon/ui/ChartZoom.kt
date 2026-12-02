@@ -92,8 +92,8 @@ private class Pinch(val fingers: List<PointerId>, val window: Zoom, val x: Float
  * Initial pass, before the chart's own handlers and the list's, and what is the zoom's alone is
  * consumed there, so that neither reads nor scrolls with it: every change from when two fingers are
  * down until all are up again. A first tap is left alone, so a press still reads at once; of the
- * second only the down and the up, so it reads nothing, and once it moves (a scroll begun right
- * after a tap) it is no double tap and is left alone too.
+ * second only the down and the up, so it reads nothing, however long it rests; once it moves (a
+ * scroll begun right after a tap) it is no double tap and is left alone too.
  */
 fun Modifier.zoomGestures(zoom: ChartZoom, inset: Dp, doubleTapSlop: Float): Modifier = pointerInput(zoom, inset, doubleTapSlop) {
 	// The last single tap's end, for a double tap: where and when.
@@ -132,7 +132,9 @@ fun Modifier.zoomGestures(zoom: ChartZoom, inset: Dp, doubleTapSlop: Float): Mod
 				event.changes.forEach { it.consume() }
 			} else if (tap) {
 				val moved = (last.position - down.position).getDistance() > viewConfiguration.touchSlop
-				tap = !moved && last.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis
+				// A first tap is short, or it was a press to read a value. The second may rest as long as it
+				// likes: it reads nothing either way, and a slow hand still means the zoom.
+				tap = !moved && (second || last.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis)
 				// The second tap's up: twice closer around where it fell.
 				if (tap && second && pressed.isEmpty()) {
 					val x = share(down.position.x)
