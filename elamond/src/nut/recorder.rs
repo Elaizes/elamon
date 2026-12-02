@@ -23,9 +23,14 @@ use crate::settings::NutSource;
 
 /// Writes `line` in the journal, of the source `id`.
 pub fn say(id: &str, line: String) {
-	eprintln!("nut {id}: {line}");
+	journal(format!("nut {id}: {line}"));
+}
+
+/// Writes `line` in the journal.
+pub fn journal(line: String) {
+	eprintln!("{line}");
 	#[cfg(test)]
-	tests::SAID.lock().unwrap_or_else(|p| p.into_inner()).push((id.to_string(), line));
+	tests::JOURNAL.lock().unwrap_or_else(|p| p.into_inner()).push(line);
 }
 
 /// What a source's start took from its recorder: its journal's label, and the last hour of it.
@@ -278,12 +283,13 @@ pub mod tests {
 
 	use super::*;
 
-	/// What `say` wrote, by source.
-	pub static SAID: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+	/// What `journal` wrote.
+	pub static JOURNAL: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 	/// What `say` wrote of the source `id`.
 	pub fn said(id: &str) -> Vec<String> {
-		SAID.lock().unwrap_or_else(|p| p.into_inner()).iter().filter(|(i, _)| i == id).map(|(_, l)| l.clone()).collect()
+		let prefix = format!("nut {id}: ");
+		JOURNAL.lock().unwrap_or_else(|p| p.into_inner()).iter().filter_map(|l| l.strip_prefix(&prefix)).map(str::to_string).collect()
 	}
 
 	/// A recorder serving journal files over TCP on 127.0.0.1, as `upst record` does: `VER`, `LIST`,

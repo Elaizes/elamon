@@ -2543,8 +2543,7 @@ dashboards = ["overview", "control"]
 		let mut seen = said.into_inner().unwrap();
 		seen.extend(hub.activity.newest(usize::MAX).iter().map(|e| format!("{e:?}")));
 		seen.push(std::fs::read_to_string(hub.dir.join(crate::activity::FILE)).unwrap_or_default());
-		seen.extend(crate::nut::actions::tests::JOURNAL.lock().unwrap().iter().cloned());
-		seen.extend(crate::nut::recorder::tests::said("rack"));
+		seen.extend(crate::nut::recorder::tests::JOURNAL.lock().unwrap().iter().cloned());
 		seen.extend(crate::settings::warnings(&config));
 		seen.push(crate::nut::cli::values(&config, "rack").unwrap());
 		for name in [crate::identity::ID_FILE, crate::identity::CERT_FILE, crate::identity::KEY_FILE] {

@@ -249,7 +249,7 @@ pub fn creds(id: &str, src: &NutSource) -> Result<Creds, String> {
 	};
 	let fail = |what: &str, why: Option<std::io::Error>| {
 		let why = why.map(|e| format!(" ({e})")).unwrap_or_default();
-		journal(format!("nut {id}: password_file {} {what}{why}: nothing run", path.display()));
+		super::recorder::say(id, format!("password_file {} {what}{why}: nothing run", path.display()));
 		format!("password_file {what}")
 	};
 	let mut file = match std::fs::File::open(path) {
@@ -303,33 +303,21 @@ pub async fn run(rt: &Runtime, who: &str, id: &str, src: &NutSource, params: &BT
 		Action::Set { var, value } => format!("{var} {value}"),
 	};
 	let creds = creds(source, src)?;
-	journal(format!("control: {who} asked {source} for {what}"));
+	super::recorder::journal(format!("control: {who} asked {source} for {what}"));
 	let result = match rt.act(source, action, creds).await {
 		Ok(answer) => outcome(answer),
 		Err(why) => Err(why.to_string()),
 	};
 	match &result {
-		Ok(()) => journal(format!("nut {source}: {what}: done")),
-		Err(e) => journal(format!("nut {source}: {what} failed: {e}")),
+		Ok(()) => super::recorder::say(source, format!("{what}: done")),
+		Err(e) => super::recorder::say(source, format!("{what} failed: {e}")),
 	}
 	result
 }
 
-/// Writes `line` in the journal.
-fn journal(line: String) {
-	eprintln!("{line}");
-	#[cfg(test)]
-	tests::JOURNAL.lock().unwrap_or_else(|p| p.into_inner()).push(line);
-}
-
 #[cfg(test)]
 pub mod tests {
-	use std::sync::Mutex;
-
 	use super::*;
-
-	/// What `journal` wrote.
-	pub static JOURNAL: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 	fn src(text: &str) -> NutSource {
 		let config = crate::settings::read_sources(&[crate::settings::Source::new("a.toml", text)]).unwrap();
