@@ -62,7 +62,8 @@ fun PairScreen(target: PairTarget, owner: ViewModelStoreOwner, onBack: () -> Uni
 		factory = PairViewModel.Factory(ctx.applicationContext as Application, target),
 	)
 	val state by vm.state.collectAsStateWithLifecycle()
-	var code by rememberSaveable { mutableStateOf(target.code.orEmpty()) }
+	// Kept through a rotation, not through the process gone: the code is the pairing's secret (A157).
+	var code by vm.code
 
 	val paired by rememberUpdatedState(onPaired)
 	state.paired?.let { machine -> LaunchedEffect(machine) { paired(machine) } }
@@ -113,15 +114,18 @@ private fun Ready(target: PairTarget, s: PairStep.Ready, state: PairState, code:
 	// person first checks that the certificate is their computer's.
 	val fromLink = target.fingerprint != null && target.code != null
 	val byCode = target.fingerprint == null
-	// Asked again for another certificate (the computer found anew after a retry).
-	var digitsMatch by rememberSaveable(s.fingerprint) { mutableStateOf(false) }
+	// The certificate whose digits were checked: asked again for another (the computer found anew
+	// after a retry, or after the process was gone), which rememberSaveable's key alone doesn't
+	// do for a value it brings back (A157).
+	var matched by rememberSaveable { mutableStateOf<String?>(null) }
+	val digitsMatch = matched != null && matched == s.fingerprint
 	val codeOpen = !byCode || digitsMatch
 	if (!fromLink) {
 		if (byCode) {
 			Text(stringResource(R.string.pair_compare), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
 			Fingerprint(s.fingerprint)
 			if (!digitsMatch) {
-				FilledTonalButton(onClick = { digitsMatch = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pair_digits_match)) }
+				FilledTonalButton(onClick = { matched = s.fingerprint }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pair_digits_match)) }
 			}
 		}
 		OutlinedTextField(

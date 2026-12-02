@@ -1,5 +1,6 @@
 package io.github.elaizes.elamon
 
+import androidx.compose.runtime.mutableStateOf
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -64,6 +65,9 @@ class PairViewModel(app: Application, private val target: PairTarget) : AndroidV
 	val state: StateFlow<PairState> = _state.asStateFlow()
 
 	private var probe: Job? = null
+
+	/** The code typed so far: kept through a rotation, never saved (the process gone, it is asked again). */
+	val code = mutableStateOf(target.code.orEmpty())
 
 	init {
 		connect()
