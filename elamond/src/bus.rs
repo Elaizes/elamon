@@ -622,25 +622,41 @@ mod tests {
 	#[tokio::test]
 	async fn a_frozen_player_holds_up_neither_the_others_nor_the_reading() {
 		// G164: on a session bus of the test's own, if there is a dbus-daemon to make one.
-		struct Daemon(std::process::Child);
+		struct Daemon(std::process::Child, std::path::PathBuf);
 		impl Drop for Daemon {
 			fn drop(&mut self) {
 				let _ = self.0.kill();
 				let _ = self.0.wait();
+				let _ = std::fs::remove_dir_all(&self.1);
 			}
 		}
+		// A bus of its own, as the build's sandbox has no /etc/dbus-1/session.conf for --session.
+		let dir = std::env::temp_dir().join(format!("elamond-bus-{}", data_encoding::HEXLOWER.encode(&crate::store::random_bytes::<6>())));
+		std::fs::create_dir_all(&dir).unwrap();
+		let conf = dir.join("bus.conf");
+		std::fs::write(
+			&conf,
+			format!(
+				"<busconfig><type>session</type><listen>unix:path={}</listen><auth>EXTERNAL</auth><policy context=\"default\"><allow send_destination=\"*\" eavesdrop=\"true\"/><allow eavesdrop=\"true\"/><allow own=\"*\"/></policy></busconfig>",
+				dir.join("bus").display()
+			),
+		)
+		.unwrap();
 		let Ok(mut daemon) = std::process::Command::new("dbus-daemon")
-			.args(["--session", "--nofork", "--print-address=1"])
+			.arg(format!("--config-file={}", conf.display()))
+			.args(["--nofork", "--print-address=1"])
 			.stdout(std::process::Stdio::piped())
 			.stderr(std::process::Stdio::null())
 			.spawn()
-			.map(Daemon)
+			.map(|c| Daemon(c, dir.clone()))
 		else {
+			let _ = std::fs::remove_dir_all(&dir);
 			eprintln!("no dbus-daemon here: the players' test is skipped");
 			return;
 		};
 		let mut address = String::new();
 		std::io::BufRead::read_line(&mut std::io::BufReader::new(daemon.0.stdout.take().unwrap()), &mut address).unwrap();
+		assert!(!address.trim().is_empty(), "dbus-daemon gave no address");
 		let on_it = || zbus::connection::Builder::address(address.trim()).unwrap();
 		let path = "/org/mpris/MediaPlayer2";
 		let _good = on_it().name("org.mpris.MediaPlayer2.good").unwrap().serve_at(path, Answers).unwrap().build().await.unwrap();
