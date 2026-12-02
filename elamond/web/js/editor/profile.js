@@ -50,7 +50,8 @@ export function profileCard(pc) {
 			return;
 		}
 		const p = pc.draft(pid).value;
-		const m = pc.mistakes();
+		const m = shown.all;
+		refresh();
 
 		// Whose.
 		const whose = h('select', { id: 'ed-p-whose' });
@@ -79,9 +80,7 @@ export function profileCard(pc) {
 		if (desc.android_keys.length) {
 			// The app's part: a table of its own, made in the draft once one of its keys is set.
 			const android = p[ANDROID] && typeof p[ANDROID] === 'object' && !Array.isArray(p[ANDROID]) ? p[ANDROID] : {};
-			/** @type {Map<string, string[]>} */
-			const androidMistakes = new Map();
-			for (const [k, list] of m) if (k.startsWith(`${ANDROID}.`)) androidMistakes.set(k.slice(ANDROID.length + 1), list);
+			const androidMistakes = shown.android;
 			/** @type {import('./form.js').FormCtx} */
 			const afc = {
 				desc: fc.desc,
@@ -101,6 +100,20 @@ export function profileCard(pc) {
 			body.append(h('div', { class: 'ed-row-buttons' }, h('button', { type: 'button', onclick: () => pc.revert(pid) }, S.editor.revertProfile)));
 		}
 	};
+	/**
+	 * The mistakes the fields are drawn with, the profile's and its app part's: filled anew in place
+	 * as the service answers, so a field drawn again (Take out) shows what it says now (G195).
+	 */
+	const shown = { all: /** @type {Map<string, string[]>} */ (new Map()), android: /** @type {Map<string, string[]>} */ (new Map()) };
+	const refresh = () => {
+		const m = new Map(pc.mistakes());
+		shown.all.clear();
+		shown.android.clear();
+		for (const [k, list] of m) {
+			shown.all.set(k, list);
+			if (k.startsWith(`${ANDROID}.`)) shown.android.set(k.slice(ANDROID.length + 1), list);
+		}
+	};
 	const renderSummary = () => {
 		const pid = pc.current();
 		const dot = summary.querySelector('.ed-dirty');
@@ -113,6 +126,7 @@ export function profileCard(pc) {
 	 * where they are while the preview answers (G152).
 	 */
 	const mark = () => {
+		refresh();
 		const m = pc.mistakes();
 		for (const f of body.querySelectorAll('.ed-field[data-key]')) {
 			const field = /** @type {HTMLElement} */ (f);
