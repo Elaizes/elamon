@@ -496,7 +496,9 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 				return
 			}
 			if (workingHost == null) {
-				_state.update { it.copy(conn = if (it.data.isEmpty() && it.conn != Conn.Live) Conn.Connecting else Conn.Reconnecting) }
+				// What can't be read stays said while it is asked again, not flickering to Reconnecting
+				// every round (A162).
+				_state.update { if (it.conn == Conn.Unreadable) it else it.copy(conn = if (it.data.isEmpty() && it.conn != Conn.Live) Conn.Connecting else Conn.Reconnecting) }
 				lookedAt = NetworkChanges.count.value
 				val reached = try {
 					reachPaired(machine)
