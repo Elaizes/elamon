@@ -316,14 +316,20 @@ export class Stream {
 		const id = this.id;
 		const run = this.run;
 		this.telling = true;
+		// Given up with the stream, or after the stream's own silence: a change stuck on a dead
+		// connection would hold every later one behind it (G173).
+		const signals = [AbortSignal.timeout(SILENCE_MS)];
+		if (this.ctrl) signals.push(this.ctrl.signal);
 		try {
-			await api(`/api/v1/stream/${encodeURIComponent(id)}`, { body });
+			await api(`/api/v1/stream/${encodeURIComponent(id)}`, { body, signal: AbortSignal.any(signals) });
 			if (run === this.run) this.sent = applied(this.sent, body);
 			this.refusals = 0;
 		} catch (e) {
 			// A change to a stream that has since been opened again says nothing of the new one,
-			// which is told below what is wanted, as it asked meanwhile.
-			if (run === this.run) this.notTold(e, body);
+			// which is told below what is wanted, as it asked meanwhile. One that took too long:
+			// the stream is opened again, with what is wanted.
+			if (run === this.run && e instanceof DOMException && e.name === 'TimeoutError') this.connect();
+			else if (run === this.run) this.notTold(e, body);
 		} finally {
 			this.telling = false;
 		}
