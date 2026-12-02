@@ -14,6 +14,9 @@ import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -444,19 +447,25 @@ val WIDGET_TYPES = listOf(
 
 /**
  * Runs [probe] on all of [hosts] at once and returns the first answer that isn't null, or null when
- * none gives one. The slower probes are cancelled and waited for, so a probe has to end as soon as it
- * is cancelled (hello() closes its connection) for a dead address not to hold this up until it times out.
+ * none gives one. The slower probes are cancelled, and not waited for: a name being looked up in DNS
+ * can't be stopped, and one that doesn't resolve (a LAN without the internet) would hold up the
+ * address that answered for seconds (A143). They run in a scope of their own for that, cancelled
+ * when this ends however it ends.
  */
-internal suspend fun <T : Any> firstAnswer(hosts: List<String>, probe: suspend (String) -> T?): T? = coroutineScope {
-	val pending = hosts.map { h -> async { probe(h) } }.toMutableList()
-	var result: T? = null
-	while (pending.isNotEmpty() && result == null) {
-		val (done, value) = select {
-			pending.forEach { d -> d.onAwait { d to it } }
+internal suspend fun <T : Any> firstAnswer(hosts: List<String>, probe: suspend (String) -> T?): T? {
+	val probes = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+	try {
+		val pending = hosts.map { h -> probes.async { probe(h) } }.toMutableList()
+		var result: T? = null
+		while (pending.isNotEmpty() && result == null) {
+			val (done, value) = select {
+				pending.forEach { d -> d.onAwait { d to it } }
+			}
+			pending.remove(done)
+			result = value
 		}
-		pending.remove(done)
-		result = value
+		return result
+	} finally {
+		probes.cancel()
 	}
-	pending.forEach { it.cancel() }
-	result
 }

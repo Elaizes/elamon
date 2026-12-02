@@ -18,6 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 /** Requests to an address that takes the connection and then says nothing, given up on. */
@@ -79,6 +80,26 @@ class ElamondCancelTest {
 			assertTrue(waited < Limits.HELLO_TIMEOUT_MS / 2, "waited $waited ms for an address already given up on")
 		}
 		scope.cancel()
+	}
+
+	@Test
+	fun theFirstAnswerDoesNotWaitForAProbeThatCantBeStopped() = runBlocking {
+		// A143: a name looked up in DNS doesn't stop when cancelled; the answer is there all the same.
+		val released = java.util.concurrent.CountDownLatch(1)
+		val started = System.nanoTime()
+		val result = withTimeout(10_000) {
+			firstAnswer(listOf("lookup", "quick")) { h ->
+				if (h == "lookup") {
+					// Blocking, deaf to cancellation, as InetAddress.getAllByName is.
+					withContext(Dispatchers.IO) { released.await(5, TimeUnit.SECONDS) }
+					null
+				} else "quick"
+			}
+		}
+		assertEquals("quick", result)
+		val waited = millisSince(started)
+		assertTrue(waited < 2_000, "waited $waited ms for a probe that couldn't be stopped")
+		released.countDown()
 	}
 
 	@Test
