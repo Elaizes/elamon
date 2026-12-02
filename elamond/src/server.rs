@@ -165,7 +165,7 @@ pub struct Hub {
 	/// Set after an action, so the next tick re-reads what it may have changed.
 	pub refresh: AtomicBool,
 	clients: RwLock<ClientCache>,
-	pair_lock: tokio::sync::Mutex<()>,
+	pair_lock: Arc<tokio::sync::Mutex<()>>,
 	/// The data directory: the paired phones, the activity log and `elamond control off`'s file.
 	pub dir: PathBuf,
 	/// Where the settings are, phones.toml among them, which pairing writes to.
@@ -290,7 +290,7 @@ impl Hub {
 			bus: crate::bus::Bus::new(),
 			refresh: AtomicBool::new(false),
 			clients: RwLock::new(ClientCache { stamp: None, clients: Vec::new() }),
-			pair_lock: tokio::sync::Mutex::new(()),
+			pair_lock: Arc::new(tokio::sync::Mutex::new(())),
 			control_off: AtomicBool::new(store::control_held_off(&dir)),
 			settings_broken: Mutex::new(None),
 			activity: Activity::load(&dir),
@@ -1120,7 +1120,7 @@ async fn pair(
 	let judged = if store::load_pairing(&hub.dir).is_none() {
 		Judged::Nothing
 	} else {
-		let guard = hub.pair_lock.lock().await;
+		let guard = hub.pair_lock.clone().lock_owned().await;
 		let judged = judge(&hub.dir, &hub.place, &code, &name, req.previous.as_ref(), ip);
 		if matches!(judged, Judged::Right { ask: None, .. }) {
 			lock = Some(guard);
@@ -1156,7 +1156,8 @@ async fn pair(
 	// The phone is added before the code is withdrawn: `elamond pair` takes a code gone with
 	// no new phone for one used up by wrong attempts. Its table in phones.toml is made under the
 	// same lock, and the entry it replaces goes in the same write.
-	// The code goes in the same task, so it goes even if this request is gone by then (G140).
+	// The code goes in the same task, so it goes even if this request is gone by then (G140); the
+	// lock goes with them, held until the code is gone however this request ends (G190).
 	let (dir, place, device, spent) = (hub.dir.clone(), hub.place.clone(), name.clone(), code.clone());
 	let previous = req.previous.filter(|_| same).map(|p| (p.client_id, p.token));
 	let added = tokio::task::spawn_blocking(move || {
@@ -1167,11 +1168,11 @@ async fn pair(
 			given
 		});
 		store::clear_pairing_code(&dir, &spent);
+		drop(lock);
 		added.map(|a| (a, notes))
 	})
 	.await
 	.unwrap_or_else(|e| Err(store::NotAdded::Io(std::io::Error::other(e))));
-	drop(lock);
 	match added {
 		Ok((store::Added { client, token, replaced }, notes)) => {
 			hub.reload_off_thread().await;
