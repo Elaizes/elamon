@@ -447,8 +447,9 @@
 						firewallInterfaces = [ "eth1" "wg0" ];
 						users = [ "alice" ];
 						# A dashboard, an action with a parameter and a profile, in Nix, beside the defaults
-						# the module adds.
+						# the module adds; and the long ranges its graphs offer.
 						settings = {
+							history.ranges = [ "1h" "12h" "24h" "36h" "48h" "7d" "30d" "1y" "all" ];
 							actions.greet = {
 								name = "Greet";
 								command = [ "${pkgs.coreutils}/bin/echo" "hello" "{who}" ];
@@ -462,6 +463,7 @@
 									{ type = "value"; value = "cpu.usage"; label = "CPU"; }
 									{ type = "select"; action = "greet"; param = "who"; label = "Greet"; }
 									{ type = "table"; source = "links"; label = "Links"; columns = [ { field = "name"; } { field = "url"; } ]; }
+									{ type = "graph"; id = "load"; values = [ "cpu.usage" ]; label = "Load"; }
 								];
 							};
 							profiles.vm = { name = "VM"; dashboards = [ "vm" "overview" ]; };

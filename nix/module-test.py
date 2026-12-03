@@ -73,7 +73,7 @@ with subtest("a phone pairs with a profile of its own that uses the one in Nix, 
 	assert {"vm", "overview", "header", "cpu", "memory"} <= ids, ids
 	vm = next(d for d in doc["dashboards"] if d["id"] == "vm")
 	kinds = {w["id"]: w["type"] for w in vm["widgets"]}
-	assert kinds == {"vm/0": "value", "vm/1": "select", "vm/2": "table"}, kinds
+	assert kinds == {"vm/0": "value", "vm/1": "select", "vm/2": "table", "vm/load": "graph"}, kinds
 	greet = next(a for a in doc["actions"] if a["id"] == "greet")
 	assert greet["kind"] == "actions" and greet["params"][0]["id"] == "who", greet
 	assert [c["value"] for c in greet["params"][0]["choices"]] == ["world", "nix"], greet
@@ -93,6 +93,25 @@ with subtest("the stream sends open, then the dashboard on screen"):
 	assert data and data[0]["dashboard"] == "vm" and "history" in data[0], lines
 	assert isinstance(data[0]["widgets"]["vm/0"]["v"], (int, float)), data[0]
 	assert data[0]["widgets"]["vm/1"]["enabled"] is False, data[0]
+
+with subtest("the long ranges are those the module's settings name; the history answers a range by its name, and elamond check names one that is none"):
+	named = ["1h", "12h", "24h", "36h", "48h", "7d", "30d", "1y", "all"]
+	load = next(w for w in vm["widgets"] if w["id"] == "vm/load")
+	assert load["ranges"] == named, load
+	# A standard dashboard's graph offers the same: the list is the service's, not a widget's.
+	assert {tuple(w["ranges"]) for d in doc["dashboards"] for w in d["widgets"] if "ranges" in w} == {tuple(named)}
+	# 36 hours from the 5-minute points; 90 days, which the list doesn't name, all the same.
+	for name, step_ms, buckets in [("36h", 300_000, 432), ("12h", 60_000, 720), ("90d", 10_800_000, 720)]:
+		status, answer = call("GET", f"/api/v1/history?widget=vm/load&range={name}", auth)
+		assert status == 200, (name, status, answer)
+		assert (answer["range"], answer["step_ms"], len(answer["t"]), len(answer["v"])) == (name, step_ms, buckets, 1), (name, answer["step_ms"], len(answer["t"]))
+	assert call("GET", "/api/v1/history?widget=vm/load&range=90m", auth) == (400, {"error": "bad_param", "message": "range"})
+	# Settings with a name that is none, and two as long as each other: check says which, and fails.
+	machine.succeed("mkdir -p /tmp/ranges && printf '%s\\n' 'schema = 3' '[history]' 'ranges = [\"12h\", \"90m\", \"1d\", \"24h\"]' > /tmp/ranges/elamond.toml && chmod -R a+rX /tmp/ranges")
+	rc, said = machine.execute("su - alice -c 'ELAMON_CONFIG=/tmp/ranges/elamond.toml elamond check' 2>&1")
+	assert rc != 0, said
+	assert '/tmp/ranges/elamond.toml:3: history.ranges[1]: "90m" isn\'t a range: a whole number and h, d or y' in said, said
+	assert '/tmp/ranges/elamond.toml:3: history.ranges[3]: "24h" is as long as "1d": one of them is enough' in said, said
 
 with subtest("a drop-in turns control on without a restart"):
 	assert not ui(auth)["control"]["enabled"]
