@@ -280,6 +280,7 @@ The protocol between the service and its clients, the app and the page:
 | 0.11.4 | the page's side bar, the page as wide as the window, a layout picked in the browser |
 | 0.11.5 | fixes and simpler code before 1.0 |
 | 0.11.6 | time ranges of your own on graphs and timelines, and zooming them |
+| 0.11.7 | an action that runs on when you leave the app, its output open only where it failed; the monitors found after boot without a client |
 
 Next:
 
