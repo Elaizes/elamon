@@ -276,6 +276,16 @@ tests all read; `0.11.6/ui-ranges.toml` and `ui-ranges.json` (settings that name
 their `ui`); and `zoom.json`, not of the protocol: the arithmetic of a zoomed chart the page and
 the app share. `0.11/editor.json` changes in one hint, that of a widget's `ranges`.
 
+### What came with elamond 0.11.7
+
+Nothing is added or changed in the API, `ui` or the settings. One thing behaves otherwise: an
+[action](#post-apiv1actionsid), once begun, is no longer ended when its request goes away. It runs on
+to its end or its `timeout`, the [activity log](#activity-log) says how it ended, and it is still
+running (a second run answers `failed`, the action is running already) until then. A client that
+closes the connection before the answer, or loses it, can't learn from the service how the action
+ended; the apps of 0.11.7 say that the answer didn't arrive and the action may have run. With a
+service before 0.11.7, closing the connection ends the action.
+
 ## Discovery
 
 The service announces `_elamon._tcp` over mDNS with TXT records:
@@ -1013,7 +1023,8 @@ for one it can that the client's role may not run (so not in its `ui`), `control
 `not_permitted`, `confirm_required`; 409 `process_changed`; 502 `failed` with a `message`.
 They are checked in this order: the role, control, then the parameters. The body is
 `{ "params": … }`, and `confirm_text` for a command that is typed in; a client leaves
-`confirm_text` out otherwise, and a service before 0.7 ignores it.
+`confirm_text` out otherwise, and a service before 0.7 ignores it. An action that has begun runs on
+when its request goes away (with 0.11.7): the answer is the only word on how it ended a client gets.
 
 `process.signal` with `start` signals only the process that started then: if the pid now belongs to
 another, 409 `process_changed`; a negative `start` is 400 `bad_param`. `unit.*` act on the unit of

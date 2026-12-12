@@ -671,7 +671,10 @@ role = "operate"
 A `{name}` argument naming no parameter is a mistake `elamond check` reports; any other argument is
 passed as it is, braces included. Parameters are substituted only whole, so a value never becomes
 part of another argument or an option. An action runs once at a time: asked again while it runs, it
-answers `failed` (the action is running already).
+answers `failed` (the action is running already). Once begun, it runs on to its end or its `timeout`
+even when the client that asked goes away (the phone's screen went off, the connection dropped);
+only the service stopping ends it sooner, with whatever it started. The activity log says how it
+ended.
 
 ### Parameters
 

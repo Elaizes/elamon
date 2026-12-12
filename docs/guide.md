@@ -706,7 +706,11 @@ role = "admin"      # who may run it: "operate" (the default) or "admin"
 Each action becomes a button under Control → Actions. A dashboard can also put it anywhere: as a
 button, or as a `select`, `toggle` or `slider` that sets one of its parameters
 ([section 14](#dashboards-and-widgets)). What the command prints comes back to the phone: its first
-4 KiB and last 12 KiB.
+4 KiB and last 12 KiB. The app and the page say in a line at the bottom how it ended, and mark the
+button so; what it printed opens by itself only when it failed (an exit code other than 0, or its
+timeout), and otherwise a tap on the mark under the button opens it. Once begun, an action runs on
+to its end or its `timeout` even if you leave the app or the phone drops the connection meanwhile;
+when the answer doesn't come back, the app says so: the action may have run.
 
 **Parameters.** A phone can only choose among the values a parameter allows:
 
