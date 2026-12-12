@@ -1989,25 +1989,38 @@ dashboards = ["overview", "control"]
 	}
 
 	#[tokio::test]
-	async fn an_action_runs_once_at_a_time_and_a_request_gone_is_logged() {
+	async fn an_action_runs_once_at_a_time_and_to_its_end_when_its_request_goes_away() {
 		let (hub, _tx) = hub(true);
-		let text = format!("control = true\n{SETTINGS}\n[actions.nap]\nname = \"Nap\"\ncommand = [\"sleep\", \"1\"]\nconfirm = false\n");
+		let mark = hub.dir.join("napped");
+		let text = format!("control = true\n{SETTINGS}\n[actions.nap]\nname = \"Nap\"\ncommand = [\"sh\", \"-c\", \"sleep 1; touch '{}'\"]\nconfirm = false\n", mark.display());
 		hub.set_config(crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", text)]).unwrap());
 		let nap = || call(&hub, "POST", "/api/v1/actions/nap", "operate", "");
+		let running_already = |(status, v): (StatusCode, serde_json::Value)| {
+			assert_eq!((status, v["error"].as_str(), v["message"].as_str()), (StatusCode::BAD_GATEWAY, Some("failed"), Some("the action is running already")));
+		};
 		// G158: a second run while the first runs is refused; the first goes on.
 		let first = tokio::spawn({
 			let hub = hub.clone();
 			async move { call(&hub, "POST", "/api/v1/actions/nap", "operate", "").await }
 		});
 		tokio::time::sleep(Duration::from_millis(300)).await;
-		let (status, v) = nap().await;
-		assert_eq!((status, v["error"].as_str(), v["message"].as_str()), (StatusCode::BAD_GATEWAY, Some("failed"), Some("the action is running already")));
+		running_already(nap().await);
 		assert_eq!(first.await.unwrap().1["exit_code"], 0);
-		// G155: a request that goes away while it runs is in the activity log, and the action is
-		// free to run again.
+		assert!(mark.exists());
+		std::fs::remove_file(&mark).unwrap();
+		// G211: a request that goes away while the action runs doesn't take the action with it: it is
+		// still running (and refuses a second run), ends as it would have, and the log says how.
 		assert!(tokio::time::timeout(Duration::from_millis(300), nap()).await.is_err());
+		assert!(!mark.exists());
+		running_already(nap().await);
+		let deadline = Instant::now() + Duration::from_secs(20);
+		let ended = || hub.activity.newest(1).first().is_some_and(|e| e.what == "action Nap" && e.result == "ok");
+		while !ended() && Instant::now() < deadline {
+			tokio::time::sleep(Duration::from_millis(50)).await;
+		}
+		assert!(mark.exists(), "the action went with its request");
 		let log = hub.activity.newest(1);
-		assert_eq!((log[0].what.as_str(), log[0].result.as_str(), log[0].message.as_deref()), ("action Nap", "failed", Some("the request went away before it was done")));
+		assert_eq!((log[0].what.as_str(), log[0].result.as_str(), log[0].message.as_deref()), ("action Nap", "ok", Some("exit 0")));
 		assert_eq!(nap().await.1["exit_code"], 0);
 		remove_test_dir(&hub.dir);
 	}

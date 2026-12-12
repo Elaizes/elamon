@@ -104,8 +104,9 @@ impl Hub {
 	/// is below `need` (403 `not_allowed`) or, with `control`, when control is off (403
 	/// `control_disabled`), in that order; otherwise `work` runs. Either way it goes in the activity log.
 	///
-	/// A request that goes away while `work` runs (the phone's screen went off, its network changed)
-	/// is logged too, as failed: what it began may be done, or half done (G155).
+	/// A request that goes away while `work` runs is logged too, as failed: what it began may be
+	/// done, or half done (G155). An action's never does: `action` runs it apart from its request (G211).
+	/// Its work is dropped only when the service stops, and then it is logged so.
 	pub async fn act_as(&self, who: &Caller, need: Option<Role>, control: bool, what: String, work: impl Future<Output = Result<Acted, Refusal>>) -> Response {
 		let outcome = if need.is_some_and(|r| who.role < r) {
 			Err(ErrorCode::NotAllowed.into())
@@ -224,25 +225,32 @@ pub async fn action(
 		Some(s) => (Some(s.role), true),
 		None => (None, false),
 	};
-	hub.act_as(&who, need, control, what, async {
-		let Some(spec) = spec else {
-			return Err(ErrorCode::NoSuchAction.into());
-		};
-		let station = spec.kind == "nut";
-		let refused = |(code, message): (ErrorCode, String)| Refusal { code, message: Some(message) };
-		if station {
-			crate::nut::actions::offered(&spec, &req.params).map_err(refused)?;
-		}
-		let params = actions::check_params(&spec, &req.params).map_err(|p| Refusal { code: ErrorCode::BadParam, message: Some(p) })?;
-		crate::nut::actions::typed_in(&spec, &params, req.confirm_text.as_deref()).map_err(refused)?;
-		if station {
-			crate::nut::actions::still_allowed(&config, who.role, &spec.id, &params, req.confirm_text.as_deref()).map_err(|(code, message)| Refusal { code, message })?;
-		}
-		let result = run_spec(&hub, &who, &spec, &params, req.confirm_text.as_deref(), &config).await;
-		hub.refresh_soon();
-		result
-	})
-	.await
+	// G211: an action begun goes on when its request goes away (the phone's screen went off, it
+	// dropped the connection): it ends as it would have, or at its timeout, and the log says how.
+	// Only the service stopping ends it sooner.
+	let work = tokio::spawn(async move {
+		hub.act_as(&who, need, control, what, async {
+			let Some(spec) = spec else {
+				return Err(ErrorCode::NoSuchAction.into());
+			};
+			let station = spec.kind == "nut";
+			let refused = |(code, message): (ErrorCode, String)| Refusal { code, message: Some(message) };
+			if station {
+				crate::nut::actions::offered(&spec, &req.params).map_err(refused)?;
+			}
+			let params = actions::check_params(&spec, &req.params).map_err(|p| Refusal { code: ErrorCode::BadParam, message: Some(p) })?;
+			crate::nut::actions::typed_in(&spec, &params, req.confirm_text.as_deref()).map_err(refused)?;
+			if station {
+				crate::nut::actions::still_allowed(&config, who.role, &spec.id, &params, req.confirm_text.as_deref()).map_err(|(code, message)| Refusal { code, message })?;
+			}
+			let result = run_spec(&hub, &who, &spec, &params, req.confirm_text.as_deref(), &config).await;
+			hub.refresh_soon();
+			result
+		})
+		.await
+	});
+	// It panicked, or the service is stopping and nobody hears the answer.
+	work.await.unwrap_or_else(|_| Refusal::from(ErrorCode::Failed).into_response())
 }
 
 /// A parameter's value as words: `server`, `40`, `true`.
