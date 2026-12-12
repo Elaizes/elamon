@@ -788,6 +788,51 @@ def test_rows(T):
 	expect(sure).to_be_hidden()
 
 
+TALL = 'elamond.d/tall-test.toml'
+
+
+def tall(profile, title):
+	"""A drop-in with a dashboard far taller than the window, a row each widget, a tab of the owner's profile."""
+	rows = ''.join(f'\n[[dashboards.tall.widgets]]\nid = "row{i}"\ntype = "value"\nvalue = "cpu.usage"\nlabel = "Row {i}"\nspan = 4\n' for i in range(16))
+	return f'[dashboards.tall]\ntitle = "{title}"\nicon = "rocket"\n{rows}\n[profiles.{profile}]\ndashboards = ["overview", "processes", "sensors", "control", "tall"]\n'
+
+
+def test_scroll(T):
+	"""A new `ui` (the settings taken up again) leaves the dashboard where it was scrolled to, and the
+	side bar where it was (G199); a dashboard that went shows the first tab from its top. A window as
+	wide as a dashboard detached has 8 columns and one beside the side bar 4: the page drawn anew is
+	laid out at its width at once, not taller only once it is seen."""
+	page = T.page(viewport={'width': 1600, 'height': 480}, allow=[(404, r'^/api/v1/admin/file$')])
+	page.goto(BASE + '/#/admin')
+	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+	try:
+		save_file(page, TALL, tall(T.profile, 'Tall'))
+		page.goto(BASE + '/#/tab/tall')
+		expect(page.get_by_role('region', name='Row 15', exact=True)).to_contain_text(re.compile(r'\d\s*%'))
+		side = page.locator('.side-scroll')
+		check(side.evaluate('(e) => e.scrollHeight > e.clientHeight + 40'), 'the side bar doesn\'t scroll in a window 480 px high')
+		side.evaluate('(e) => { e.scrollTop = 40; }')
+		page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+		y = page.evaluate('scrollY')
+		check(y > 1000, f'the dashboard scrolled only {y} px')
+
+		save_file(page, TALL, tall(T.profile, 'Tall again'))
+		expect(page.get_by_role('tab', name='Tall again')).to_be_visible()
+		check(page.evaluate('scrollY') == y, f'a new ui scrolled the page from {y} to {page.evaluate("scrollY")} px')
+		# Laid out at its width once seen, and the stream's next lines drawn in it.
+		page.wait_for_timeout(1500)
+		check(page.evaluate('scrollY') == y, f'the page scrolled from {y} to {page.evaluate("scrollY")} px after a new ui')
+		check(side.evaluate('(e) => e.scrollTop') == 40, f'a new ui scrolled the side bar to {side.evaluate("(e) => e.scrollTop")} px')
+
+		# Gone: the first tab, from its top.
+		delete_file(page, TALL)
+		expect(page.get_by_role('tab', name='Tall again')).to_have_count(0)
+		expect(page.get_by_role('tab', name='Overview')).to_have_attribute('aria-selected', 'true')
+		check(page.evaluate('scrollY') == 0, f'the first tab, shown for a dashboard that went, is scrolled {page.evaluate("scrollY")} px')
+	finally:
+		delete_file(page, TALL)
+
+
 UPSD = os.environ.get('BROWSER_UPSD', '')
 CHARTS = 'elamond.d/charts-test.toml'
 # What a file source of the charts' dashboard reads: a wave, with a gap of a few seconds in it.
@@ -1789,7 +1834,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_forget]
 
 
 def main():

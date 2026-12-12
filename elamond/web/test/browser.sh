@@ -2,9 +2,10 @@
 # The page in a real browser: a headless Chromium driven by Playwright (browser.py) against a
 # throwaway elamond on 127.0.0.1, with settings, data and a port of its own. Pairing by code, the
 # dashboards live from the stream, the theme and the layout picked in the page, the frame (the side
-# bar, its keys, a phone's width), an action with its question, the admin panel (clients, pairing
-# from the page, the files editor, control), the dashboard editor, and the long ranges and the
-# zoom of a graph and a timeline; see browser.py.
+# bar, its keys, a phone's width), an action with its question, a dashboard left where it was
+# scrolled to as the settings change, the admin panel (clients, pairing from the page, the files
+# editor, control), the dashboard editor, and the long ranges and the zoom of a graph and a
+# timeline; see browser.py.
 #
 #   nix develop .#browser -c elamond/web/test/browser.sh
 #

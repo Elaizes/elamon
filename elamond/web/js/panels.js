@@ -61,15 +61,16 @@ function controlOff(reason) {
  * One dashboard of `ui`, drawn; `update` takes each `data` for it. Used by the machine view, the
  * admin panel's preview and the dashboard editor. Holds no state of its own outside the view, so
  * several can be mounted at once.
+ * `relayout` lays it out at the width it has where it was put: before, it has the window's.
  * @param {Ui} ui @param {string} dashboard @param {import('./types.js').ViewHooks} [hooks]
- * @returns {import('./types.js').DashboardView & { clear: () => void }}
+ * @returns {import('./types.js').DashboardView & { clear: () => void, relayout: () => void }}
  */
 export function dashboardView(ui, dashboard, hooks = {}) {
 	const dash = (ui.dashboards || []).find((d) => d.id === dashboard);
 	const el = h('section', { class: 'dashboard', 'data-dashboard': dashboard });
 	if (!dash) {
 		el.append(h('p', { class: 'note' }, S.core.notFound));
-		return { el, update() {}, destroy() {}, clear() {} };
+		return { el, update() {}, destroy() {}, clear() {}, relayout() {} };
 	}
 	el.setAttribute('aria-label', dash.title || dashboard);
 	const live = !hooks.preview && typeof hooks.runAction === 'function';
@@ -116,6 +117,7 @@ export function dashboardView(ui, dashboard, hooks = {}) {
 	relayout();
 	return {
 		el,
+		relayout,
 		update(data) {
 			if (!data || (data.dashboard && data.dashboard !== dashboard)) return;
 			grid.update(data);
@@ -266,7 +268,7 @@ export function mountMachine(root, ctx, tab) {
 	/** @type {import('./shell.js').Frame | null} */
 	let frame = null;
 
-	/** @type {import('./types.js').DashboardView & { clear: () => void } | null} */
+	/** @type {ReturnType<typeof dashboardView> | null} */
 	let view = null;
 	/** @type {ReturnType<typeof headerChips> | null} */
 	let chips = null;
@@ -403,7 +405,11 @@ export function mountMachine(root, ctx, tab) {
 		if (!u) return toPairing();
 		ui = u;
 		pruneAsked();
-		if (!known(current)) {
+		// Drawn anew, the page is empty for a moment, and the browser scrolls it to its top: the same
+		// dashboard is left where it was scrolled to (G199), one that went for the first tab isn't.
+		const y = window.scrollY;
+		const stays = known(current);
+		if (!stays) {
 			current = tabsNow()[0] || null;
 			parent = null;
 		}
@@ -412,6 +418,7 @@ export function mountMachine(root, ctx, tab) {
 			view?.update({ ...lastData, history: undefined });
 			chips?.update(lastData);
 		}
+		if (stays) window.scrollTo({ top: y, behavior: 'instant' });
 		follow();
 	}
 
@@ -488,6 +495,9 @@ export function mountMachine(root, ctx, tab) {
 			memory: s.memory,
 		});
 		main.replaceChildren(view.el);
+		// Its columns for its own width at once, not once it is seen: laid out first for the window's,
+		// shorter, the page would lose where it was scrolled to (G199).
+		view.relayout();
 	}
 
 	function render() {
