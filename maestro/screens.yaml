@@ -48,6 +48,14 @@ appId: io.github.elaizes.elamon.debug
       - tapOn:
           text: "Say hello"
           rightOf: "Cancel"
+# Done under the button, its output a tap on that away: only a command that failed or timed out
+# opens it by itself (G211). Centred first, clear of the tab bar and the snackbar.
+- scrollUntilVisible:
+    element: "Done"
+    timeout: 20000
+    speed: 40
+    centerElement: true
+- tapOn: "Done"
 - extendedWaitUntil:
     visible: ".*hello from the test service.*"
     timeout: 15000
@@ -90,6 +98,11 @@ appId: io.github.elaizes.elamon.debug
 - tapOn:
     text: "Mode"
     rightOf: "Cancel"
+# A choice has nothing under it to tap: the snackbar that says it was done opens its output.
+- extendedWaitUntil:
+    visible: "Mode: done"
+    timeout: 15000
+- tapOn: "Output"
 - extendedWaitUntil:
     visible: ".*mode fast.*"
     timeout: 15000

@@ -29,7 +29,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -163,7 +165,12 @@ fun MachineScreen(
 	}
 	val res by rememberUpdatedState(resources())
 	LaunchedEffect(Unit) {
-		vm.messages.collect { m -> snackbar.showSnackbar(m.text(res)) }
+		vm.messages.collect { m ->
+			// A command done: its output a tap away, for longer than a line alone stays.
+			val button = m.output?.let { res.getString(R.string.control_output) }
+			val shown = snackbar.showSnackbar(m.message.text(res), actionLabel = button, duration = if (button != null) SnackbarDuration.Long else SnackbarDuration.Short)
+			if (shown == SnackbarResult.ActionPerformed) m.output?.let(vm::showActionResult)
+		}
 	}
 	// Why unlocking the phone for an action failed, when it wasn't just cancelled.
 	val guard = LocalGuard.current

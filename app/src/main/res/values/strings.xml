@@ -153,6 +153,8 @@
 	<string name="control_done">Done</string>
 	<string name="control_exit_code">Exit %1$s</string>
 	<string name="control_no_output">(no output)</string>
+	<!-- On the snackbar of a command done: opens what it printed. -->
+	<string name="control_output">Output</string>
 	<string name="power_lock_ask">Lock the screen?</string>
 	<string name="power_lock_explain">Every session of this user is locked.</string>
 	<string name="power_sleep_ask">Put it to sleep?</string>

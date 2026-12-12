@@ -191,6 +191,9 @@ sealed interface Message {
 	data class Text(val text: String) : Message
 }
 
+/** A line for the snackbar, and the action whose output its button opens, where it has one. */
+data class Said(val message: Message, val output: String? = null)
+
 /** Actions running now, by their key, and what each command printed last time. */
 data class ActionsState(
 	val running: Set<String> = emptySet(),
@@ -266,10 +269,10 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	val actions: StateFlow<ActionsState> = _actions.asStateFlow()
 
 	// Kept until the screen collects them, even across a rotation.
-	private val _messages = Channel<Message>(capacity = Limits.MESSAGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+	private val _messages = Channel<Said>(capacity = Limits.MESSAGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
 	/** One-line results and errors for a snackbar. */
-	val messages: Flow<Message> = _messages.receiveAsFlow()
+	val messages: Flow<Said> = _messages.receiveAsFlow()
 
 	private val wanted = MutableStateFlow(Want(settings.lastTab(machineId), Intervals.DEFAULT_MS))
 
@@ -769,8 +772,8 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 		return ElamondClient(host, machine.port, machine.fingerprint, token)
 	}
 
-	private fun say(m: Message) {
-		_messages.trySend(m)
+	private fun say(m: Message, output: String? = null) {
+		_messages.trySend(Said(m, output))
 	}
 
 	/** Reads the `ui` again: the role, control or the actions changed on the computer since it was read. */
@@ -798,13 +801,13 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 			try {
 				val c = client() ?: throw ElamondException(ElamondException.Kind.Unreachable)
 				val r = c.action(action.id, params, confirmText)
-				// A command of the settings' own: how it ended, and its output, open once it's done. A
-				// station's, or a monitor's, says only that it was done ("done").
-				if (printsOutput(action, r)) {
-					_actions.update { it.copy(results = it.results + (action.id to r), shown = action.id) }
-				} else {
-					done(action, params)?.let(::say)
-				}
+				// Said as the tiles say it. A command of the settings' own also shows how it ended under
+				// its button, its output a tap away there or on the snackbar, open at once where it failed
+				// or timed out (G211). A station's, or a monitor's, says only that it was done ("done").
+				val command = printsOutput(action, r)
+				val open = command && opensOutput(r)
+				if (command) _actions.update { it.copy(results = it.results + (action.id to r), shown = if (open) action.id else it.shown) }
+				afterRun(action, params, r)?.let { say(it, output = action.id.takeIf { command && !open }) }
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -851,6 +854,12 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
  */
 fun printsOutput(action: Action, r: ActionResult): Boolean =
 	action.kind !in SAYS_DONE && (r.exitCode != null || r.output != null || r.timedOut)
+
+/**
+ * Whether the output of a command that ended as [r] opens by itself: where it failed (an exit code
+ * other than 0) or timed out. Done, it is a tap away (G211).
+ */
+fun opensOutput(r: ActionResult): Boolean = r.timedOut || (r.exitCode != null && r.exitCode != 0)
 
 /** The kinds of action whose answer's `output` is the service's "done", not a command's output. */
 private val SAYS_DONE = setOf("nut", "display")

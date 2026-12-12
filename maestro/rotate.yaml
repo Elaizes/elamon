@@ -61,6 +61,13 @@ appId: io.github.elaizes.elamon.debug
 - tapOn:
     text: "Say hello"
     rightOf: "Cancel"
+# Done under the button; its output a tap on that away (G211).
+- scrollUntilVisible:
+    element: "Done"
+    timeout: 20000
+    speed: 40
+    centerElement: true
+- tapOn: "Done"
 - extendedWaitUntil:
     visible: ".*hello from the test service.*"
     timeout: 15000
@@ -105,6 +112,12 @@ appId: io.github.elaizes.elamon.debug
 - tapOn:
     text: "Mode"
     rightOf: "Cancel"
+# Say hello's Done is beside its own now: its output from the snackbar that says it was done, which
+# comes after Say hello's (one at a time).
+- extendedWaitUntil:
+    visible: "Mode: done"
+    timeout: 30000
+- tapOn: "Output"
 - extendedWaitUntil:
     visible: ".*mode fast.*"
     timeout: 15000
