@@ -16,6 +16,7 @@ import kotlinx.serialization.json.longOrNull
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.withoutRanges
+import io.github.elaizes.elamon.ui.overRange
 
 /** The chips over a graph or a timeline: its own range, live, and the long ones its `ranges` offer. */
 class HistoryRangesTest {
@@ -148,5 +149,13 @@ class HistoryRangesTest {
 		assertEquals(SpanUnit.Days to 30L, spanParts(30 * day))
 		// Rounded: 90 minutes read as 2 h.
 		assertEquals(SpanUnit.Hours to 2L, spanParts(90 * minute))
+	}
+
+	@Test
+	fun aScreenReaderHearsAllWithoutLast() {
+		// "Last 10 min: …" live, "Last 7 days: …", but "All: …" rather than "Last All: …" (A172).
+		assertEquals(R.string.a11y_chart, overRange(null))
+		assertEquals(R.string.a11y_chart, overRange(HistoryRange.of("7d")))
+		assertEquals(R.string.a11y_chart_all, overRange(HistoryRange.ALL))
 	}
 }

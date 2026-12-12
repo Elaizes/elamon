@@ -301,6 +301,8 @@
 
 	<!-- A chart: the time it spans ("10 min"), then each line: "Last 10 min: CPU 34%, peak 80%". -->
 	<string name="a11y_chart">Last %1$s: %2$s</string>
+	<!-- The same over all a chart's history, named as its chip ("All"): "All: CPU 34%, peak 80%". -->
+	<string name="a11y_chart_all">%1$s: %2$s</string>
 	<!-- One line of a chart: its name, its newest value and its highest: "CPU 34%, peak 80%". -->
 	<string name="a11y_chart_series">%1$s %2$s, peak %3$s</string>
 	<string name="a11y_chart_series_empty">%1$s, no readings yet</string>

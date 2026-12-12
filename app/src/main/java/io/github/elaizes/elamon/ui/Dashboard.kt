@@ -502,7 +502,7 @@ private fun GraphWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			binary = binary,
 			height = if (w.height == "large") ChartStyle.large else ChartStyle.detail,
 			label = { v -> Fmt.number(v.toDouble(), first.format, first.unit) },
-			span = long?.let { v -> rangeLabel(chips.first { it.range == v.range }) },
+			range = long?.range,
 			moment = if (long != null) ::moment else null,
 			zoom = zoom,
 		)

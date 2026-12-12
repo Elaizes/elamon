@@ -2,6 +2,7 @@ package io.github.elaizes.elamon.ui
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -83,6 +84,13 @@ fun rangeLabel(range: HistoryRange): String = when (range.unit) {
 	RangeUnit.Years -> if (range.count == 1) stringResource(R.string.range_year) else pluralStringResource(R.plurals.range_years, range.count, range.count)
 	RangeUnit.All -> stringResource(R.string.range_all)
 }
+
+/**
+ * What a screen reader hears of a chart or a timeline over [range] (null: its own, live) before its
+ * lines: "Last 10 min: …", "Last 7 days: …", and over all of it "All: …", not "Last All" (A172).
+ */
+@StringRes
+fun overRange(range: HistoryRange?): Int = if (range?.unit == RangeUnit.All) R.string.a11y_chart_all else R.string.a11y_chart
 
 /** A span as a chip says it: "30 s", "10 min", "24 h", "7 days". */
 @Composable
@@ -227,7 +235,7 @@ fun TimelineWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 		// both, as the settings' `legend` says: "On battery · 12 min", "On battery · 4%".
 		val legend = legendEntries(totals, LegendMode.of(w.legend), TIMELINE_STATES).map { it.state to legendText(it) }
 		val told = legend.joinToString(res.getString(R.string.a11y_list_separator)) { it.second }
-		val description = if (zoom.isZoomed) stringResource(R.string.a11y_chart_zoomed, spanLabel(to - from), span, told) else stringResource(R.string.a11y_chart, span, told)
+		val description = if (zoom.isZoomed) stringResource(R.string.a11y_chart_zoomed, spanLabel(to - from), span, told) else stringResource(overRange(long?.range), span, told)
 		// Nothing to show, nothing to zoom: the button to undo it would have no place under the bar.
 		TimelineBar(segments, from, to, description, zoom.takeIf { segments.isNotEmpty() }) { touched = it }
 		if (segments.isNotEmpty()) {

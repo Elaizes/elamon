@@ -3,6 +3,7 @@ package io.github.elaizes.elamon.ui
 import android.content.res.Resources
 import android.graphics.BlurMaskFilter
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import io.github.elaizes.elamon.HistoryRange
 import io.github.elaizes.elamon.Points
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.lastTime
@@ -85,7 +87,7 @@ class ChartSeries(
  * (100 for percentages); otherwise it follows the data with headroom, to round numbers ([binary]
  * for bytes). [minValue] is its bottom; without it 0, or under 0 the least of
  * the data ([chartRange]). A screen reader hears each named series' newest value and peak,
- * over [span] (the window's length unless given). A touch reads the moment as [moment] says (how
+ * over [range] (the window's length without one). A touch reads the moment as [moment] says (how
  * long ago, unless given). With a [zoom], two fingers and a double tap show a part of the window
  * (its scale, the reading and the summary that part's), and "Reset zoom" all of it again.
  */
@@ -100,7 +102,7 @@ fun LineChart(
 	grid: Boolean = true,
 	label: ((Float) -> String)? = null,
 	interactive: Boolean = true,
-	span: String? = null,
+	range: HistoryRange? = null,
 	moment: ((Long) -> String)? = null,
 	zoom: ChartZoom? = null,
 ) {
@@ -120,7 +122,9 @@ fun LineChart(
 	val windowMs = series.firstOrNull()?.points?.windowMs ?: 1L
 	// "3 h" of "24 h", as a screen reader hears it.
 	val part = if (shown.isZoomed) spanLabel(((shown.end - shown.start) * windowMs).roundToLong()) else null
+	val span = range?.let { rangeLabel(it) }
 	val whole = if (part != null) span ?: spanLabel(windowMs) else span
+	val over = overRange(range)
 
 	val zooming = if (interactive && zoom != null) Modifier.zoomGestures(zoom, ChartStyle.halo, doubleTapSlop()) else Modifier
 	val touch = if (interactive) {
@@ -143,7 +147,7 @@ fun LineChart(
 	} else Modifier
 
 	// Worked out only when something asks, so a phone without a screen reader doesn't pay for it.
-	val summary = Modifier.semantics { chartDescription(res, series, whole, shown, part)?.let { contentDescription = it } }
+	val summary = Modifier.semantics { chartDescription(res, series, whole, shown, part, over)?.let { contentDescription = it } }
 
 	// The button over the chart's corner takes no room of its own: the chart is as tall zoomed as not (A161).
 	Box(Modifier.fillMaxWidth().height(height)) {
@@ -360,10 +364,10 @@ private fun DrawScope.drawSeries(s: ChartSeries, tr: Tracer, stroke: Stroke, ran
 
 /**
  * What a chart says to a screen reader: each named series' newest value and its peak, over the time
- * it spans, [whole]; zoomed to [part] of it ("3 h" of "24 h"), the newest and the peak of the part
- * [shown].
+ * it spans, [whole], in the words of [over]; zoomed to [part] of it ("3 h" of "24 h"), the newest
+ * and the peak of the part [shown].
  */
-private fun chartDescription(res: Resources, series: List<ChartSeries>, whole: String?, shown: Zoom, part: String?): String? {
+private fun chartDescription(res: Resources, series: List<ChartSeries>, whole: String?, shown: Zoom, part: String?, @StringRes over: Int): String? {
 	val first = series.firstOrNull() ?: return null
 	val tLast = series.maxOf { it.points.lastTime() }
 	val window = first.points.windowMs
@@ -380,7 +384,7 @@ private fun chartDescription(res: Resources, series: List<ChartSeries>, whole: S
 	if (parts.isEmpty()) return null
 	val said = parts.joinToString(res.getString(R.string.a11y_list_separator))
 	val span = whole ?: Fmt.duration(window / 1000)
-	return if (part != null) res.getString(R.string.a11y_chart_zoomed, part, span, said) else res.getString(R.string.a11y_chart, span, said)
+	return if (part != null) res.getString(R.string.a11y_chart_zoomed, part, span, said) else res.getString(over, span, said)
 }
 
 /** A compact chart without grid or labels, for tiles; [name] and [value] are what a screen reader hears. */
