@@ -1,9 +1,9 @@
 {
-  "version": "5a4273cdd41b8cb3",
+  "version": "5ab8dffb8056c96a",
   "service": {
     "id": "id",
     "name": "test",
-    "version": "0.11.6",
+    "version": "0.11.7",
     "interval_ms": 250,
     "history_seconds": 2,
     "features": [
