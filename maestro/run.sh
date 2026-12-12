@@ -352,7 +352,12 @@ if [[ "$real_phone" != true ]]; then
 	cat > "$work/cfg/elamond.d/away.toml" <<'TOML'
 [actions.slow]
 name = "Slow hello"
-command = ["sh", "-c", "sleep 5; echo slow hello from the test service"]
+command = ["sh", "-c", "sleep 3; echo slow hello from the test service"]
+confirm = false
+
+[actions.slower]
+name = "Slower hello"
+command = ["sh", "-c", "sleep 9; echo slower hello from the test service"]
 confirm = false
 
 [actions.fail]
@@ -363,6 +368,8 @@ TOML
 	flow maestro/action-away.yaml
 	rm "$work/cfg/elamond.d/away.toml"
 	[[ $(runs "Slow hello") -eq 1 ]] || fail "Slow hello didn't run once with the app sent home: $(cat "$work/data/activity.jsonl")"
+	# Its connection cut as the app was away, the action ran on to its end all the same.
+	grep -q '"what":"action Slower hello","result":"ok"' "$work/data/activity.jsonl" || fail "Slower hello didn't run to its end with the app's connection cut: $(cat "$work/data/activity.jsonl")"
 fi
 # What is the phone's own: the app starts on the computer opened last, Back to the list; the scale
 # and the app's own theme kept across a restart; the Test tab's timeline tells shares of the time.

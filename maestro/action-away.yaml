@@ -1,9 +1,12 @@
 # What an action says once it has ended (G211), with run.sh's drop-in: Fail on purpose ends with exit
-# 3, and its output opens by itself; Slow hello takes five seconds, and the app is sent home as it
+# 3, and its output opens by itself; Slow hello takes three seconds, and the app is sent home as it
 # runs and brought back once it has ended: the snackbar says it was done, Done is under its button,
-# its output isn't open, and a tap on Done opens it. The app is started anew first, so that no other action's Done is on screen;
-# the drop-in's actions come first and last among Control's (by their ids), so each is scrolled
-# down to. Right after rotate.yaml; on Overview at the end.
+# its output isn't open, and a tap on Done opens it. Slower hello takes nine: Android cuts an app's
+# connections some five seconds after it goes home, so its answer is lost on the way, as a phone's
+# with its screen off; back, the app says either (the answer didn't arrive, or done, where the
+# system keeps them), and run.sh sees it ran to its end. The app is started anew first, so that no
+# other action's Done is on screen; the drop-in's actions come first and last among Control's (by
+# their ids), so each is scrolled down to. Right after rotate.yaml; on Overview at the end.
 appId: io.github.elaizes.elamon.debug
 ---
 - launchApp
@@ -60,7 +63,7 @@ appId: io.github.elaizes.elamon.debug
     text: "Slow hello"
     rightOf: "Cancel"
 - pressKey: Home
-# Nothing to wait for at home: seven seconds go by, the action ending in five meanwhile.
+# Nothing to wait for at home: seven seconds go by, the action ending in three meanwhile.
 - extendedWaitUntil:
     visible: "Slow hello"
     timeout: 7000
@@ -85,4 +88,35 @@ appId: io.github.elaizes.elamon.debug
 - extendedWaitUntil:
     notVisible: ".*slow hello from the test service.*"
     timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Slow hello: done"
+    timeout: 15000
+# A slower one, its connection cut while the app is away.
+- retry:
+    maxRetries: 3
+    commands:
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "Slower hello"
+          timeout: 30000
+          speed: 40
+          centerElement: true
+- tapOn: "Slower hello"
+- extendedWaitUntil:
+    visible: "Slower hello\\?"
+    timeout: 10000
+- tapOn:
+    text: "Slower hello"
+    rightOf: "Cancel"
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "Slower hello"
+    timeout: 13000
+    optional: true
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "(The answer didn.t arrive: the action may have run|Slower hello: done)"
+    timeout: 10000
+- takeScreenshot: 56-action-away-unanswered
 - tapOn: "Overview"
