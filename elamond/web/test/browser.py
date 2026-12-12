@@ -804,8 +804,13 @@ def test_action(T):
 	expect(toasts.get_by_text('The answer didn’t arrive: the action may have run', exact=True)).to_be_visible()
 	expect(toasts.get_by_text('Can’t reach the computer')).to_have_count(0)
 	page.unroute('**/api/v1/actions/quiet')
-	# The browser's own line about the request it reset is what this part wants.
-	page.watch.errors = [e for e in page.watch.errors if 'ERR_CONNECTION_RESET' not in e[1]]
+	# The browser offline: the computer out of reach, as before, not "may have run".
+	page.context.set_offline(True)
+	quiet.click()
+	expect(toasts.get_by_text('Can’t reach the computer')).to_be_visible()
+	page.context.set_offline(False)
+	# The browser's own lines about the requests it reset or couldn't make are what this part wants.
+	page.watch.errors = [e for e in page.watch.errors if 'ERR_CONNECTION_RESET' not in e[1] and 'ERR_INTERNET_DISCONNECTED' not in e[1]]
 
 
 def test_rows(T):

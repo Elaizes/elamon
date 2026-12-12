@@ -336,8 +336,9 @@ export function isCommandResult(r) {
  * wrong in words. A command of the settings, whatever widget ran it, is said as it ends ("Mode:
  * Done"), and what it printed shown at once where it failed or timed out: once, as it ends, not
  * again where its button is drawn anew (G211). Resolves with the answer, or null when nothing ran
- * (cancelled, refused, failed) or its answer didn't come.
- * @param {{ ui: () => import('./types.js').Ui | null, toast: (text: string, level?: 'normal' | 'warning' | 'critical') => void, unauthorized: () => void }} page
+ * (cancelled, refused, failed) or its answer didn't come. `offline` is whether the page knows the
+ * computer out of reach (its stream dropped, the browser offline).
+ * @param {{ ui: () => import('./types.js').Ui | null, toast: (text: string, level?: 'normal' | 'warning' | 'critical') => void, unauthorized: () => void, offline?: () => boolean }} page
  */
 export function actionRunner(page) {
 	/**
@@ -398,9 +399,10 @@ export function actionRunner(page) {
 					continue;
 				}
 				if (e instanceof ApiError && e.status === 401) page.unauthorized();
-				// The connection gone before the answer (a browser can't tell it from one never made):
-				// the computer goes on with an action it began, so it may have run.
-				if (e instanceof TypeError) page.toast(P.noAnswer, 'warning');
+				// The connection gone before the answer: the computer goes on with an action it began,
+				// so it may have run. A browser can't tell it from one never made, but the page knows
+				// when the computer is out of reach, and then says so, as before.
+				if (e instanceof TypeError && !page.offline?.()) page.toast(P.noAnswer, 'warning');
 				else page.toast(errorText(e), 'critical');
 				return null;
 			}
