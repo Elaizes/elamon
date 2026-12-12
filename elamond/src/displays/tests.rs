@@ -261,6 +261,21 @@ fn hyprland_is_found_again_and_a_hanging_hyprctl_is_left_behind() {
 	assert_eq!(none.check(), [(false, "monitors: not turned on and off from a phone: hyprctl isn't there".to_string())]);
 }
 
+#[test]
+fn without_hyprctl_the_thread_searches_the_path_no_oftener_than_hyprland_is_looked_for() {
+	let dir = std::env::temp_dir().join(format!("elamond-displays-{}", data_encoding::HEXLOWER.encode(&crate::store::random_bytes::<6>())));
+	let none = Arc::new(Displays::given(None, None, dir.join("sys"), dir.join("dev")));
+	none.apply(&quick());
+	none.start();
+	std::thread::sleep(Duration::from_millis(1500));
+	// The search found none, and says when: the next is a `HYPRLAND_LOOK` later, not a tick.
+	let looked = none.lock().looked;
+	assert!(looked.is_some_and(|t| t.elapsed() < cadence::HYPRLAND_LOOK), "{looked:?}");
+	std::thread::sleep(Duration::from_millis(1500));
+	assert_eq!(none.lock().looked, looked, "searched the PATH again within HYPRLAND_LOOK");
+	assert_eq!(none.seen().why.as_deref(), Some("hyprctl isn't there"));
+}
+
 #[tokio::test]
 async fn an_external_monitors_brightness_through_ddc() {
 	let f = Fake::new(quick());

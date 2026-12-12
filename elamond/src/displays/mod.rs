@@ -283,7 +283,15 @@ impl Displays {
 					let look_again = s.instance.is_none() && s.looked.is_none_or(|t| t.elapsed() >= cadence::HYPRLAND_LOOK);
 					(s.wanted_until.is_some_and(|t| t > Instant::now()), Duration::from_secs(s.def.every.max(1)), look_again)
 				};
-				if wanted || (look_again && me.programs.hyprctl().is_some()) {
+				// No hyprctl on the PATH: searched for again no oftener than Hyprland is looked for.
+				let look = look_again && {
+					let there = me.programs.hyprctl().is_some();
+					if !there {
+						me.lock().looked = Some(Instant::now());
+					}
+					there
+				};
+				if wanted || look {
 					me.refresh();
 				}
 				let s = me.lock();
