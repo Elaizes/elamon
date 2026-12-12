@@ -62,6 +62,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -164,12 +165,15 @@ fun MachineScreen(
 		}
 	}
 	val res by rememberUpdatedState(resources())
-	LaunchedEffect(Unit) {
-		vm.messages.collect { m ->
-			// A command done: its output a tap away, for longer than a line alone stays.
-			val button = m.output?.let { res.getString(R.string.control_output) }
-			val shown = snackbar.showSnackbar(m.message.text(res), actionLabel = button, duration = if (button != null) SnackbarDuration.Long else SnackbarDuration.Short)
-			if (shown == SnackbarResult.ActionPerformed) m.output?.let(vm::showActionResult)
+	// Kept while the app is away, and said once it is back: what an action left running said as it ended (G211).
+	LaunchedEffect(lifecycle) {
+		lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+			vm.messages.collect { m ->
+				// A command done: its output a tap away, for longer than a line alone stays.
+				val button = m.output?.let { res.getString(R.string.control_output) }
+				val shown = snackbar.showSnackbar(m.message.text(res), actionLabel = button, duration = if (button != null) SnackbarDuration.Long else SnackbarDuration.Short)
+				if (shown == SnackbarResult.ActionPerformed) m.output?.let(vm::showActionResult)
+			}
 		}
 	}
 	// Why unlocking the phone for an action failed, when it wasn't just cancelled.

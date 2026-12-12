@@ -268,7 +268,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	private val _actions = MutableStateFlow(ActionsState())
 	val actions: StateFlow<ActionsState> = _actions.asStateFlow()
 
-	// Kept until the screen collects them, even across a rotation.
+	// Kept until the screen collects them: across a rotation, and while the app is away.
 	private val _messages = Channel<Said>(capacity = Limits.MESSAGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
 	/** One-line results and errors for a snackbar. */
