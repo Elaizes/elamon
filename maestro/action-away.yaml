@@ -1,0 +1,88 @@
+# What an action says once it has ended (G211), with run.sh's drop-in: Fail on purpose ends with exit
+# 3, and its output opens by itself; Slow hello takes five seconds, and the app is sent home as it
+# runs and brought back once it has ended: the snackbar says it was done, Done is under its button,
+# its output isn't open, and a tap on Done opens it. The app is started anew first, so that no other action's Done is on screen;
+# the drop-in's actions come first and last among Control's (by their ids), so each is scrolled
+# down to. Right after rotate.yaml; on Overview at the end.
+appId: io.github.elaizes.elamon.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Overview"
+    timeout: 20000
+- tapOn: "Control"
+- extendedWaitUntil:
+    visible: "Live.*"
+    timeout: 10000
+# The drop-in is read within seconds of being written. Centred, as what shows under the button is
+# then too, clear of the tab bar and the snackbar.
+- retry:
+    maxRetries: 3
+    commands:
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "Fail on purpose"
+          timeout: 30000
+          speed: 40
+          centerElement: true
+- tapOn: "Fail on purpose"
+# Confirmed: an emulator has no screen lock to unlock (rotate.yaml).
+- extendedWaitUntil:
+    visible: "Fail on purpose\\?"
+    timeout: 10000
+- tapOn:
+    text: "Fail on purpose"
+    rightOf: "Cancel"
+- extendedWaitUntil:
+    visible: ".*failing on purpose.*"
+    timeout: 15000
+- assertVisible: "Exit 3"
+- takeScreenshot: 54-action-failed-output
+- back
+- extendedWaitUntil:
+    notVisible: ".*failing on purpose.*"
+    timeout: 10000
+# A slow one, left running as the app goes home.
+- retry:
+    maxRetries: 3
+    commands:
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "Slow hello"
+          timeout: 30000
+          speed: 40
+          centerElement: true
+- tapOn: "Slow hello"
+- extendedWaitUntil:
+    visible: "Slow hello\\?"
+    timeout: 10000
+- tapOn:
+    text: "Slow hello"
+    rightOf: "Cancel"
+- pressKey: Home
+# Nothing to wait for at home: seven seconds go by, the action ending in five meanwhile.
+- extendedWaitUntil:
+    visible: "Slow hello"
+    timeout: 7000
+    optional: true
+# Back to the app as it was left, its process and its screen kept. What the action said as it
+# ended, away, is said now, for ten seconds.
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Slow hello: done"
+    timeout: 8000
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 15000
+- assertNotVisible: ".*slow hello from the test service.*"
+- takeScreenshot: 55-action-away-done
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: ".*slow hello from the test service.*"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible: ".*slow hello from the test service.*"
+    timeout: 10000
+- tapOn: "Overview"

@@ -346,6 +346,23 @@ if [[ "$real_phone" != true ]]; then
 	fast=$(runs "Mode fast")
 	flow maestro/rotate.yaml
 	[[ $(runs "Say hello") -eq $((hello + 1)) && $(runs "Mode fast") -eq $((fast + 1)) ]] || fail "not one run of each action confirmed across a rotation: $(cat "$work/data/activity.jsonl")"
+	# What an action says once it has ended (G211): one that fails, and a slow one the app is sent
+	# home during. In a drop-in of their own, gone after: Control's actions are as every other
+	# scenario sees them.
+	cat > "$work/cfg/elamond.d/away.toml" <<'TOML'
+[actions.slow]
+name = "Slow hello"
+command = ["sh", "-c", "sleep 5; echo slow hello from the test service"]
+confirm = false
+
+[actions.fail]
+name = "Fail on purpose"
+command = ["sh", "-c", "echo failing on purpose; exit 3"]
+confirm = false
+TOML
+	flow maestro/action-away.yaml
+	rm "$work/cfg/elamond.d/away.toml"
+	[[ $(runs "Slow hello") -eq 1 ]] || fail "Slow hello didn't run once with the app sent home: $(cat "$work/data/activity.jsonl")"
 fi
 # What is the phone's own: the app starts on the computer opened last, Back to the list; the scale
 # and the app's own theme kept across a restart; the Test tab's timeline tells shares of the time.
