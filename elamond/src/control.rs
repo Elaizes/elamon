@@ -139,8 +139,9 @@ impl Hub {
 	}
 }
 
-/// What the activity log says of a request that went away while its work ran.
-const WENT_AWAY: &str = "the request went away before it was done";
+/// What the activity log says of work ended before it was done: a pairing's request went away, or
+/// the service stopped while an action ran (an action outlives its request, G211).
+const CUT_OFF: &str = "ended before it was done: the request went away or the service stopped";
 /// What a second run of a settings' action is answered while the first runs.
 const ALREADY_RUNNING: &str = "the action is running already";
 
@@ -155,7 +156,7 @@ struct Gone<'a> {
 impl Drop for Gone<'_> {
 	fn drop(&mut self) {
 		if self.armed {
-			self.hub.log_act(self.who, self.what, ErrorCode::Failed.as_str().to_string(), Some(WENT_AWAY.into()));
+			self.hub.log_act(self.who, self.what, ErrorCode::Failed.as_str().to_string(), Some(CUT_OFF.into()));
 		}
 	}
 }
