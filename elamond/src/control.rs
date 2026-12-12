@@ -541,8 +541,8 @@ fn tgid(status: &str) -> Option<i32> {
 }
 
 
-/// Runs an action's command in a process group of its own: on a timeout, or when the request
-/// goes away mid-run, everything it started is killed with it rather than left orphaned. The
+/// Runs an action's command in a process group of its own: on a timeout, or when the service
+/// stops mid-run, everything it started is killed with it rather than left orphaned. The
 /// output is kept within `limit::OUTPUT_MAX` as it comes, stdout and stderr in the order they
 /// arrive, and what came before a timeout is returned too.
 async fn run_action(program: &str, args: &[String], limit: Duration) -> std::io::Result<ActionResult> {
