@@ -776,6 +776,11 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 		_messages.trySend(Said(m, output))
 	}
 
+	/** A line the screen took and went away before it was seen: said again once the screen is back. */
+	fun sayAgain(s: Said) {
+		_messages.trySend(s)
+	}
+
 	/** Reads the `ui` again: the role, control or the actions changed on the computer since it was read. */
 	private fun refreshUi() {
 		viewModelScope.launch {
