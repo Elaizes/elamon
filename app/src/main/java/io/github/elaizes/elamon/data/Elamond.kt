@@ -201,7 +201,7 @@ class ElamondClient(
 	 * ignore coroutine cancellation, so a cancelled exchange closes the connection at once rather
 	 * than wait out its timeout: an address given up on (another one answered first) costs nothing
 	 * more. With [finishOnCancel] it is left open to finish instead, for a request the service undoes
-	 * when it goes away (an action is killed with it).
+	 * when it goes away (an action, by a service before 0.11.7).
 	 */
 	private suspend fun <T> exchange(path: String, readTimeoutMs: Int, finishOnCancel: Boolean = false, block: (HttpsURLConnection) -> T): T =
 		withContext(Dispatchers.IO) {
@@ -328,12 +328,18 @@ class ElamondClient(
 	 * run ([answer]).
 	 */
 	suspend fun action(id: String, params: kotlinx.serialization.json.JsonObject, confirmText: String? = null): ActionResult {
-		val body = ProtocolJson.encodeToString(ActionRequest(params, confirmText))
+		val body = ProtocolJson.encodeToString(ActionRequest(params, confirmText)).toByteArray()
 		return decode(
 			exchange("$ACTIONS_PATH/" + query(id), Limits.ACTION_TIMEOUT_MS, finishOnCancel = true) { c ->
 				c.requestMethod = "POST"
-				// Connected here; the request goes with the first read of the answer.
-				send(c, body)
+				c.doOutput = true
+				c.setRequestProperty("Content-Type", "application/json")
+				// Sent as it is written, not kept: a request kept is sent again by the platform on
+				// its own when the connection is lost before the answer, and the action runs twice.
+				c.setFixedLengthStreamingMode(body.size)
+				// A computer not reached, or a body not sent whole, is said as before: nothing ran.
+				c.connect()
+				c.outputStream.use { it.write(body) }
 				answer(c)
 			},
 		)

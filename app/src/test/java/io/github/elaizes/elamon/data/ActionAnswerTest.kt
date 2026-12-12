@@ -26,9 +26,11 @@ class ActionAnswerTest {
 				assertEquals(ActionResult(exitCode = 3, output = "no"), client.action("hello", none))
 				s.action = "404 Not Found" to """{"error":"no_such_action"}"""
 				assertEquals("no_such_action", assertFailsWith<ElamondException> { client.action("hello", none) }.code)
-				// Sent, and the connection closed before an answer.
+				// Sent, and the connection closed before an answer: sent once, not again on its own.
+				val sent = s.asked.count { it.startsWith("POST /api/v1/actions/") }
 				s.action = null
 				assertEquals(ElamondException.Kind.Unanswered, assertFailsWith<ElamondException> { client.action("hello", none) }.kind)
+				assertEquals(sent + 1, s.asked.count { it.startsWith("POST /api/v1/actions/") }, "${s.asked}")
 			}
 		}
 		// Nothing there to send it to: not reached, as before.
