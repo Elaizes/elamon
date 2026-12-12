@@ -219,6 +219,7 @@ export const S = {
 		errNotApplied: 'The monitor didn’t change in time. Check it at the computer, or try again.',
 		errWaitingForAScreen: 'It turns on once a screen wakes up: no screen shows a picture now.',
 		errUnreachable: 'Can’t reach the computer',
+		noAnswer: 'The answer didn’t arrive: the action may have run',
 		errCode: 'The computer said: {0}',
 		errUnknown: 'Something went wrong',
 	},

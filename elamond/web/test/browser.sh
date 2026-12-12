@@ -2,7 +2,8 @@
 # The page in a real browser: a headless Chromium driven by Playwright (browser.py) against a
 # throwaway elamond on 127.0.0.1, with settings, data and a port of its own. Pairing by code, the
 # dashboards live from the stream, the theme and the layout picked in the page, the frame (the side
-# bar, its keys, a phone's width), an action with its question, a dashboard left where it was
+# bar, its keys, a phone's width), an action with its question and how a command ended (its
+# output shown by itself where it failed), a dashboard left where it was
 # scrolled to as the settings change, the admin panel (clients, pairing from the page, the files
 # editor, control), the dashboard editor, and the long ranges and the zoom of a graph and a
 # timeline; see browser.py.
@@ -118,6 +119,18 @@ confirm = false
 [actions.nap]
 name = "Nap"
 command = ["sleep", "3"]
+confirm = false
+
+# One that fails, and one stopped at its timeout (G211).
+[actions.fail]
+name = "Fail"
+command = ["sh", "-c", "echo it went wrong; exit 3"]
+confirm = false
+
+[actions.slow]
+name = "Slow"
+command = ["sleep", "5"]
+timeout = 1
 confirm = false
 TOML
 chmod 444 "$main"

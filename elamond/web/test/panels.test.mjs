@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isFingerprint, colonFingerprint, printedFingerprint } from '../js/cert.js';
-import { asked, snap, asNumber, initial, valid, phraseWith, togglePhrase, typedChoice, valueWords } from '../js/actions.js';
+import { asked, snap, asNumber, initial, valid, phraseWith, togglePhrase, typedChoice, valueWords, outcomeOf, isCommandResult } from '../js/actions.js';
 import { errorText } from '../js/errors.js';
 import { errorSentence } from '../js/admin/errors.js';
 import { ApiError } from '../js/api.js';
@@ -89,6 +89,18 @@ test('refusals in words', () => {
 		if (!adminOnly.has(e.error)) assert.notEqual(errorText(err), fill(S.panels.errCode, e.error), e.error);
 	}
 	assert.equal(errorText(new TypeError('fetch failed')), S.panels.errUnreachable);
+});
+
+test('how a command ended, in words: as it ends, the pill under its button', () => {
+	const ran = fx('action-result.json');
+	assert.ok(isCommandResult(ran));
+	assert.deepEqual(outcomeOf(ran), { text: S.panels.done, level: 'normal' });
+	// Ended by a signal, not killed at its timeout: it ran.
+	assert.deepEqual(outcomeOf({ ...ran, exit_code: null }), { text: S.panels.done, level: 'normal' });
+	assert.deepEqual(outcomeOf({ ...ran, exit_code: 3 }), { text: 'Exit 3', level: 'critical' });
+	assert.deepEqual(outcomeOf({ ...ran, exit_code: null, timed_out: true }), { text: S.panels.timedOut, level: 'warning' });
+	// A built-in action's answer, a station's: nothing to say of it.
+	assert.ok(!isCommandResult({ ok: true }) && !isCommandResult({ ok: true, output: 'done' }));
 });
 
 test("every type the fixtures' ui documents use is drawn", async () => {

@@ -307,10 +307,21 @@ export function showOutput(name, r) {
 	close.focus();
 }
 
-/** How a command ended, as a pill: done, its exit code, or timed out. @param {ActionResult} r */
+/**
+ * How a command ended: done, its exit code, or timed out; in the pill under its button and in the
+ * note the page shows as it ends.
+ * @param {ActionResult} r @returns {{ text: string, level: 'normal' | 'warning' | 'critical' }}
+ */
+export function outcomeOf(r) {
+	if (r.timed_out) return { text: P.timedOut, level: 'warning' };
+	if (r.exit_code == null || r.exit_code === 0) return { text: P.done, level: 'normal' };
+	return { text: fill(P.exitCode, r.exit_code), level: 'critical' };
+}
+
+/** How a command ended, as a pill. @param {ActionResult} r */
 export function outcomePill(r) {
-	const [text, cls] = r.timed_out ? [P.timedOut, 'lv-warning'] : r.exit_code == null || r.exit_code === 0 ? [P.done, 'lv-normal good'] : [fill(P.exitCode, r.exit_code), 'lv-critical'];
-	return h('span', { class: `pill outcome ${cls}` }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text);
+	const { text, level } = outcomeOf(r);
+	return h('span', { class: `pill outcome lv-${level}${level === 'normal' ? ' good' : ''}` }, h('span', { class: 'dot', 'aria-hidden': 'true' }), text);
 }
 
 /** Whether an answer tells how a command ended (an action the settings define). @param {any} r */
@@ -322,7 +333,10 @@ export function isCommandResult(r) {
 
 /**
  * The page's way to run actions: asks what is to be asked, sends the request, and says what went
- * wrong in words. Resolves with the answer, or null when nothing ran (cancelled, refused, failed).
+ * wrong in words. A command of the settings, whatever widget ran it, is said as it ends ("Mode:
+ * Done"), and what it printed shown at once where it failed or timed out: once, as it ends, not
+ * again where its button is drawn anew (G211). Resolves with the answer, or null when nothing ran
+ * (cancelled, refused, failed) or its answer didn't come.
  * @param {{ ui: () => import('./types.js').Ui | null, toast: (text: string, level?: 'normal' | 'warning' | 'critical') => void, unauthorized: () => void }} page
  */
 export function actionRunner(page) {
@@ -342,6 +356,7 @@ export function actionRunner(page) {
 			said = phraseWith(name, open, given);
 		}
 		const typed = typedChoice(action, params);
+		// What it is called without the values it sets: on the button that confirms it, before how it ended.
 		const button = said.split(SEPARATOR)[0] || action.name;
 		const ui = page.ui();
 		const confirmOn = !ui || !ui.profile || ui.profile.confirm_actions !== false;
@@ -363,8 +378,14 @@ export function actionRunner(page) {
 				/** @type {any} */
 				const req = { params };
 				if (text != null) req.confirm_text = text;
-				const r = await api(`/api/v1/actions/${encodeURIComponent(action.id)}`, { body: req });
-				return r && typeof r === 'object' ? r : { ok: true };
+				const answer = await api(`/api/v1/actions/${encodeURIComponent(action.id)}`, { body: req });
+				const r = answer && typeof answer === 'object' ? answer : { ok: true };
+				if (isCommandResult(r)) {
+					const { text, level } = outcomeOf(r);
+					page.toast(button + SEPARATOR + text, level);
+					if (level !== 'normal') showOutput(button, r);
+				}
+				return r;
 			} catch (e) {
 				// The computer decides as the action comes that it is to be typed in (the last screen
 				// showing a picture), and says what: asked once here, and sent again with it.
@@ -377,7 +398,10 @@ export function actionRunner(page) {
 					continue;
 				}
 				if (e instanceof ApiError && e.status === 401) page.unauthorized();
-				page.toast(errorText(e), 'critical');
+				// The connection gone before the answer (a browser can't tell it from one never made):
+				// the computer goes on with an action it began, so it may have run.
+				if (e instanceof TypeError) page.toast(P.noAnswer, 'warning');
+				else page.toast(errorText(e), 'critical');
 				return null;
 			}
 		}

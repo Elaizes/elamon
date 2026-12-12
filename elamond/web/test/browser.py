@@ -710,7 +710,9 @@ def activity(page, what):
 
 
 def test_action(T):
-	"""An action with `confirm`: its question; cancelled, nothing runs; confirmed, its output."""
+	"""An action with `confirm`: its question; cancelled, nothing runs; confirmed, its output. How a
+	command ended said as it ends and under its button; its output shown by itself where it failed
+	or timed out, once; an answer that didn't come said as such (G211)."""
 	page = T.page()
 	posts = []
 	page.on('request', lambda r: r.method == 'POST' and '/api/v1/actions/' in r.url and posts.append(r.url))
@@ -760,6 +762,50 @@ def test_action(T):
 	expect(nap).to_be_disabled()
 	expect(page.get_by_role('button', name='Nap: Done')).to_be_visible()
 	check(len(posts) == 2 and len(activity(page, 'action Nap')) == 1, f'Nap ran {len(activity(page, "action Nap"))} times ({len(posts) - 1} asked)')
+
+	# A command that ends well: said at the foot of the page and under its button; its output only
+	# on asking (Greet's, above).
+	toasts = page.locator('#toasts')
+	quiet = page.get_by_role('button', name='Quiet', exact=True)
+	quiet.click()
+	expect(page.get_by_role('button', name='Quiet: Done')).to_be_visible()
+	expect(toasts.get_by_text('Quiet: Done', exact=True)).to_be_visible()
+	expect(page.get_by_role('dialog')).to_have_count(0)
+
+	# One that fails: its output shown by itself as it ends; drawn again (another tab and back), it
+	# says how it ended under its button and doesn't show it again.
+	page.get_by_role('button', name='Fail', exact=True).click()
+	failed = page.get_by_role('dialog', name='Fail', exact=True)
+	expect(failed).to_contain_text('it went wrong')
+	expect(failed).to_contain_text('Exit 3')
+	expect(toasts.get_by_text('Fail: Exit 3', exact=True)).to_be_visible()
+	shot(page, '07-action-failed', full=False)
+	failed.get_by_role('button', name='Close').click()
+	expect(failed).to_be_hidden()
+	expect(page.get_by_role('button', name='Fail: Exit 3')).to_be_visible()
+	page.get_by_role('tab', name='Overview').click()
+	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+	page.get_by_role('tab', name='Control').click()
+	expect(page.get_by_role('button', name='Fail: Exit 3')).to_be_visible()
+	page.wait_for_timeout(500)
+	expect(page.get_by_role('dialog')).to_have_count(0)
+
+	# One stopped at its timeout: the same.
+	page.get_by_role('button', name='Slow', exact=True).click()
+	slow = page.get_by_role('dialog', name='Slow', exact=True)
+	expect(slow).to_contain_text('Timed out')
+	expect(toasts.get_by_text('Slow: Timed out', exact=True)).to_be_visible()
+	slow.get_by_role('button', name='Close').click()
+	expect(slow).to_be_hidden()
+
+	# The connection gone before the answer: the action may have run, rather than "can't reach".
+	page.route('**/api/v1/actions/quiet', lambda route: route.abort('connectionreset'))
+	quiet.click()
+	expect(toasts.get_by_text('The answer didn’t arrive: the action may have run', exact=True)).to_be_visible()
+	expect(toasts.get_by_text('Can’t reach the computer')).to_have_count(0)
+	page.unroute('**/api/v1/actions/quiet')
+	# The browser's own line about the request it reset is what this part wants.
+	page.watch.errors = [e for e in page.watch.errors if 'ERR_CONNECTION_RESET' not in e[1]]
 
 
 def test_rows(T):
