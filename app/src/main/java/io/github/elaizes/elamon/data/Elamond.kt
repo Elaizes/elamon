@@ -57,6 +57,9 @@ class ElamondException(
 
 		/** The computer was asked whether to allow the phone, and said no or didn't answer. */
 		PairDeclined,
+
+		/** An action was sent, and the connection was lost before its answer came: it may have run. */
+		Unanswered,
 	}
 
 	companion object {
@@ -222,6 +225,19 @@ class ElamondClient(
 
 	private fun readBody(c: HttpURLConnection): String = c.inputStream.use { it.reader().readText() }
 
+	/**
+	 * The answer to an action sent on [c], connected: its status checked and its body read. The
+	 * connection lost meanwhile is [ElamondException.Kind.Unanswered], not a computer out of reach.
+	 */
+	private fun answer(c: HttpURLConnection): String = try {
+		checkStatus(c)
+		readBody(c)
+	} catch (e: ElamondException) {
+		throw e
+	} catch (e: IOException) {
+		throw ElamondException(ElamondException.Kind.Unanswered, e.message, e)
+	}
+
 
 	/**
 	 * A request with an optional JSON body; returns the response body.
@@ -307,11 +323,21 @@ class ElamondClient(
 	}
 
 	/**
-	 * Runs the action [id] with [params]. The service kills an action whose request goes away, so
-	 * leaving the screen lets it finish.
+	 * Runs the action [id] with [params]. A service before 0.11.7 kills an action whose request goes
+	 * away, so leaving the screen lets it finish. Sent, and its answer lost on the way, it may have
+	 * run ([answer]).
 	 */
-	suspend fun action(id: String, params: kotlinx.serialization.json.JsonObject, confirmText: String? = null): ActionResult =
-		post<ActionRequest, ActionResult>("$ACTIONS_PATH/" + query(id), ActionRequest(params, confirmText), timeoutMs = Limits.ACTION_TIMEOUT_MS, finishOnCancel = true)
+	suspend fun action(id: String, params: kotlinx.serialization.json.JsonObject, confirmText: String? = null): ActionResult {
+		val body = ProtocolJson.encodeToString(ActionRequest(params, confirmText))
+		return decode(
+			exchange("$ACTIONS_PATH/" + query(id), Limits.ACTION_TIMEOUT_MS, finishOnCancel = true) { c ->
+				c.requestMethod = "POST"
+				// Connected here; the request goes with the first read of the answer.
+				send(c, body)
+				answer(c)
+			},
+		)
+	}
 
 	/**
 	 * The stream of [dashboard] (null: the first tab), a line every [intervalMs]: open first, then

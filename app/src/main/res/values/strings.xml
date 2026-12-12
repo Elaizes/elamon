@@ -195,6 +195,8 @@
 	<string name="err_process_changed">That process has ended or been replaced, so nothing was sent to it. The list is up to date again.</string>
 	<string name="err_failed">It didn\'t work</string>
 	<string name="err_unreachable">Can\'t reach the computer</string>
+	<!-- An action was sent, and the connection was lost before the computer answered. -->
+	<string name="err_unanswered">The answer didn\'t arrive: the action may have run</string>
 	<string name="err_unauthorized">The computer no longer accepts this phone. Pair again.</string>
 	<string name="err_certificate_changed">The computer\'s certificate changed. Pair again if you reset it.</string>
 	<string name="err_wrong_code">Wrong code</string>

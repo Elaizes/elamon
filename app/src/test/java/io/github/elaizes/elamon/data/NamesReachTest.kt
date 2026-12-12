@@ -1,18 +1,7 @@
 package io.github.elaizes.elamon.data
 
-import java.io.File
-import java.io.IOException
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.nio.file.Files
-import java.security.KeyStore
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
-import javax.net.ssl.KeyManagerFactory
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLServerSocket
-import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,74 +21,9 @@ import org.junit.Assume.assumeTrue
  * that forgets the computer asks it, so found, to unpair it.
  */
 class NamesReachTest {
-	/** An elamond stand-in: TLS with its own self-signed certificate, answering hello, and unpair as [unpair] says. */
-	private class Service(val id: String, address: InetAddress, port: Int = 0) : AutoCloseable {
-		private val keys = File(Files.createTempDirectory("elamon-test").toFile(), "key.p12")
-		private val socket: SSLServerSocket
-		val fingerprint: String
+	private val services = mutableListOf<ServiceStandIn>()
 
-		/** Its answer to unpair, a status line and a body; null as before 0.6.2, which hasn't it. */
-		@Volatile var unpair: Pair<String, String>? = null
-
-		/** The requests it had: the method, the path, and the token when one came. */
-		val asked = CopyOnWriteArrayList<String>()
-
-		init {
-			// keytool comes with the JDK the tests run on.
-			val keytool = File(System.getProperty("java.home"), "bin/keytool").path
-			val p = ProcessBuilder(
-				keytool, "-genkeypair", "-alias", "elamond", "-keyalg", "EC", "-groupname", "secp256r1",
-				"-dname", "CN=elamond", "-validity", "2", "-storetype", "PKCS12",
-				"-keystore", keys.path, "-storepass", PASSWORD, "-keypass", PASSWORD,
-			).redirectErrorStream(true).start()
-			p.inputStream.readBytes()
-			check(p.waitFor(60, TimeUnit.SECONDS) && p.exitValue() == 0) { "keytool failed" }
-			val store = KeyStore.getInstance("PKCS12").apply { keys.inputStream().use { load(it, PASSWORD.toCharArray()) } }
-			fingerprint = ElamondClient.sha256Hex(store.getCertificate("elamond").encoded)
-			val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, PASSWORD.toCharArray()) }
-			val tls = SSLContext.getInstance("TLS").apply { init(kmf.keyManagers, null, null) }
-			socket = (tls.serverSocketFactory.createServerSocket() as SSLServerSocket).apply { bind(InetSocketAddress(address, port)) }
-			thread(isDaemon = true) { serve() }
-		}
-
-		val port: Int get() = socket.localPort
-
-		private fun serve() {
-			try {
-				while (true) {
-					val s = socket.accept()
-					thread(isDaemon = true) {
-						runCatching {
-							s.use {
-								val reader = s.inputStream.bufferedReader()
-								val request = reader.readLine()?.split(' ').orEmpty()
-								val headers = generateSequence { reader.readLine()?.ifEmpty { null } }.toList()
-								asked += (request.take(2) + headers.filter { it.startsWith("Authorization:") }).joinToString(" ")
-								val (status, body) = when (val path = request.getOrNull(1)) {
-									"/api/v1/hello" -> "200 OK" to """{"app":"elamon","api":1,"id":"$id","name":"Computer $id","version":"0.5.0","min_app":"0.5.0"}"""
-									else -> unpair?.takeIf { path == "/api/v1/unpair" } ?: ("404 Not Found" to """{"error":"not_found"}""")
-								}
-								val bytes = body.toByteArray()
-								s.outputStream.write("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray() + bytes)
-								s.outputStream.flush()
-							}
-						}
-					}
-				}
-			} catch (_: IOException) {
-				// Closed at the end of the test.
-			}
-		}
-
-		override fun close() {
-			socket.close()
-			keys.parentFile.deleteRecursively()
-		}
-	}
-
-	private val services = mutableListOf<Service>()
-
-	private fun service(id: String, address: String, port: Int = 0) = Service(id, InetAddress.getByName(address), port).also { services += it }
+	private fun service(id: String, address: String, port: Int = 0) = ServiceStandIn(id, InetAddress.getByName(address), port).also { services += it }
 
 	@AfterTest
 	fun stop() = services.forEach { it.close() }
@@ -184,9 +108,5 @@ class NamesReachTest {
 			assertFalse(unpair(machine.copy(fingerprint = "0".repeat(Limits.FINGERPRINT_HEX)), "t0ken"))
 			assertTrue(a.asked.none { "unpair" in it }, a.asked.toString())
 		}
-	}
-
-	private companion object {
-		const val PASSWORD = "elamon-test"
 	}
 }

@@ -66,6 +66,7 @@ fun messageFor(e: Throwable): Message {
 	a.code?.let { code -> CODE_MESSAGES[code]?.let { return Message.Res(it) } }
 	return when (a.kind) {
 		Kind.Unreachable -> Message.Res(R.string.err_unreachable)
+		Kind.Unanswered -> Message.Res(R.string.err_unanswered)
 		Kind.Unauthorized -> Message.Res(R.string.err_unauthorized)
 		Kind.CertificateChanged -> Message.Res(R.string.err_certificate_changed)
 		Kind.WrongCode -> Message.Res(R.string.err_wrong_code)

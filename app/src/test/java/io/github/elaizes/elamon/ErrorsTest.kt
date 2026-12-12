@@ -163,6 +163,8 @@ class ErrorsTest {
 		assertEquals(Message.Res(R.string.err_unauthorized), messageFor(ElamondException(Kind.Unauthorized)))
 		assertEquals(Message.Res(R.string.err_certificate_changed), messageFor(ElamondException(Kind.CertificateChanged)))
 		assertEquals(Message.Res(R.string.err_unreachable), messageFor(ElamondException(Kind.Unreachable, "timeout")))
+		// An action sent, its answer lost on the way: it may have run, the computer was reached (G211).
+		assertEquals(Message.Res(R.string.err_unanswered), messageFor(ElamondException(Kind.Unanswered, "Connection reset")))
 		assertEquals(Message.Res(R.string.err_protocol), messageFor(ElamondException(Kind.Protocol, "Unexpected JSON token")))
 		assertNotEquals(messageFor(ElamondException(Kind.Unauthorized)), messageFor(ElamondException(Kind.CertificateChanged)))
 	}
