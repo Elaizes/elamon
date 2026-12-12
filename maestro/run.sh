@@ -368,7 +368,7 @@ TOML
 	flow maestro/action-away.yaml
 	rm "$work/cfg/elamond.d/away.toml"
 	[[ $(runs "Slow hello") -eq 1 ]] || fail "Slow hello didn't run once with the app sent home: $(cat "$work/data/activity.jsonl")"
-	# Its connection cut as the app was away, the action ran on to its end all the same.
+	# Whether or not Android cut its connection as the app was away, the action ran on to its end.
 	grep -q '"what":"action Slower hello","result":"ok"' "$work/data/activity.jsonl" || fail "Slower hello didn't run to its end with the app's connection cut: $(cat "$work/data/activity.jsonl")"
 fi
 # What is the phone's own: the app starts on the computer opened last, Back to the list; the scale

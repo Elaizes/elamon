@@ -1,10 +1,10 @@
 # What an action says once it has ended (G211), with run.sh's drop-in: Fail on purpose ends with exit
 # 3, and its output opens by itself; Slow hello takes three seconds, and the app is sent home as it
 # runs and brought back once it has ended: the snackbar says it was done, Done is under its button,
-# its output isn't open, and a tap on Done opens it. Slower hello takes nine: Android cuts an app's
-# connections some five seconds after it goes home, so its answer is lost on the way, as a phone's
-# with its screen off; back, the app says either (the answer didn't arrive, or done, where the
-# system keeps them), and run.sh sees it ran to its end. The app is started anew first, so that no
+# its output isn't open, and a tap on Done opens it. Slower hello takes nine: Android may cut an
+# app's connections some seconds after it goes home (an API 37 emulator once did, five seconds on,
+# and other times didn't), and then its answer is lost on the way, as a phone's with its screen off;
+# back, the app says either (the answer didn't arrive, or done), and run.sh sees it ran to its end. The app is started anew first, so that no
 # other action's Done is on screen; the drop-in's actions come first and last among Control's (by
 # their ids), so each is scrolled down to. Right after rotate.yaml; on Overview at the end.
 appId: io.github.elaizes.elamon.debug
