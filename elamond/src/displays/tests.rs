@@ -343,6 +343,32 @@ fn hyprland_is_asked_only_while_someone_looks() {
 }
 
 #[test]
+fn a_hyprland_started_after_the_service_is_found_without_a_client() {
+	let f = Fake::new(DisplaysDef { every: 1, ..quick() });
+	// What hyprctl prints while no Hyprland runs: a list's end alone. That is none, said quietly (G209).
+	std::fs::write(f.dir.join("bin/instances"), "\n]\n\n").unwrap();
+	f.d.start();
+	std::thread::sleep(Duration::from_millis(500));
+	let seen = f.d.seen();
+	assert_eq!((seen.instance.as_deref(), seen.why.as_deref()), (None, Some(NO_HYPRLAND)));
+	assert!(specs(&seen, &quick()).is_empty());
+	// Hyprland starts. Nobody shows the monitors and no action asks; once `HYPRLAND_LOOK` has gone
+	// by, the thread finds it on its own, and the monitors' actions are there.
+	f.instances(&[("one_1", 100)]);
+	std::thread::sleep(Duration::from_millis(1500));
+	assert!(f.d.seen().instance.is_none(), "looked for again before HYPRLAND_LOOK");
+	f.d.lock().looked = Instant::now().checked_sub(cadence::HYPRLAND_LOOK);
+	std::thread::sleep(Duration::from_millis(1500));
+	let seen = f.d.seen();
+	assert_eq!(seen.instance.as_deref(), Some("one_1"));
+	assert!(!specs(&seen, &quick()).is_empty());
+	// Found, it isn't asked again while nobody shows the monitors.
+	let calls = f.lines("log").len();
+	std::thread::sleep(Duration::from_millis(2500));
+	assert_eq!(f.lines("log").len(), calls);
+}
+
+#[test]
 fn settings_without_displays_get_the_starters() {
 	let starter = crate::settings::read_sources(&[crate::settings::Source::new("defaults", crate::settings::DEFAULTS)]).unwrap();
 	let bare = crate::settings::read_sources(&[crate::settings::Source::new("old.toml", "schema = 3\n")]).unwrap();

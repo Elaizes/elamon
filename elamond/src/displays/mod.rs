@@ -205,6 +205,9 @@ pub struct Displays {
 	journal: bool,
 }
 
+/// Why the monitors aren't acted on while hyprctl lists no Hyprland.
+const NO_HYPRLAND: &str = "no Hyprland runs";
+
 /// What is said to the journal, under `displays:`.
 fn say(s: &str) {
 	eprintln!("displays: {s}");
@@ -267,17 +270,20 @@ impl Displays {
 		}
 	}
 
-	/// Reads the monitors once, then while a client shows them, on a thread of its own.
+	/// Reads the monitors once, then while a client shows them, on a thread of its own; while no
+	/// Hyprland is found, it is looked for every `HYPRLAND_LOOK` all the same, so that one started
+	/// after the service (at boot) has its monitors' actions without a client asking first (G209).
 	pub fn start(self: &Arc<Self>) {
 		let me = self.clone();
 		let _ = std::thread::Builder::new().name("displays".into()).spawn(move || {
 			me.refresh();
 			loop {
-				let (wanted, every) = {
+				let (wanted, every, look_again) = {
 					let s = me.lock();
-					(s.wanted_until.is_some_and(|t| t > Instant::now()), Duration::from_secs(s.def.every.max(1)))
+					let look_again = s.instance.is_none() && s.looked.is_none_or(|t| t.elapsed() >= cadence::HYPRLAND_LOOK);
+					(s.wanted_until.is_some_and(|t| t > Instant::now()), Duration::from_secs(s.def.every.max(1)), look_again)
 				};
-				if wanted {
+				if wanted || (look_again && me.programs.hyprctl().is_some()) {
 					me.refresh();
 				}
 				let s = me.lock();
@@ -310,7 +316,7 @@ impl Displays {
 			Failed::Missing => "hyprctl isn't there".to_string(),
 			e => format!("hyprctl instances: {e}"),
 		})?;
-		let Some(newest) = list.first() else { return Err("no Hyprland runs".into()) };
+		let Some(newest) = list.first() else { return Err(NO_HYPRLAND.into()) };
 		if list.len() > 1 {
 			self.say_once(format!("{} Hyprland instances run: acting on the newest, {}", list.len(), newest.instance));
 		}
@@ -343,9 +349,10 @@ impl Displays {
 			return seen;
 		}
 		s.seen_from = Some(began);
+		// None running is how a computer is before its session, not a mistake to tell of.
 		if s.seen.why != seen.why
 			&& self.journal
-			&& let Some(why) = &seen.why
+			&& let Some(why) = seen.why.as_ref().filter(|w| *w != NO_HYPRLAND)
 		{
 			say(&format!("monitors aren't acted on: {why}"));
 		}

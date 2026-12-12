@@ -183,9 +183,12 @@ impl Hyprctl {
 		crate::control::find_program("hyprctl").map(|program| Hyprctl { program })
 	}
 
-	/// The running instances, the newest first.
+	/// The running instances, the newest first. With none, hyprctl prints a list's end alone (`]`).
 	pub fn instances(&self) -> Result<Vec<Instance>, Failed> {
 		let out = run(&self.program, &["-j", "instances"], timeout::HYPRCTL)?;
+		if matches!(out.trim(), "" | "]") {
+			return Ok(Vec::new());
+		}
 		let mut list: Vec<Instance> = serde_json::from_str(&out).map_err(|e| Failed::Said(format!("instances: {e}")))?;
 		list.retain(|i| fit_signature(&i.instance));
 		list.sort_by_key(|i| std::cmp::Reverse(i.time));
