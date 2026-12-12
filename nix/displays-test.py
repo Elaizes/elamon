@@ -90,16 +90,26 @@ with subtest("Hyprland on Lua settings runs as alice, on the virtio GPU's screen
 		("Virtual-1", "drm", 0, False, True), ("A", "headless", 1280, False, True), ("B", "headless", 3200, False, True)
 	], o
 
-with subtest("a phone pairs; the service finds the Hyprland started after it by itself, while the phone shows the monitors"):
+with subtest("the service finds the Hyprland started after it with no client at all, and says nothing of there being none before"):
+	# G209: before Hyprland, hyprctl lists none ("]" alone), which is no mistake to tell the journal of.
+	machine.wait_until_succeeds(f"journalctl _UID=1000 -o cat | grep -q 'displays: Hyprland {SIG} found'", timeout=90)
+	said = machine.succeed("journalctl _UID=1000 -o cat | grep 'displays:' || true")
+	assert "hyprctl instances" not in said and "no Hyprland runs" not in said, said
+
+with subtest("a phone pairs and, while it shows the Control dashboard, gets the monitors' actions and toggles"):
 	machine.wait_until_succeeds("ss -ltnpe | grep :47823 | grep -q uid:1000", timeout=60)
 	paired, auth = pair("pair", "Pixel 9")
 	assert paired["role"] == "admin", paired
-	# The Control dashboard on screen, as the app shows it: the monitors are read every second, and
-	# Hyprland looked for again every 30 seconds while there is none.
+	# The Control dashboard on screen, as the app shows it: the monitors are read every second.
 	machine.succeed(f"systemd-run --unit=stream-watch /bin/sh -c \"/run/current-system/sw/bin/curl -sNk --max-time 900 {APP} {auth} 'https://localhost:47823/api/v1/stream?dashboard=control&widgets={WIDGETS}' > /tmp/stream.out\"")
+	# Hyprland is found already (above); the Control dashboard's monitors come with the first reading
+	# of them now that a client shows them, a tick later.
+	def control_group(doc):
+		board = next((d for d in doc["dashboards"] if d["id"] == "control"), {"widgets": []})
+		return next((w for w in board["widgets"] if w["id"] == "control/display_controls"), None)
 	for _ in range(60):
 		doc = ui(auth)
-		if "display_control" in doc["service"]["features"]:
+		if "display_control" in doc["service"]["features"] and control_group(doc):
 			break
 		machine.sleep(1)
 	else:
