@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { format, number, parts, round, duration, clock, withUnit, bytes, share, percent } from '../js/format.js';
+import { format, number, parts, round, duration, clock, withUnit, bytes, share, percent, time, timeOfDay } from '../js/format.js';
 
 const cases = JSON.parse(readFileSync(new URL('../../fixtures/formats.json', import.meta.url), 'utf8'));
 
@@ -62,4 +62,11 @@ test('durations, shares and a track clock', () => {
 	assert.equal(clock(187), '3:07');
 	assert.equal(clock(3765), '1:02:45');
 	assert.equal(clock(-5), '0:00');
+});
+
+test('a time of day is written as a moment is, without its date (G207)', () => {
+	// 21:40 and 9:05: where the clock has 12 hours, no hour of one digit is written with a 0 before it.
+	for (const at of [new Date(2026, 10, 16, 21, 40).getTime(), new Date(2026, 10, 16, 9, 5).getTime()]) {
+		assert.ok(time(at, true).includes(timeOfDay(at)), `${time(at, true)} hasn't ${timeOfDay(at)} in it`);
+	}
 });

@@ -236,6 +236,11 @@ export function time(v, millis) {
 	return new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
 }
 
+/** A moment's time of day as `time` writes it, without its date: a stretch's end on the day it began. @param {number} ms */
+export function timeOfDay(ms) {
+	return new Date(ms).toLocaleTimeString(undefined, { timeStyle: 'short' });
+}
+
 /** A time of day to the second, the browser's clock: a journal line's. @param {number} ms */
 export function clockTime(ms) {
 	return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });

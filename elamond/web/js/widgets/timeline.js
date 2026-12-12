@@ -106,7 +106,7 @@ export function create(w, env) {
 	/** One stretch as a pointer reads it: "On battery · 16/11/2026, 14:02 – 14:14 · 12 min". @param {import('../timeline.js').Segment} s */
 	function stretchText(s) {
 		const sameDay = new Date(s.from).toDateString() === new Date(s.to).toDateString();
-		const to = sameDay ? new Date(s.to).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : F.time(s.to, true);
+		const to = sameDay ? F.timeOfDay(s.to) : F.time(s.to, true);
 		return fill(S.panels.timelineTouched, stateLabel(s.state), F.time(s.from, true), to, F.duration(Math.trunc((s.to - s.from) / 1000)));
 	}
 
