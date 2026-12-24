@@ -1915,6 +1915,59 @@ DRAFTS = 'elamond.d/drafts-test.toml'
 SAVED = re.compile(r'^Saved; the service took it up')
 
 
+# The columns of each dashboard drawn, at once as it is in the page (before its own observer of its
+# size runs), and those its width there gives: noted by where it is.
+LAID_OUT = """() => {
+	const { columns } = window.layoutOf;
+	window.laidOut = [];
+	new MutationObserver((records) => {
+		for (const r of records) for (const n of r.addedNodes) {
+			if (!(n instanceof Element)) continue;
+			for (const d of [...(n.matches('.dashboard') ? [n] : []), ...n.querySelectorAll('.dashboard')]) {
+				const grid = d.querySelector('.dash-grid');
+				const at = ['.ed-draw', '.ed-mini', '.adm-pv-stage'].find((s) => d.closest(s));
+				if (grid && at && d.isConnected) window.laidOut.push([at, Number(getComputedStyle(grid).getPropertyValue('--cols')), columns(d.clientWidth, at === '.ed-draw' ? '4' : 'auto')]);
+			}
+		}
+	}).observe(document.body, { childList: true, subtree: true });
+}"""
+
+
+def test_drawn(T):
+	"""What the editor's canvas, its "Add widget" and a file's preview draw is laid out at the width
+	it has from the first, not at the window's until its size is noticed (G212)."""
+	page = T.page(viewport={'width': 1700, 'height': 1000})
+
+	def noted(at):
+		until(page, lambda: page.evaluate('(at) => laidOut.some((x) => x[0] === at)', at), f'a dashboard drawn in {at}')
+		wrong = page.evaluate('(at) => laidOut.filter((x) => x[0] === at && x[1] !== x[2])', at)
+		check(not wrong, f'drawn in {at} with [columns, not those its width gives]: {wrong}')
+
+	page.goto(BASE + '/#/tab/overview')
+	expect(page.get_by_role('tablist', name='Dashboards')).to_be_visible()
+	page.evaluate("async () => { window.layoutOf = await import('/web/js/layout.js'); }")
+	page.evaluate(LAID_OUT)
+	page.evaluate("location.hash = '#/edit/overview'")
+	noted('.ed-draw')
+
+	# The service refuses a preview of every example at once where one isn't whole (a switch without
+	# its `param`): asked here for those that are.
+	def whole(route):
+		body = route.request.post_data_json
+		examples = body['editor']['dashboards'].get('editor-examples')
+		if examples:
+			examples['widgets'] = [w for w in examples['widgets'] if w['type'] not in ('toggle', 'select', 'slider', 'timeline')]
+		route.continue_(post_data=json.dumps(body))
+	page.route('**/api/v1/admin/preview', whole)
+	page.get_by_role('button', name='Add widget').click()
+	noted('.ed-mini')
+	page.unroute('**/api/v1/admin/preview')
+	page.get_by_role('dialog').get_by_role('button', name='Close').click()
+	page.evaluate("location.hash = '#/admin/files/elamond.d%2Fdashboards.toml'")
+	page.get_by_role('button', name='Preview').click()
+	noted('.adm-pv-stage')
+
+
 def test_drafts(T):
 	"""What the editor saves is what it shows: a change made while a save is on its way is kept, and
 	saved by the next one; nothing is saved while a field shows what can't be."""
@@ -2014,7 +2067,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_drafts, test_forget]
 
 
 def main():

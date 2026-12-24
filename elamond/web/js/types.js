@@ -39,8 +39,9 @@
  *   memory?: Map<string, any> }} ViewHooks
  *
  * A dashboard drawn: its element, the next data, and away. `clear` drops every value shown (the
- * connection went: no stale numbers), until the next `update`.
- * @typedef {{ el: HTMLElement, update: (data: Data) => void, destroy: () => void, clear?: () => void }} DashboardView
+ * connection went: no stale numbers), until the next `update`. `relayout` lays it out at the width it
+ * has where it was put: to be called once it is in the page, as before it has the window's.
+ * @typedef {{ el: HTMLElement, update: (data: Data) => void, destroy: () => void, clear: () => void, relayout: () => void }} DashboardView
  *
  * What every part of the page is handed: the service as `hello` says, the `ui` as last read, and
  * the page's ways about.

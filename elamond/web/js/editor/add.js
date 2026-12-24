@@ -81,6 +81,7 @@ export function addDialog(opts) {
 				views.push(view);
 				mini.replaceChildren();
 				mini.append(view.el);
+				view.relayout();
 			} catch {}
 		}
 	};

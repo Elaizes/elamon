@@ -61,9 +61,8 @@ function controlOff(reason) {
  * One dashboard of `ui`, drawn; `update` takes each `data` for it. Used by the machine view, the
  * admin panel's preview and the dashboard editor. Holds no state of its own outside the view, so
  * several can be mounted at once.
- * `relayout` lays it out at the width it has where it was put: before, it has the window's.
  * @param {Ui} ui @param {string} dashboard @param {import('./types.js').ViewHooks} [hooks]
- * @returns {import('./types.js').DashboardView & { clear: () => void, relayout: () => void }}
+ * @returns {import('./types.js').DashboardView}
  */
 export function dashboardView(ui, dashboard, hooks = {}) {
 	const dash = (ui.dashboards || []).find((d) => d.id === dashboard);

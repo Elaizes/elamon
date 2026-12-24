@@ -155,6 +155,8 @@ export class Canvas {
 		this.assigned = this.assign();
 		const list = Array.isArray(dash[WIDGETS]) ? dash[WIDGETS] : [];
 		this.el.append(this.grid(list, []));
+		// Drawn before their cells were in the page: laid out at the width each has there (G212).
+		for (const c of this.cells.values()) c.view?.relayout();
 		if (!list.length) this.el.append(h('p', { class: 'muted ed-empty' }, S.editor.noWidgets));
 		if (focused !== undefined) this.focus(parsePath(focused));
 	}
@@ -284,6 +286,7 @@ export class Canvas {
 				cell.view = dashboardView(ui, dash.id, { preview: true, columns: '4' });
 				if (d.data) cell.view.update(d.data);
 				draw.append(cell.view.el);
+				cell.view.relayout();
 			} catch {
 				draw.append(h('p', { class: 'muted ed-placeholder' }, S.editor.cantDraw));
 			}

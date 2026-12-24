@@ -159,6 +159,7 @@ export function openPreview(env, files, openMistake) {
 				try {
 					view = dashboardView(ui, shown, { preview: true });
 					stage.append(view.el);
+					view.relayout();
 					drawnFor = key;
 				} catch (e) {
 					stage.append(h('p', { class: 'note critical' }, fill(T.cantDraw, String(e instanceof Error ? e.message : e))));
