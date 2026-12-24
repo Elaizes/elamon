@@ -11,7 +11,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'v[0-9]*']
   pull_request:
 
 # Reading the code is all any job needs.
