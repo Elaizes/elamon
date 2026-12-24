@@ -2040,6 +2040,8 @@ dashboards = ["overview", "processes", "sensors", "control", "unknown"]
 		expect(lamp).to_be_disabled()
 		expect(mode.first).to_be_disabled()
 		expect(slider).to_be_disabled()
+		# At its least, not filled to a number nobody read.
+		check(slider.input_value() == '0', f'the slider with no reading is at {slider.input_value()}')
 		shot(page, '29-unknown', full=False)
 		level.write_text('{"now": 4}\n')
 		SWITCH.write_text('off\n')

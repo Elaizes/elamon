@@ -27,7 +27,7 @@ export function create(w, env) {
 	const show = () => {
 		// No reading (none yet, or the connection went): no value shown, nothing to set it from.
 		const n = numberOf(last);
-		if (!dragging && n != null) input.value = String(n);
+		if (!dragging) input.value = String(n ?? min);
 		const shown = dragging ? words(Number(input.value)) : n != null ? words(n) : F.DASH;
 		setText(value, shown);
 		input.setAttribute('aria-valuetext', shown);
