@@ -1,5 +1,5 @@
 # What an action says once it has ended (G211), with run.sh's drop-in: Fail on purpose ends with exit
-# 3, and its output opens by itself; Slow hello takes three seconds, and the app is sent home as it
+# 3, and its output opens by itself; Killed on purpose, which a signal ends, says so and opens too; Slow hello takes three seconds, and the app is sent home as it
 # runs and brought back once it has ended: the snackbar says it was done, Done is under its button,
 # its output isn't open, and a tap on Done opens it. Slower hello takes nine: Android may cut an
 # app's connections some seconds after it goes home (an API 37 emulator once did, five seconds on,
@@ -40,6 +40,31 @@ appId: io.github.elaizes.elamon.debug
 - back
 - extendedWaitUntil:
     notVisible: ".*failing on purpose.*"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "Killed on purpose"
+          timeout: 30000
+          speed: 40
+          centerElement: true
+- tapOn: "Killed on purpose"
+- extendedWaitUntil:
+    visible: "Killed on purpose\\?"
+    timeout: 10000
+- tapOn:
+    text: "Killed on purpose"
+    rightOf: "Cancel"
+- extendedWaitUntil:
+    visible: ".*as far as it got.*"
+    timeout: 15000
+- assertVisible: "Ended by a signal"
+- takeScreenshot: 57-action-signalled-output
+- back
+- extendedWaitUntil:
+    notVisible: ".*as far as it got.*"
     timeout: 10000
 # A slow one, left running as the app goes home.
 - retry:

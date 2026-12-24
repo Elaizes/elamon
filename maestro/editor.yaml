@@ -9,6 +9,28 @@ appId: io.github.elaizes.elamon.debug
 - extendedWaitUntil:
     visible: "This phone's role: Owner.*"
     timeout: 30000
+# The tabs' editor, from Settings, where an owner may open it.
+- tapOn: "More"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Edit what this phone shows"
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: 78-owner-settings
+- tapOn: "Edit what this phone shows"
+- extendedWaitUntil:
+    notVisible: "Edit what this phone shows"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Tabs, widget and tiles"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 79-editor-tabs
+- back
+- extendedWaitUntil:
+    visible: "Edit what this phone shows"
+    timeout: 10000
+- back
 - tapOn: "Test"
 - extendedWaitUntil:
     visible: "Test load"

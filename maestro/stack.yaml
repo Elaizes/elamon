@@ -10,7 +10,7 @@ appId: io.github.elaizes.elamon.debug
 - tapOn: "More"
 - tapOn: "Settings"
 - scrollUntilVisible:
-    element: "Own theme"
+    element: "Pure black"
     timeout: 10000
 - back
 - extendedWaitUntil:
@@ -22,5 +22,5 @@ appId: io.github.elaizes.elamon.debug
 - tapOn: "More"
 - tapOn: "Settings"
 - scrollUntilVisible:
-    element: "Own theme"
+    element: "Pure black"
     timeout: 10000

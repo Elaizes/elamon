@@ -1,5 +1,6 @@
 # The role admin again (run.sh: elamond clients role all admin), the computer's screen open: the
-# computer offers the dashboard editor to the role owner alone, so its menu has none of it.
+# computer offers the dashboard editor to the role owner alone, so its menu has none of it, and Settings
+# says where the tabs are changed.
 appId: io.github.elaizes.elamon.debug
 ---
 - extendedWaitUntil:
@@ -11,9 +12,20 @@ appId: io.github.elaizes.elamon.debug
     timeout: 10000
 - assertNotVisible: "Edit dashboard"
 - assertNotVisible: "New dashboard"
-- assertNotVisible: "Edit tabs"
+- assertNotVisible: "Tabs, widget and tiles"
 - takeScreenshot: 88-admin-no-editor
 - back
 - extendedWaitUntil:
     notVisible: "Forget computer"
+    timeout: 10000
+- tapOn: "More"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Changed in the computer.s settings"
+    timeout: 20000
+- assertVisible: "Tabs, widget and tiles"
+- takeScreenshot: 89-admin-settings
+- back
+- extendedWaitUntil:
+    visible: "This phone's role: Admin.*"
     timeout: 10000

@@ -511,7 +511,7 @@ scenario() {
 		grep -q '"what":"display output DP-1 off","result":"ok"' "$work/data/activity.jsonl" || fail "the activity log has no DP-1 off"
 		;;
 	# What is the phone's own: the app starts on the computer opened last, Back to the list; the scale
-	# and the app's own theme kept across a restart; the Test tab's timeline tells shares of the time.
+	# and the theme set on the phone kept across a restart; the Test tab's timeline tells shares of the time.
 	look) flow look ;;
 	# The long ranges (0.11.6), named in a drop-in of their own with the computer's screen open; then
 	# the drop-in goes with 36 hours shown and zoomed: the graph is back on its own range without a
@@ -574,7 +574,7 @@ scenario() {
 		flow rotate
 		[[ $(runs "Say hello") -eq 1 && $(runs "Mode fast") -eq 1 ]] || fail "not one run of each action confirmed across a rotation: $(cat "$work/data/activity.jsonl")"
 		;;
-	# What an action says once it has ended (G211): one that fails, and slow ones the app is sent home
+	# What an action says once it has ended (G211): one that fails, one a signal ends, and slow ones the app is sent home
 	# during. In a drop-in of their own: Control's actions are as every other scenario sees them.
 	action-away)
 		cat > "$work/cfg/elamond.d/away.toml" <<'TOML'
@@ -591,6 +591,11 @@ confirm = false
 [actions.fail]
 name = "Fail on purpose"
 command = ["sh", "-c", "echo failing on purpose; exit 3"]
+confirm = false
+
+[actions.killed]
+name = "Killed on purpose"
+command = ["sh", "-c", "echo as far as it got; kill -KILL $$"]
 confirm = false
 TOML
 		flow action-away

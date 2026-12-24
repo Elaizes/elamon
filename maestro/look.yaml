@@ -1,8 +1,8 @@
 # What is the phone's own (0.8.1): the app starts on the computer opened last, with Home under it;
 # the Test tab's timeline of the simulated UPS, whose settings say legend = "both", tells shares of
-# the time and durations, on its own range and a long one; the scale (Settings → Display) at its
-# largest and the app's own theme, light over the profile's dark, both kept across a restart; then
-# both put back.
+# the time and durations, on its own range and a long one; in Settings, the theme,
+# light over the profile's dark, and the scale at its largest, both kept across a restart; then both
+# put back.
 appId: io.github.elaizes.elamon.debug
 ---
 - launchApp:
@@ -35,13 +35,25 @@ appId: io.github.elaizes.elamon.debug
     timeout: 20000
 - takeScreenshot: 42-legend-both-7-days
 - tapOn: "24 h"
-# Settings, from the computer: Display.
+# Settings, from the computer: as its profile says (dark), until something is set here.
 - tapOn: "More"
 - tapOn: "Settings"
-- scrollUntilVisible:
-    element: "Own theme"
+- extendedWaitUntil:
+    visible: "This phone"
     timeout: 10000
-- assertVisible: "100% of the phone.s own size.*"
+- assertVisible: "Light"
+- assertNotVisible: "Use the computer.s settings"
+- takeScreenshot: 43-settings-as-the-profile
+- tapOn: "Light"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Use the computer.s settings"
+    timeout: 20000
+- takeScreenshot: 44-set-here-light
+- scrollUntilVisible:
+    element: "100% of the phone.s own size.*"
+    timeout: 10000
+    centerElement: true
 # To the slider's end; again if a busy emulator loses the swipe's last move, which leaves it a
 # step short (135%).
 - repeat:
@@ -53,24 +65,15 @@ appId: io.github.elaizes.elamon.debug
           from: "Scale of the app"
           direction: RIGHT
       - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element: "1[0-9]+% of the phone.s own size.*"
+          timeout: 10000
+          centerElement: true
 - extendedWaitUntil:
     visible: "140% of the phone.s own size.*"
     timeout: 10000
 - waitForAnimationToEnd
-- takeScreenshot: 43-scale-140
-- scrollUntilVisible:
-    element: "Own theme"
-    timeout: 10000
-- tapOn: "Own theme"
-- scrollUntilVisible:
-    element: "Set here, the same with every computer"
-    timeout: 10000
-- scrollUntilVisible:
-    element: "Light"
-    timeout: 10000
-- tapOn: "Light"
-- waitForAnimationToEnd
-- takeScreenshot: 44-own-theme-light
+- takeScreenshot: 45-scale-140
 # Started again: on the computer, at 140%, its theme the phone's (a screenshot to look at).
 - launchApp:
     stopApp: true
@@ -78,34 +81,32 @@ appId: io.github.elaizes.elamon.debug
     visible: "Overview"
     timeout: 20000
 - waitForAnimationToEnd
-- takeScreenshot: 45-restarted-140-light
+- takeScreenshot: 46-restarted-140-light
 # Back: the list of computers, not out of the app.
 - back
 - extendedWaitUntil:
     visible: "Add computer"
     timeout: 10000
-- takeScreenshot: 46-back-to-the-list
+- takeScreenshot: 47-back-to-the-list
 - tapOn: "Settings"
 - scrollUntilVisible:
-    element: "Own theme"
-    timeout: 10000
-- assertVisible: "140% of the phone.s own size.*"
-- scrollUntilVisible:
-    element: "Set here, the same with every computer"
-    timeout: 10000
-- takeScreenshot: 47-settings-kept
-# Put back: 100%, and the theme each profile says.
+    element: "140% of the phone.s own size.*"
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: 48-settings-kept
+# Put back: 100%, which the computer's settings don't touch, and then those.
 - tapOn: "Reset to 100%"
-- extendedWaitUntil:
-    visible: "100% of the phone.s own size.*"
-    timeout: 10000
+- waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Own theme"
+    element: "Use the computer.s settings"
     timeout: 10000
-- tapOn: "Own theme"
+    centerElement: true
+- assertVisible: "100% of the phone.s own size.*"
+- tapOn: "Use the computer.s settings"
 - extendedWaitUntil:
-    visible: "As each computer.s profile says"
+    notVisible: "Use the computer.s settings"
     timeout: 10000
+- takeScreenshot: 49-settings-put-back
 - back
 - extendedWaitUntil:
     visible: "Add computer"

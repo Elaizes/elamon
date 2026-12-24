@@ -3,7 +3,7 @@
 appId: io.github.elaizes.elamon.debug
 ---
 - scrollUntilVisible:
-    element: "Own theme"
+    element: "Pure black"
     timeout: 20000
 - takeScreenshot: 16-settings-after-the-process-died
 - back

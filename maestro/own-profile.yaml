@@ -10,3 +10,19 @@ appId: io.github.elaizes.elamon.debug
 - assertVisible: "Test"
 - assertNotVisible: "Processes"
 - takeScreenshot: 21-own-profile-light
+# Settings: nothing set here, and what the computer alone decides, to read.
+- tapOn: "More"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "This phone"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Every 1 s"
+    timeout: 20000
+    centerElement: true
+- assertNotVisible: "Use the computer.s settings"
+- takeScreenshot: 22-from-the-computer
+- back
+- extendedWaitUntil:
+    visible: "Overview"
+    timeout: 10000
