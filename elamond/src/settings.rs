@@ -1084,6 +1084,7 @@ pub fn warnings(c: &Config) -> Vec<String> {
 			out.extend(secret_file_warning(&format!("sources.{id}.token_file"), p, "its reads fail until it is"));
 		}
 	}
+	out.extend(crate::timing(c).2);
 	crate::events::def::warnings(c, &mut out);
 	out
 }
@@ -3409,6 +3410,18 @@ path = "sys/temp"
 		let settings = warned(file(&dropins.join("nut.toml"), 0o600));
 		assert!(settings[0].ends_with("is read as settings, being a .toml in elamond.d/: keep it elsewhere"), "{settings:?}");
 		std::fs::remove_dir_all(&dir).unwrap();
+	}
+
+	#[test]
+	fn a_history_longer_than_is_kept_is_warned_of() {
+		let warned = |text: &str| {
+			let c = read(&over(&[("a.toml", text)])).unwrap();
+			warnings(&c).into_iter().filter(|w| w.starts_with("history_minutes")).collect::<Vec<_>>()
+		};
+		let w = warned("history_minutes = 1440\n");
+		assert!(w.len() == 1 && w[0].contains("keeping 7200, 7200 s"), "{w:?}");
+		assert!(warned("history_minutes = 120\n").is_empty() && warned("history_minutes = 1440\ninterval_ms = 10000\n").len() == 1);
+		assert!(warned("history_minutes = 1200\ninterval_ms = 10000\n").is_empty());
 	}
 
 	#[test]

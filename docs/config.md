@@ -195,7 +195,7 @@ The default is what a key left out is; the starter file writes most of them out.
 | `name` | string | the host name | the computer's name in the app |
 | `mdns` | bool | `true` | announce the service on the local network |
 | `interval_ms` | integer, 250–10 000 | 1000 | the service's tick: how often it reads the computer |
-| `history_minutes` | integer, 1–1440 | 10 | how far back graphs reach |
+| `history_minutes` | integer, 1–1440 | 10 | how far back graphs reach, 7200 readings at most: two hours at the usual `interval_ms` (`elamond check` says when that is less than asked) |
 | `control` | bool | `false` | let paired clients act on the computer, as far as their roles allow |
 | `default_role` | `glance` \| `monitor` \| `operate` \| `admin` \| `owner` | `admin` | the role of a client paired without `--role` |
 | `default_profile` | profile id | `default` | the profile a phone's own table uses when `elamond pair` isn't given `--profile`, and the profile of a phone whose profile is gone |
