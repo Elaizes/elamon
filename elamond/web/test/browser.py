@@ -1863,7 +1863,7 @@ SAVED = re.compile(r'^Saved; the service took it up')
 
 def test_drafts(T):
 	"""What the editor saves is what it shows: a change made while a save is on its way is kept, and
-	saved by the next one."""
+	saved by the next one; nothing is saved while a field shows what can't be."""
 	page = T.page(allow=[(404, r'^/api/v1/admin/file$')], viewport={'width': 1440, 'height': 1000})
 	page.goto(BASE + '/#/admin')
 	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
@@ -1891,6 +1891,31 @@ def test_drafts(T):
 		save.click()
 		until(page, lambda: drafts()['title'] == 'Second', 'the change made meanwhile, saved')
 		expect(save).to_be_disabled()
+
+		# A number past its most, typed over one that was right on the way: not saved as that one.
+		page.get_by_role('listitem', name=re.compile(r'^Load, ')).click()
+		range_ = page.get_by_role('spinbutton', name=re.compile(r'^Range'))
+		range_.fill('600')
+		expect(save).to_be_enabled()
+		range_.fill('600000')
+		expect(range_).to_have_attribute('aria-invalid', 'true')
+		expect(save).to_be_disabled()
+		expect(save).to_have_attribute('title', "A field here holds what can't be saved: put it right first.")
+		# What is no number at all: the same, not a key taken out.
+		range_.fill('')
+		range_.press_sequentially('-')
+		expect(range_).to_have_attribute('aria-invalid', 'true')
+		expect(save).to_be_disabled()
+		# Put right, it saves; a form closed with a wrong one in it keeps the last that was right.
+		range_.fill('300')
+		save.click()
+		until(page, lambda: drafts()['widgets'][0]['range'] == 300, 'the range put right, saved')
+		page.get_by_role('listitem', name=re.compile(r'^Load, ')).click()
+		range_.fill('120')
+		range_.fill('0')
+		expect(save).to_be_disabled()
+		page.keyboard.press('Escape')
+		expect(save).to_be_enabled()
 	finally:
 		editor = api(page, '/api/v1/admin/editor')
 		if any(d['id'] == 'drafts' and d.get('editor') for d in editor['dashboards']):

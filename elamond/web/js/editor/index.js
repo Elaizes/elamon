@@ -181,6 +181,8 @@ class Editor {
 
 		this.el = h('div', { class: 'ed' }, h('p', null, S.core.loading));
 		root.append(this.el);
+		// A field left not right, or put right, turns Save off or on: after the field's own listeners.
+		for (const type of ['input', 'change', 'click']) this.el.addEventListener(type, () => this.renderDirty());
 		this.canvas = new Canvas({
 			desc: () => this.desc,
 			dash: () => this.dash.value,
@@ -297,6 +299,11 @@ class Editor {
 		return this.isNew || isDirty(this.dash) || [...this.profiles.values()].some(isDirty);
 	}
 
+	/** The first field that shows what the draft can't take (it keeps what it had before). @returns {HTMLElement | null} */
+	wrong() {
+		return this.el.querySelector('[aria-invalid="true"]');
+	}
+
 	// ------------------------------------------------------------ drawing
 
 	build() {
@@ -378,8 +385,9 @@ class Editor {
 		if (!this.dirtyEl || !this.saveBtn) return;
 		const dirty = this.dirty();
 		this.dirtyEl.hidden = !dirty;
-		this.saveBtn.disabled = !dirty || this.saving || !this.desc.writable;
-		this.saveBtn.title = this.desc.writable ? '' : this.desc.why || S.editor.notWritable;
+		const wrong = !!this.wrong();
+		this.saveBtn.disabled = !dirty || this.saving || !this.desc.writable || wrong;
+		this.saveBtn.title = !this.desc.writable ? this.desc.why || S.editor.notWritable : wrong ? S.editor.wrongField : '';
 		if (this.profileCard) this.profileCard.renderSummary();
 	}
 
@@ -432,6 +440,8 @@ class Editor {
 	renderSide() {
 		const side = /** @type {HTMLElement} */ (this.side);
 		side.replaceChildren();
+		// A field that wasn't right went with the form.
+		this.renderDirty();
 		this.form = null;
 		const w = this.selected ? widgetAt(this.dash.value, this.selected) : null;
 		document.body.classList.toggle('ed-sheet-open', !!w && this.sheetOpen);
@@ -717,6 +727,8 @@ class Editor {
 
 	async save() {
 		if (this.saving || !this.dirty()) return;
+		const wrong = this.wrong();
+		if (wrong) return wrong.focus();
 		this.saving = true;
 		this.renderDirty();
 		/** @type {((base: string | null) => Promise<any>)[]} */

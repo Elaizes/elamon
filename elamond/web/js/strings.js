@@ -647,6 +647,7 @@ export const S = {
 		saved: 'Saved; the service took it up (generation {0}).',
 		partlySaved: 'Part of it was saved before this:',
 		notWritable: "The editor's file can't be written.",
+		wrongField: "A field here holds what can't be saved: put it right first.",
 		notWritableWhy: "The editor's file {0} can't be written: {1}. You can change the dashboard and see it here, not save it.",
 
 		// Where a dashboard comes from.

@@ -287,7 +287,8 @@ function numberInput(k, value, set, id, placeholder) {
 	const range = typeof k.min === 'number' && typeof k.max === 'number' ? fill(S.editor.between, k.min, k.max) : typeof k.min === 'number' ? fill(S.editor.atLeast, k.min) : typeof k.max === 'number' ? fill(S.editor.atMost, k.max) : '';
 	const note = h('p', { class: 'ed-local', hidden: true });
 	input.addEventListener('input', () => {
-		if (input.value === '') {
+		// Emptied, not what the browser can't read as a number ("-"), whose value it gives as empty too.
+		if (input.value === '' && !input.validity.badInput) {
 			note.hidden = true;
 			input.setAttribute('aria-invalid', 'false');
 			set(undefined);
@@ -546,6 +547,7 @@ function jsonControl(value, set, id, why) {
 	area.addEventListener('input', () => {
 		if (area.value.trim() === '') {
 			note.hidden = true;
+			area.setAttribute('aria-invalid', 'false');
 			set(undefined);
 			return;
 		}
