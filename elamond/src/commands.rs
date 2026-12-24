@@ -164,7 +164,11 @@ pub fn edit(args: &[String]) -> Result<(), String> {
 	if store::from_nix_store(&target) {
 		return Err(format!("{} comes from the Nix store; change it where it is made, or put your own settings in a drop-in in {}/", target.display(), store::DROPIN_DIR));
 	}
-	let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+	if original.is_none() && fs::symlink_metadata(&target).is_ok() {
+		return Err(format!("{} is a link to a file that isn't there", target.display()));
+	}
+	let real = real_of(&target);
+	let dir = real.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
 	if fs::create_dir_all(dir).is_err() || fs::metadata(dir).is_ok_and(|m| m.permissions().readonly()) {
 		return Err(format!("can't write to {}; is it managed elsewhere (NixOS, Home Manager)? A drop-in in elamond.d/ is yours to edit", dir.display()));
 	}
@@ -258,10 +262,15 @@ fn mode_for(path: &Path) -> u32 {
 	store::mode_of(path, 0o600)
 }
 
-/// Replaces `path` with `text` in one step, keeping its permissions (only its owner's for a new
-/// file). The text is never in a file others may read where the settings themselves aren't.
+/// Replaces `path`, or the file it is a link to, with `text` in one step, keeping its permissions
+/// (only its owner's for a new file). The text is never in a file others may read where the settings themselves aren't.
 fn save(path: &Path, text: &str) -> io::Result<()> {
-	store::replace_as(path, text.as_bytes(), mode_for(path))
+	store::replace_as(&real_of(path), text.as_bytes(), mode_for(path))
+}
+
+/// The file `path` is, or leads to as a link (settings kept in a dotfiles folder).
+fn real_of(path: &Path) -> PathBuf {
+	fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Keeps an edit the settings refused beside `target`, as `<name>.broken`, as private as it.
@@ -719,6 +728,20 @@ mod tests {
 		settings::read_sources(&[Source::new("a.toml", text)]).unwrap();
 		let e = defaults_table("dashboards.nope").unwrap_err();
 		assert!(e.starts_with("no table \"dashboards.nope\" in the defaults; they have profiles.default, dashboards.header, dashboards.overview"), "{e}");
+	}
+
+	#[test]
+	fn an_edit_goes_to_the_file_a_link_leads_to() {
+		// The settings kept in a dotfiles folder and linked from here: the link stays one.
+		let dir = std::env::temp_dir().join(format!("elamond-link-{}", data_encoding::HEXLOWER.encode(&store::random_bytes::<6>())));
+		fs::create_dir_all(dir.join("dotfiles")).unwrap();
+		let (real, link) = (dir.join("dotfiles/elamond.toml"), dir.join("elamond.toml"));
+		fs::write(&real, "port = 1\n").unwrap();
+		std::os::unix::fs::symlink("dotfiles/elamond.toml", &link).unwrap();
+		save(&link, "port = 2\n").unwrap();
+		assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+		assert_eq!(fs::read_to_string(&real).unwrap(), "port = 2\n");
+		fs::remove_dir_all(dir).unwrap();
 	}
 
 	#[test]
