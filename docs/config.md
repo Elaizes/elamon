@@ -1322,6 +1322,9 @@ How a client writes a number. Named ones:
 
 And a pattern: `"{:.0}"`, `"{:.2}"` — that many decimals, 6 at most, then the unit.
 
+A widget's number comes to the client with one decimal, so in `load` and `"{:.2}"` 0.42 reads `0.40`
+there. In a `text` and other strings with values the service writes it, from the exact value: `0.42`.
+
 Halves round away from zero (`12.5%` reads `13%`); a unit follows its number after a space, but
 `%`, `°C` and `°F`, which follow it directly. `bytes` and `rate` scale by 1024 (B, KiB, MiB, GiB,
 TiB), a rate in `bit/s` by 1000 (bit, kbit, Mbit, Gbit); the scaled number has two decimals under

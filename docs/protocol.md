@@ -43,13 +43,22 @@ From elamond 1.0 on, for as long as `api` is 2:
 - **Frozen**: everything under `/api/v1/` described here, the mDNS records and the pairing link. A route,
   a field, a code or a widget's key keeps its name and its meaning, and none is taken away. The
   [settings schema](config.md), 3, is frozen the same way.
-- **May be added**: fields, routes, widget types, features, kinds of action, error codes, all optional.
-  Clients ignore the ones they don't know.
-- **Not frozen**: the [admin API](#admin-api), but for [the dashboard editor](#the-dashboard-editor). Its
-  only client is the page, which comes in the same binary, so both change together. The editor's routes,
-  `/api/v1/admin/editor…`, are frozen, as the app uses them.
-- **Not part of the protocol**: the page's files, the wording of any `message` or text meant for a
-  person, and the output of `elamond`'s commands.
+- **May be added**: fields, routes, query parameters, widget types and their keys, lines of the
+  stream, features, kinds of action and of parameter, error codes, and words where this document
+  lists them (a `level`, a `state`, an `off_reason`); all optional. A client ignores a field, a key
+  or a line it doesn't know, and doesn't fail on a word or a code it doesn't know: a `level` it
+  draws as `normal`, a code it takes by its status, a parameter of a kind it doesn't know it asks
+  for as text, which the service checks. A limit given here (a size, a count, a time) holds on the
+  side a client leans on: the service goes on taking what is within it, and sends, or keeps a client
+  waiting, no more than it says.
+- **Not frozen**: the [admin API](#admin-api): its only client is the page, which comes in the same
+  binary, so both change together. What the app uses of it is frozen as the rest is: the routes of
+  [the dashboard editor](#the-dashboard-editor), `/api/v1/admin/editor…`, and
+  [`POST /api/v1/admin/preview`](#post-apiv1adminpreview) with an `editor` draft, each with its
+  answers and refusals, and with who may ask and how large a body may be.
+- **Not part of the protocol**: the page's files, the output of `elamond`'s commands, and the
+  wording of text meant for a person. A `message` is such text unless this document says what it
+  holds (a word it lists, a parameter's name, the text to type): then it is frozen as a code is.
 
 ### Another client
 
@@ -62,8 +71,8 @@ widget types it draws. Three things to know:
 - `fahrenheit` and `network_bits` in the profile say in which units the values already come. Read them,
   or a value in °F is labelled °C.
 - A stream sends a `data` line with `history` not only first and after a change of dashboard, but also
-  after a `ui` line whose document changed the graphs of the dashboard shown. Take it whenever it comes,
-  in place of the points kept.
+  after a `ui` line that changed the dashboard shown or the header. Take it whenever it comes, in
+  place of the points kept.
 
 ### `GET /api/v1/hello` (no token)
 
@@ -551,8 +560,8 @@ Lines:
 2. `data`, every interval: `{ "type": "data", "t": <Unix ms>, "dashboard": "<id>", "widgets": { … } }`,
    the state of each widget of the dashboard by its id, nested groups included, and of the
    header's widgets (`header/os`…) whatever dashboard is on screen. The first after opening, after
-   the dashboard changed, or after a new `ui` that describes the dashboard on screen otherwise, also
-   has `history`: the graphs' points so far, in place of those the client has. It comes at once,
+   the dashboard changed, or after a new `ui` with the dashboard on screen or the header not as it
+   was, also has `history`: the graphs' points so far, in place of those the client has. It comes at once,
    from the reading there is (with the next reading for a client that opened another stream within
    half the interval): a widget whose source isn't read yet (the processes, monitors, media
    players, the volume, NVIDIA GPUs or the links, read only while a client shows them) has no state
@@ -589,8 +598,9 @@ as it is (but past 100 segments, a short `none` alone, upsd out of reach for a m
 again, is part of the segment before it), and a client draws every segment a pixel or two wide at
 least. Neighbours of one state are one segment.
 
-Numbers in states come rounded to one decimal (`blend` to three); a client formats them by the
-widget's `format` and `unit` ([config.md](config.md#formats)).
+Numbers in states and in history come rounded: to one decimal now (`blend` to three), and a later
+service may send more. A client formats what it shows by the widget's `format` and `unit`
+([config.md](config.md#formats)).
 
 `history`: `{ "<widget id>": { "t": [ … ], "v": [[ … ], [ … ]] } }` for each `graph` and each
 `value` with `spark`, oldest first, one array per series, `null` where a value was missing,
@@ -950,8 +960,8 @@ journal (`journalctl --user -u elamond`).
 
 ## Admin API
 
-The page's own, and [not frozen](#what-is-frozen-with-10), but for
-[the dashboard editor](#the-dashboard-editor).
+The page's own, and [not frozen](#what-is-frozen-with-10), but for what the app uses:
+[the dashboard editor](#the-dashboard-editor) and the [preview](#post-apiv1adminpreview) of its draft.
 
 For the role `[web] role` names (`owner` unless the settings say) and above, whether by the cookie
 of a browser or the `Bearer` token of a phone; any other role gets 403 `not_allowed`, and with
@@ -1233,9 +1243,9 @@ Errors are `{ "error": "<code>" }`, some with a `message`, with these statuses (
 
 | status | codes |
 |---|---|
-| 400 | `bad_param` (with `message`, the parameter), `bad_sort`, `unknown_signal`, `bad_name` (a settings file's name the admin API doesn't take) |
+| 400 | `bad_param` (`message`: the parameter's name, from `editor/delete` also why after `: `), `bad_sort` (`message`: the table's id), `unknown_signal` (not sent by this version: a signal out of the list is `bad_param`), `bad_name` (a settings file's name the admin API doesn't take) |
 | 401 | `unauthorized` |
-| 403 | `no_pairing`, `wrong_code`, `pair_declined`, `too_many_phones` (64 are paired), `control_disabled`, `not_permitted` (polkit refused, or a protected process), `not_allowed` (the client's role doesn't allow it), `confirm_required` (a station's command, or a monitor turned off while no other screen shows a picture, without its typed text; the text in `message`), `bad_origin` (a change by a browser's cookie not from its page), `admin_off` (`[web] admin = false`; `[web] editor = false` for the editor's routes, `message` `editor`), `writes_off` (`[web] write = false`, or `elamond control off`), `read_only` (a settings file in the Nix store, or one that leads out of the settings' folder), `at_computer` (done only at the computer) |
+| 403 | `no_pairing`, `wrong_code`, `pair_declined`, `too_many_phones` (64 are paired), `control_disabled`, `not_permitted` (polkit refused, or a protected process), `not_allowed` (the client's role doesn't allow it), `confirm_required` (a station's command, or a monitor turned off while no other screen shows a picture, without its typed text; the text in `message`), `bad_origin` (a change by a browser's cookie not from its page), `admin_off` (`[web] admin = false`; `[web] editor = false` for the editor's routes, `message` `editor`), `writes_off` (`message`: `settings` with `[web] write = false`, `held_off` with `elamond control off`, `control` with `control = false`), `read_only` (a settings file in the Nix store, or one that leads out of the settings' folder; why, for a person, in `message`), `at_computer` (done only at the computer) |
 | 404 | `not_found`, `no_such_process`, `no_such_action`, `no_such_dashboard`, `no_such_widget` (no such graph, timeline or log in the client's `ui`), `no_such_stream`, `no_art` |
 | 409 | `process_changed`, `changed_on_disk` (a settings file changed since it was read; its `hash` now in `hash`) |
 | 422 | `bad_settings` (the settings with the change don't parse; each mistake in `mistakes`) |
