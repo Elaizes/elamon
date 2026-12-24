@@ -330,6 +330,8 @@ fn the_settings_of_events_are_checked() {
 		("[rules.x]\nkind = \"ups\"\ncodes = [\"power.lost\"]\nvalue = \"cpu.temp\"\n", "goes by codes, not by a value"),
 		("[rules.x]\nkind = \"boot\"\ncodes = [\"power.lost\"]\n", "takes no value and no codes"),
 		("[rules.x]\nvalue = \"cpu.temp\"\nabove = 1\nfro = 3\n", "no key \"fro\""),
+		("[rules.x]\nvalue = \"cpu.temp\"\nabove = 1\npriority = 6\n", "rules.x.priority: should be an integer from 1 to 5"),
+		("[events.target]\npriority = { warning = 9 }\n", "events.target.priority.warning: should be an integer from 1 to 5"),
 		("[notify.phone]\nurl = \"https://ntfy.example.net\"\n", "topic_file"),
 		("[notify.phone]\ntopic_file = \"/x\"\nurl = \"ftp://ntfy.example.net\"\n", "notify.phone.url"),
 		("[notify.phone]\ntopic_file = \"/x\"\nrules = [\"dsik\"]\n", "no rule \"dsik\"; did you mean disk?"),

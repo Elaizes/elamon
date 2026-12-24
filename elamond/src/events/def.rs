@@ -256,9 +256,6 @@ pub fn check(c: &Config, push: &mut impl FnMut(String, String)) {
 		{
 			push(at("code"), format!("\"{code}\" isn't a code: lower-case letters, digits, dots, - and _"));
 		}
-		if r.priority.is_some_and(|p| !(1..=5).contains(&p)) {
-			push(at("priority"), "ntfy's priorities are 1 to 5".into());
-		}
 		let of_value = r.cond != Cond::default() || r.also.is_some();
 		let of_ups = r.source.is_some() || !r.codes.is_empty() || !r.ends.is_empty();
 		match r.kind {
@@ -302,11 +299,6 @@ pub fn check(c: &Config, push: &mut impl FnMut(String, String)) {
 		}
 		for (key, text) in [("title", &t.title), ("title_names", &t.title_names), ("message", &t.message), ("more", &t.more)] {
 			known(text, at(key), &TARGET_PLACEHOLDERS, push);
-		}
-		for (mood, p) in &t.priority {
-			if !(1..=5).contains(p) {
-				push(at("priority"), format!("{mood} = {p}: ntfy's priorities are 1 to 5"));
-			}
 		}
 		for mood in MOODS {
 			if !t.priority.contains_key(mood) {
