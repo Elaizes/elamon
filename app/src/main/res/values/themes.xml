@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<!-- Only the window before Compose draws; the app's look is in ui/Theme.kt. AppCompat's, for the
 	     fingerprint dialog the unlock prompt shows before Android 9, which needs it. -->
 	<style name="Theme.Elamon" parent="Theme.AppCompat.DayNight.NoActionBar">
 		<item name="android:windowBackground">@color/window</item>
 		<item name="android:statusBarColor">@android:color/transparent</item>
 		<item name="android:navigationBarColor">@android:color/transparent</item>
+		<!-- The system's icons dark on the light starting window; the app sets its own once it draws. -->
+		<item name="android:windowLightStatusBar">@bool/window_light</item>
+		<item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/window_light</item>
 	</style>
 
 	<!-- Over whatever was on screen: what asks before a tile's action, and which computer a widget shows. -->
 	<style name="Theme.Elamon.Translucent">
 		<item name="android:windowIsTranslucent">true</item>
+		<item name="android:windowLightStatusBar">false</item>
+		<item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
 		<item name="android:windowBackground">@android:color/transparent</item>
 		<item name="android:backgroundDimEnabled">false</item>
 		<item name="android:windowAnimationStyle">@null</item>
