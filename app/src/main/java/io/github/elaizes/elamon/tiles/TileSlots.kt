@@ -86,7 +86,7 @@ object TileMemory {
 	/** A toggle's state. */
 	val on = ConcurrentHashMap<String, Boolean>()
 
-	/** Widgets that can't be used now: disabled by the computer (a monitor's picture, the monitor being off), or a toggle without a value. */
+	/** Widgets the computer says are disabled now (a monitor's picture, the monitor being off). */
 	val disabled: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
 	/** How the last run of each ended. */

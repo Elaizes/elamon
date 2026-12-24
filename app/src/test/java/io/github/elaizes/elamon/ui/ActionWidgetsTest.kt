@@ -1,6 +1,7 @@
 package io.github.elaizes.elamon.ui
 
 import java.io.File
+import io.github.elaizes.elamon.data.Action
 import io.github.elaizes.elamon.data.ActionResult
 import io.github.elaizes.elamon.data.Params
 import io.github.elaizes.elamon.data.ProtocolJson
@@ -62,18 +63,34 @@ class ActionWidgetsTest {
 	}
 
 	@Test
-	fun whatHasNoValueCantBeSet() {
+	fun aSettingWithoutAValueWorksUnlessTheComputerSaysItCant() {
+		val mode = Action("mode", "Mode", kind = "actions")
 		for ((type, v) in listOf("toggle" to JsonPrimitive("off"), "select" to JsonPrimitive("fast"), "slider" to JsonPrimitive(40))) {
-			val w = Widget("w", type, param = "state")
-			assertTrue(usable(w, WidgetState(v = v, enabled = true)), type)
-			assertFalse(usable(w, WidgetState(v = v, enabled = false)), type)
-			// Its value missing, or no reading yet: on or off isn't known.
-			assertFalse(usable(w, WidgetState(enabled = true)), type)
-			assertFalse(usable(w, null), type)
+			val w = Widget("w", type, action = "mode", param = "state")
+			assertTrue(settable(w, mode, WidgetState(v = v, enabled = true), control = true), type)
+			// The settings name no value: nothing to show, and it works.
+			assertTrue(settable(w, mode, WidgetState(enabled = true), control = true), type)
+			// The value it names is gone: the computer says so.
+			assertFalse(settable(w, mode, WidgetState(enabled = false), control = true), type)
+			// Not read yet, control off, no action for this phone's role, no parameter to set.
+			assertFalse(settable(w, mode, null, control = true), type)
+			assertFalse(settable(w, mode, WidgetState(v = v, enabled = true), control = false), type)
+			assertFalse(settable(w, null, WidgetState(v = v, enabled = true), control = true), type)
+			assertFalse(settable(w.copy(param = null), mode, WidgetState(v = v, enabled = true), control = true), type)
 		}
-		// A button has no value to know.
-		assertTrue(usable(Widget("b", "button"), WidgetState(enabled = true)))
-		assertTrue(usable(Widget("b", "button"), null))
+		// A switch without a value is drawn off, and a tap sets it on.
+		val w = Widget("w", "toggle", action = "mode", param = "state", on = JsonPrimitive("go"), off = JsonPrimitive("stop"))
+		val s = WidgetState(enabled = true)
+		assertFalse(toggledOn(w, s))
+		assertEquals(JsonObject(mapOf("state" to JsonPrimitive("go"))), tapOf(w, mode, toggledOn(w, s)).params)
+	}
+
+	@Test
+	fun aSliderWithoutAValueStaysWhereItWasLeft() {
+		assertEquals(40.0, sliderAt(40.0, left = 70.0, min = 10.0, enabled = true))
+		assertEquals(10.0, sliderAt(null, left = null, min = 10.0, enabled = true))
+		assertEquals(70.0, sliderAt(null, left = 70.0, min = 10.0, enabled = true))
+		assertEquals(10.0, sliderAt(null, left = 70.0, min = 10.0, enabled = false))
 	}
 
 	@Test

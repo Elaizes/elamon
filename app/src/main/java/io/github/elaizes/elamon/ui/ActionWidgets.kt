@@ -120,11 +120,11 @@ class ActionLauncher(
 
 	fun action(id: String?): Action? = ui.action(id)
 
-	/** Whether [w], a switch, a choice or a slider running [action], can be used now: [enabled], and its value known ([usable]). */
-	fun enabled(action: Action?, w: Widget, state: WidgetState?): Boolean = enabled(action, state) && w.param != null && usable(w, state)
-
 	/** Whether [action] can run now: the computer has it for this phone, control is on, and the widget isn't disabled. */
 	fun enabled(action: Action?, state: WidgetState?): Boolean = action != null && ui.control.enabled && state?.enabled != false
+
+	/** Whether [w], a switch, a choice or a slider running [action], can be used now ([settable]). */
+	fun settable(w: Widget, action: Action?, state: WidgetState?): Boolean = settable(w, action, state, ui.control.enabled)
 
 	/**
 	 * Runs [action] with the [fixed] values, [phrase] naming it in what asks ("Restart", "Quit
@@ -382,7 +382,7 @@ fun ToggleWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val off = w.off ?: JsonPrimitive(false)
 	val checked = toggledOn(w, s)
 	val label = w.label ?: action?.name.orEmpty()
-	val enabled = a.enabled(action, w, s)
+	val enabled = a.settable(w, action, s)
 	val set: (Boolean) -> Unit = { v ->
 		if (w.param != null && action != null) {
 			val value = if (v) on else off
@@ -425,15 +425,15 @@ private fun withParam(params: JsonObject?, param: String, value: JsonElement): J
 fun toggledOn(w: Widget, s: WidgetState?): Boolean = s?.v != null && sameValue(s.v, w.on ?: JsonPrimitive(true))
 
 /**
- * Whether [w] in the state [s] can be used: not where the computer says it is disabled, nor a
- * switch, a choice or a slider without a value: whether it is on isn't known then, and a tap would
- * set it on.
+ * Whether [w], a switch, a choice or a slider that sets its [Widget.param] of [action], can be used
+ * in the state [s], [control] on or off: once the computer has said how it is, unless it says it is
+ * disabled, as one whose value is gone. One the settings give no `value` has none to show, and works.
  */
-fun usable(w: Widget, s: WidgetState?): Boolean = s?.enabled != false && when (w.type) {
-	"toggle", "select" -> s?.v != null
-	"slider" -> s?.number != null
-	else -> true
-}
+internal fun settable(w: Widget, action: Action?, s: WidgetState?, control: Boolean): Boolean =
+	action != null && w.param != null && control && s != null && s.enabled != false
+
+/** Where a slider from [min] stands: on its [value]; without one, where it was [left], or at [min] at first and while it can't be moved. */
+internal fun sliderAt(value: Double?, left: Double?, min: Double, enabled: Boolean): Double = value ?: left?.takeIf { enabled } ?: min
 
 /** What a tap on a button or a toggle runs away from its dashboard (a card's quick action, a tile): its action's values, and the phrase that names it. */
 data class Tap(val params: JsonObject, val phrase: String)
@@ -459,7 +459,7 @@ fun SelectWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val action = a.action(w.action)
 	val param = action?.params?.find { it.id == w.param }
 	val choices = param?.choices.orEmpty()
-	val enabled = a.enabled(action, w, s)
+	val enabled = a.settable(w, action, s)
 	val now = s?.v?.text()
 	val label = w.label ?: action?.name.orEmpty()
 	// The highlight moves to the choice taken, or with animations off is there at once.
@@ -510,12 +510,13 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val action = a.action(w.action)
 	val param = action?.params?.find { it.id == w.param }
 	val (min, max) = sliderEnds(param)
-	val now = s?.number ?: param?.default.number() ?: min
+	val enabled = a.settable(w, action, s) && param != null
 	var dragging by remember { mutableStateOf<Float?>(null) }
-	val shown = dragging?.toDouble() ?: now
+	var left by remember { mutableStateOf<Double?>(null) }
+	val shown = dragging?.toDouble() ?: sliderAt(s?.number, left, min, enabled)
 	val label = w.label ?: action?.name.orEmpty()
 	val unit = param?.unit
-	val text = if (s?.number == null) DASH else Fmt.withUnit(Fmt.round(shown, if (param?.step?.let { it % 1.0 == 0.0 } != false) 0 else 1), unit)
+	val text = if (dragging == null && s?.number == null) DASH else Fmt.withUnit(Fmt.round(shown, if (param?.step?.let { it % 1.0 == 0.0 } != false) 0 else 1), unit)
 	Section(
 		label,
 		icon(w.icon),
@@ -533,12 +534,13 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 				dragging = null
 				if (v != null && action != null && param != null) {
 					val snapped = Params.snap(v.toDouble(), param)
+					left = snapped
 					a.launch(action, withParam(w.params, param.id, Params.number(snapped, param)), label + PHRASE_SEPARATOR + Fmt.withUnit(Fmt.round(snapped, if (snapped % 1.0 == 0.0) 0 else 1), unit), runKey(action.id, w.params, param.id))
 				}
 			},
 			valueRange = min.toFloat()..max.toFloat(),
 			steps = sliderSteps(min, max, param?.step),
-			enabled = a.enabled(action, w, s) && param != null,
+			enabled = enabled,
 		)
 	}
 }

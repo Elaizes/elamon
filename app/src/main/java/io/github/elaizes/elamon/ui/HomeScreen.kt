@@ -224,7 +224,7 @@ fun cardQuick(ui: UiDoc, card: String, states: Map<String, WidgetState>): List<Q
 		.mapNotNull { w ->
 			val action = ui.action(w.action) ?: return@mapNotNull null
 			val s = states[w.id]
-			QuickAction(w, action, on = w.type == "toggle" && toggledOn(w, s), enabled = ui.control.enabled && usable(w, s))
+			QuickAction(w, action, on = w.type == "toggle" && toggledOn(w, s), enabled = ui.control.enabled && s?.enabled != false)
 		}
 
 /**
