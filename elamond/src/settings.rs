@@ -417,8 +417,6 @@ pub struct Link {
 	pub unit: Option<String>,
 	#[serde(default)]
 	pub scope: Option<String>,
-	#[serde(default)]
-	pub icon: Option<String>,
 }
 
 impl Link {
@@ -1506,7 +1504,7 @@ pub fn record(name: &str) -> Vec<Key> {
 			k("outlets", map(Ty::Rec("outlet"))),
 		],
 		"outlet" => vec![k("critical", Ty::Bool)],
-		"link" => vec![req("name", Ty::Str), req("url", Ty::Str), k("unit", Ty::Str), k("scope", Ty::Enum("scope", &SCOPES)), k("icon", icon())],
+		"link" => vec![req("name", Ty::Str), req("url", Ty::Str), k("unit", Ty::Str), k("scope", Ty::Enum("scope", &SCOPES))],
 		"action" => vec![
 			req("name", Ty::Str),
 			req("command", list(Ty::Str)),
@@ -3423,6 +3421,9 @@ path = "sys/temp"
 		let e = mistakes(&[("a.toml", "port = \"x\"\n[links.web]\nname = \"Web\"\nurl = \"http://{host}\"\nlable = \"x\"\n")]);
 		assert!(e.contains("a.toml:1: port: should be an integer from 1 to 65535, not \"x\""), "{e}");
 		assert!(e.contains("a.toml:5: links.web.lable: no key \"lable\" here"), "{e}");
+		// Keys schema 3 had before 1.0, which nothing read.
+		let e = mistakes(&[("a.toml", "[links.web]\nname = \"Web\"\nurl = \"http://{host}\"\nicon = \"globe\"\n")]);
+		assert_eq!(e, "a.toml:4: links.web.icon: no key \"icon\" here");
 		let e = mistakes(&[("a.toml", "[[dashboards.overview.widgets]]\ntype = \"gauge\"\nvalue = \"cpu.usgae\"\nlable = \"CPU\"\nspan = 6\n")]);
 		assert!(e.contains("a.toml:3: dashboards.overview.widgets[0].value: no value \"cpu.usgae\"; did you mean cpu.usage?"), "{e}");
 		assert!(e.contains("a.toml:4: dashboards.overview.widgets[0].lable: no key \"lable\" in a gauge widget; did you mean label?"), "{e}");

@@ -231,7 +231,6 @@ scope = "system"
 | `url` | string | required | `http://` or `https://`, or a bare `host:port`; `{host}` becomes the address the client reaches the computer at |
 | `unit` | string | | a systemd service unit clients may start, stop and restart (`unit.*` actions) |
 | `scope` | `user` \| `system` | `user` | the unit's |
-| `icon` | [icon](#icons) | `globe` | taken and checked, but no client shows it yet |
 
 ## Sources
 
