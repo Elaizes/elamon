@@ -36,8 +36,8 @@ android {
 		applicationId = "io.github.elaizes.elamon"
 		minSdk = 26
 		targetSdk = 36
-		versionCode = 20
-		versionName = "0.11.7"
+		versionCode = 21
+		versionName = "1.0.0"
 	}
 
 	signingConfigs {
