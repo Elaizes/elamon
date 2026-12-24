@@ -953,7 +953,7 @@ entry as kept:
 
 `what` reads like `power reboot`, `profile balanced`, `signal term 1234 firefox`,
 `action Mode server`, `unit restart nginx.service`, `media play_pause`, `volume 40 %`,
-`phone added: Pixel 9`, `nut eco outlet.2.load.off` (a station's command: the source and the
+`unpaired itself`, `nut eco outlet.2.load.off` (a station's command: the source and the
 command), `nut eco experimental.battery.charge.max 90` (a setting: the source, the variable and its
 value), `display output DP-1 off`, `display dpms DP-1 on`, `display brightness eDP-1 40 %`; a
 station's `message` is `done` or why it failed. Requests that were let through are also in the
