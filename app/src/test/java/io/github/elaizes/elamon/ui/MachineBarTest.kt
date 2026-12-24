@@ -1,12 +1,20 @@
 package io.github.elaizes.elamon.ui
 
 import io.github.elaizes.elamon.Conn
+import io.github.elaizes.elamon.Prefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** What the top bar of a computer's screen names: a page open over the tabs, or the computer. */
 class MachineBarTest {
+	@Test
+	fun theScreenStaysOnOnlyWhileReadingsCome() {
+		val on = Prefs(keepScreenOn = true)
+		assertEquals(listOf(Conn.Live), Conn.entries.filter { keepsAwake(on, it) })
+		assertEquals(emptyList(), Conn.entries.filter { keepsAwake(Prefs(), it) })
+	}
+
 	@Test
 	fun aPageOpenIsNamedWhileItShows() {
 		assertEquals("disks", pageShown("disks", listOf("disks"), turnedAway = false))

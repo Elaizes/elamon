@@ -76,6 +76,7 @@ import io.github.elaizes.elamon.MachineState
 import io.github.elaizes.elamon.MachineViewModel
 import io.github.elaizes.elamon.Message
 import io.github.elaizes.elamon.PhoneRole
+import io.github.elaizes.elamon.Prefs
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.Settings
 import io.github.elaizes.elamon.allWidgets
@@ -179,8 +180,9 @@ fun MachineScreen(
 	}
 
 	val view = LocalView.current
-	DisposableEffect(prefs.keepScreenOn) {
-		view.keepScreenOn = prefs.keepScreenOn
+	val awake = keepsAwake(prefs, state.conn)
+	DisposableEffect(awake) {
+		view.keepScreenOn = awake
 		onDispose { view.keepScreenOn = false }
 	}
 
@@ -580,6 +582,9 @@ private fun Tried(hosts: List<String>) {
 		)
 	}
 }
+
+/** Whether the phone's screen stays on over a computer's: while readings come, not over what it last had (a computer turned off would keep it on all night). */
+internal fun keepsAwake(prefs: Prefs, conn: Conn): Boolean = prefs.keepScreenOn && conn == Conn.Live
 
 /** Whether the computer turned this phone away (unpaired, another certificate, refused, not understood): its screen is a notice then. */
 internal fun turnsAway(conn: Conn): Boolean = conn in TURNED_AWAY
