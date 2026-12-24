@@ -97,7 +97,7 @@ version starts, it writes its own and keeps the one before as `defaults.toml.old
 |---|---|
 | `elamond defaults` | prints the settings elamond starts with: the three starter files (`elamond.toml`, `elamond.d/dashboards.toml`, `elamond.d/events.toml`) as one, from `schema` on |
 | `elamond defaults --diff` | what in your settings is other than in those, and what changed in them between defaults.toml.old and this version: by table, `added`, `changed` (and which keys) or `removed` |
-| `elamond defaults TABLE` | one table of them, as TOML to copy into your settings: `dashboards.sensors`, `profiles.default`, `templates.sensor_table` |
+| `elamond defaults TABLE` | one table of them, as TOML to copy into your settings: `dashboards.sensors`, `profiles.default`, `templates.sensor_table`, or a whole part: `rules`, `events`, `displays`, `web` |
 
 ```
 $ elamond defaults --diff

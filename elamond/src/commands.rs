@@ -332,7 +332,7 @@ fn without_header(text: &str) -> &str {
 
 /// The tables with ids, in the order `elamond defaults --diff` lists them: as the starter file
 /// has them, then those it has only as examples.
-pub const SECTIONS: [&str; 9] = ["profiles", "dashboards", "templates", "links", "actions", "rules", "notify", "events", "displays"];
+pub const SECTIONS: [&str; 12] = ["profiles", "dashboards", "templates", "links", "actions", "sources", "rules", "notify", "events", "history", "displays", "web"];
 
 /// How a part of the settings differs from the same part of others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -505,7 +505,7 @@ fn defaults_table(name: &str) -> Result<String, String> {
 				all.extend(t.iter().map(|(id, _)| format!("{section}.{id}")));
 			}
 		}
-		return Err(format!("no table \"{name}\" in the defaults; they have {}; and rules, events and displays, each whole", all.join(", ")));
+		return Err(format!("no table \"{name}\" in the defaults; they have {}; and rules, events, displays and web, each whole", all.join(", ")));
 	};
 	// Its own comment, not the heading of the part of the file it is in.
 	if let Some(t) = item.as_table_mut() {
@@ -700,12 +700,13 @@ mod tests {
 		let place = Place { dir: dir.clone(), named: None };
 		fs::create_dir_all(place.dropins()).unwrap();
 		fs::write(place.main(), DEFAULTS.replace("[rules.boot]\nenabled = false", "[rules.boot]\nenabled = true")).unwrap();
-		let mine = "[rules.disk]\nabove = 80\ntext = \"{name} is filling\"\n[rules.mine]\nvalue = \"cpu.usage\"\nabove = 99\n[notify.phone]\ntopic_file = \"/x\"\n[events]\nkeep = 50\n[events.target]\nurl = \"https://ntfy.example.net\"\npriority = { warning = 3 }\n";
+		let mine = "[rules.disk]\nabove = 80\ntext = \"{name} is filling\"\n[rules.mine]\nvalue = \"cpu.usage\"\nabove = 99\n[notify.phone]\ntopic_file = \"/x\"\n[events]\nkeep = 50\n[events.target]\nurl = \"https://ntfy.example.net\"\npriority = { warning = 3 }\n[web]\nrole = \"admin\"\n[sources.job]\nkind = \"file\"\npath = \"/x\"\n[history]\nkeep = 90\n";
 		fs::write(place.dropins().join("mine.toml"), mine).unwrap();
 		let out = defaults_diff(&place, "0.9.0").unwrap();
-		for line in ["changed  rules.boot", "enabled", "changed  rules.disk", "above, text", "added    rules.mine", "added    notify.phone", "events.keep", "changed  events.target", "priority, url"] {
+		for line in ["changed  rules.boot", "enabled", "changed  rules.disk", "above, text", "added    rules.mine", "added    notify.phone", "events.keep", "changed  events.target", "priority, url", "changed  web.role", "added    sources.job", "added    history.keep"] {
 			assert!(out.contains(line), "{line}: {out}");
 		}
+		assert!(!out.contains("(top level)"), "{out}");
 		fs::remove_dir_all(dir).unwrap();
 	}
 
@@ -734,6 +735,8 @@ mod tests {
 		assert!(profile.starts_with("[profiles.default]\n") && profile.contains("\n[profiles.default.android]\n"), "{profile}");
 		let template = defaults_table("templates.sensor_table").unwrap();
 		assert!(template.starts_with("[templates.sensor_table]\ntype = \"table\"\n"), "{template}");
+		let web = defaults_table("web").unwrap();
+		assert!(web.contains("[web]\npage = true\n") && web.contains("\ncookie_days = 30\n"), "{web}");
 		// Each reads as settings, beside the template it uses.
 		let text = format!("schema = 3\n{template}\n{sensors}");
 		settings::read_sources(&[Source::new("a.toml", text)]).unwrap();
