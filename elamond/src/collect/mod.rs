@@ -253,7 +253,7 @@ impl Collector {
 			power: self.power.clone(),
 			disks: self.cached_disks.clone(),
 			disk_io: self.disk_io(secs),
-			net: self.net(secs, watched && slow),
+			net: self.net(secs, slow),
 			displays: self.cached_displays.clone(),
 			links: Vec::new(),
 		};
@@ -558,6 +558,18 @@ mod tests {
 		let ticks: Vec<(bool, bool)> = (0..3600).map(|t| due(t, every)).collect();
 		assert_eq!(ticks.iter().filter(|(_, r)| *r).count(), 60);
 		assert!(ticks.iter().all(|(s, r)| !(*s && *r)));
+	}
+
+	#[test]
+	fn interfaces_are_looked_at_with_nobody_looking() {
+		let mut c = Collector::new(Ticks::new(std::time::Duration::from_secs(1)));
+		c.read(false, Sources::default());
+		// What was known of an interface; one that isn't there goes as they are read again.
+		c.net_meta.insert("gone0".into(), NetMeta { kind: "wired", up: true, speed: None, addrs: Vec::new() });
+		for _ in 0..5 {
+			c.read(false, Sources::default());
+		}
+		assert!(!c.net_meta.contains_key("gone0"), "a rule on net.<interface>.up would see the state of the last look");
 	}
 
 	#[test]
