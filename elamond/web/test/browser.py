@@ -2100,6 +2100,48 @@ def test_fresh(T):
 		delete_file(other, FRESH)
 
 
+def test_grown(T):
+	"""A graph added to the dashboard on screen has its points so far, though they came while the new
+	`ui` was still on its way."""
+	page = T.page(allow=[(404, r'^/api/v1/admin/file$')])
+	other = page.context.new_page()
+	other.goto(BASE + '/#/admin')
+	expect(other.get_by_role('heading', name='Overview')).to_be_visible()
+	graph = lambda n, values: f'\n[[dashboards.grown.widgets]]\nid = "g{n}"\ntype = "graph"\nlabel = "Graph {n}"\nvalues = {json.dumps(values)}\n'
+	text = f'[profiles.{T.profile}]\ndashboards = ["overview", "processes", "sensors", "control", "grown"]\n\n[dashboards.grown]\ntitle = "Grown"\n' + graph(1, ['cpu.usage'])
+	try:
+		save_file(other, FRESH, text)
+		page.goto(BASE + '/#/tab/grown')
+		expect(page.get_by_text('Graph 1', exact=True)).to_be_visible()
+		page.wait_for_timeout(6000)
+		# The points of the added graph, the only one of two lines: of what keeps them for it.
+		page.evaluate("""async () => {
+			const { Hist } = await import('/web/js/history.js');
+			for (const name of ['replace', 'push']) {
+				const own = Hist.prototype[name];
+				Hist.prototype[name] = function (...a) {
+					if (this.v.length === 2) window.grown = this;
+					return own.apply(this, a);
+				};
+			}
+		}""")
+
+		# The new `ui` held back until the lines after it have come.
+		def late(route):
+			page.wait_for_timeout(2500)
+			route.continue_()
+		page.route('**/api/v1/ui?*', late)
+		save_file(other, FRESH, text + graph(2, ['cpu.usage', 'mem.percent']))
+		expect(page.get_by_text('Graph 2', exact=True)).to_be_visible()
+		page.unroute('**/api/v1/ui?*')
+		until(page, lambda: page.evaluate('() => !!window.grown'), 'the added graph given a point')
+		times = page.evaluate('() => [...window.grown.t]')
+		check(len(times) >= 6 and times[-1] - times[0] >= 5000, f'the graph added has {len(times)} points, not those so far')
+		check(times == sorted(set(times)), f'its points are out of order, or twice: {times}')
+	finally:
+		delete_file(other, FRESH)
+
+
 def test_back(T):
 	"""The computer's page left for the admin panel and come back to at once: the lines its log missed
 	meanwhile are there, and the level picked for it still is. Lines of another day have their date."""
@@ -2234,7 +2276,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_back, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_grown, test_back, test_drafts, test_forget]
 
 
 def main():

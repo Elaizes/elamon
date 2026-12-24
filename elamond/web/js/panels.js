@@ -347,6 +347,15 @@ export function mountMachine(root, ctx, tab) {
 		return fresh;
 	}
 
+	/**
+	 * The new `ui`s being fetched, and the stream's lines from the one with `history` that came
+	 * meanwhile on: what is drawn once the `ui` is there takes them, as a graph new there has its
+	 * points in them alone, and what is still drawn would ask for a long range that may be gone.
+	 */
+	let fetching = 0;
+	/** @type {Data[]} */
+	let early = [];
+
 	s.sink = {
 		line(l) {
 			if (gone) return;
@@ -354,9 +363,11 @@ export function mountMachine(root, ctx, tab) {
 				if (l.ui && l.ui !== ui.version) refreshUi();
 			} else if (l.kind === 'data') {
 				chips?.update(l.data);
+				if (fetching && l.data.history) early = [l.data];
+				else if (early.length) early.push(l.data);
 				if (l.data.dashboard === current) {
 					lastData = l.data;
-					view?.update(l.data);
+					view?.update(early.length ? { ...l.data, history: undefined } : l.data);
 				}
 			}
 		},
@@ -404,6 +415,7 @@ export function mountMachine(root, ctx, tab) {
 		// No stale numbers: what was shown goes when the connection does, or the page hides.
 		if (st === 'down' || st === 'paused') {
 			lastData = null;
+			early = [];
 			view?.clear();
 			chips?.clear();
 		}
@@ -417,13 +429,21 @@ export function mountMachine(root, ctx, tab) {
 		ctx.go('#/');
 	}
 
+	/** Gives the dashboard drawn the lines kept while its `ui` came, unless another still does. */
+	function takeEarly() {
+		if (fetching) return;
+		for (const d of early) if (d.dashboard === current) view?.update((lastData = d));
+		early = [];
+	}
+
 	async function refreshUi() {
 		let u;
+		fetching++;
 		try {
 			u = await ctx.reloadUi();
-		} catch {
-			return;
-		}
+		} catch {}
+		fetching--;
+		if (u === undefined) return takeEarly();
 		if (gone) return;
 		if (!u) return toPairing();
 		const same = known(current) && drawnFrom(ui, current) === drawnFrom(u, current);
@@ -434,6 +454,7 @@ export function mountMachine(root, ctx, tab) {
 			if (parent && !known(parent)) parent = tabsNow()[0] || null;
 			frame?.retab();
 			nameView();
+			takeEarly();
 			follow();
 			return;
 		}
@@ -446,6 +467,7 @@ export function mountMachine(root, ctx, tab) {
 			parent = null;
 		}
 		render();
+		takeEarly();
 		if (lastData && lastData.dashboard === current) {
 			view?.update({ ...lastData, history: undefined });
 			chips?.update(lastData);
