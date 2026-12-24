@@ -3,6 +3,7 @@ package io.github.elaizes.elamon
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -50,6 +52,7 @@ import io.github.elaizes.elamon.data.Limits
 import io.github.elaizes.elamon.data.reachPaired
 import io.github.elaizes.elamon.data.takeCodePoints
 import io.github.elaizes.elamon.data.text
+import io.github.elaizes.elamon.ui.text
 
 /**
  * [Unreadable]: the computer answered what this app can't read (a `ui`, a line): asked again after
@@ -797,14 +800,15 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	/**
 	 * Runs [action] with [params], once the screen has asked what it needs to. [key] tells this run
 	 * apart from others of the same action ([runKey], a row's), for what shows it running and how it ended.
+	 * It goes on after Back, [Outside] this screen, though the computer is still looked for; how it
+	 * failed is then said over whatever is on screen.
 	 */
 	fun run(action: Action, params: JsonObject, key: String, confirmText: String? = null) {
 		if (key in _actions.value.running) return
 		_actions.update { it.copy(running = it.running + key) }
-		viewModelScope.launch {
+		Outside.scope.launch(Dispatchers.Main.immediate) {
 			try {
-				val c = client()
-				val r = c.action(action.id, params, confirmText)
+				val r = inTime { client() }.action(action.id, params, confirmText)
 				// Said as the tiles say it. A command of the settings' own also shows how it ended under
 				// its button, its output a tap away there or on the snackbar, open at once where it failed
 				// or timed out (G211). A station's, or a monitor's, says only that it was done ("done").
@@ -815,7 +819,8 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				say(messageFor(e))
+				if (viewModelScope.isActive) say(messageFor(e))
+				else getApplication<Application>().let { Toast.makeText(it, messageFor(e).text(it.resources), Toast.LENGTH_LONG).show() }
 				// The role, control or the action changed on the computer since the ui was read.
 				if ((e as? ElamondException)?.code in UI_CHANGED) refreshUi()
 			} finally {

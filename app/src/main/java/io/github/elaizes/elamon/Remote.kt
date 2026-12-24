@@ -146,16 +146,26 @@ private val HTTP_CLIENT_ERRORS = 400..499
  */
 val UI_CHANGED = setOf("not_allowed", "control_disabled", "no_such_action", "confirm_required")
 
-/** How long after the tap an action outside the app may still be sent: a process frozen meanwhile doesn't send it late. */
-const val OUTSIDE_DEADLINE_MS = 20_000L
+/** How long after the tap an action may still be sent: a process frozen meanwhile doesn't send it late. */
+const val ACTION_DEADLINE_MS = 20_000L
+
+/**
+ * The client [look] finds to send an action with, asked for at the tap: none, as a computer out of
+ * reach, once [ACTION_DEADLINE_MS] have passed by [now], which counts while the phone sleeps too. A
+ * request left waiting for an address, the app's process frozen in the background meanwhile, isn't
+ * sent minutes after the tap.
+ */
+suspend fun inTime(now: () -> Long = SystemClock::elapsedRealtime, look: suspend () -> ElamondClient): ElamondClient {
+	val deadline = now() + ACTION_DEADLINE_MS
+	val client = withTimeoutOrNull(ACTION_DEADLINE_MS) { look() }
+	return client?.takeIf { now() <= deadline } ?: throw ElamondException(ElamondException.Kind.Unreachable)
+}
 
 /**
  * Runs [action] of [machine] with [params] (and [typed], the text a choice asks to be typed), once
  * whatever asks before it has been answered: from the home screen's card, or a Quick Settings tile.
- * Not sent once [deadline] (elapsed realtime) has passed: a request left waiting for an address,
- * the app's process frozen in the background meanwhile, isn't sent minutes after the tap. Refused
- * as [UI_CHANGED] says, the `ui` is read again for the next try. Its answer, or the failure, thrown,
- * as [messageFor] tells it.
+ * Not sent long after the tap ([inTime]). Refused as [UI_CHANGED] says, the `ui` is read again for
+ * the next try. Its answer, or the failure, thrown, as [messageFor] tells it.
  */
 suspend fun runAction(
 	machine: Machine,
@@ -164,11 +174,9 @@ suspend fun runAction(
 	action: Action,
 	params: JsonObject,
 	typed: String?,
-	deadline: Long = SystemClock.elapsedRealtime() + OUTSIDE_DEADLINE_MS,
 ): ActionResult {
 	val ticket = cache.ticket(machine.id)
-	val client = (withTimeoutOrNull(OUTSIDE_DEADLINE_MS) { reach(machine, store) } ?: Reach.Offline).client()
-	if (SystemClock.elapsedRealtime() > deadline) throw ElamondException(ElamondException.Kind.Unreachable)
+	val client = inTime { reach(machine, store).client() }
 	return try {
 		client.action(action.id, params, typed)
 	} catch (e: ElamondException) {
