@@ -19,15 +19,16 @@ new kind of widget.
 Every shape below, with each optional field filled in, is in
 [`elamond/fixtures`](../elamond/fixtures): the service's tests write those files and the app's
 tests read them, so the two can't drift apart. The folders named after versions there only say when a
-message was added; all of them are current.
+message was added; all of them are current (`hello.json` beside them is that of a service before 0.11,
+which sent no `fingerprint`).
 
 ## Versions and what each side can do
 
 - `api` (in `hello`) changes only if something incompatible has to. A client that sees another `api`
   than its own asks for the app or the service to be updated.
 - `widgets` (in `hello`), for information: the version of the dictionary of widget types and their
-  keys, 3 now. It goes up when a type is added. The service describes only the types the client lists,
-  so a client needs the number for nothing it draws.
+  keys, 3 now. It goes up when a type or a key is added. The service describes only the types the
+  client lists, so a client needs the number for nothing it draws.
 - `min_app` (in `hello`) is the oldest version of Elamon's own app that understands this service. It
   says nothing to another client.
 - `version` is the service's own, to show to a person.
@@ -81,10 +82,10 @@ sees anyway: the page shows it beside what to compare it with
 Every request with a token carries `Elamon-Client: <kind>/<version>`: `android/1.0.0`,
 `web/1.0.0`. The service shows it in `elamond clients`, with the address the client's requests came
 from last, and gives each client the profile's part for its kind. The kinds are `android` and
-`web`; a request without the header, with one that isn't `<kind>/<version>` (a version of letters,
-digits and `.+-_`), or with a kind the service doesn't know, is taken as `android` of an unknown
-version. The service writes the version and the address down when they change: at once, then at
-most once every 5 minutes for a client that keeps changing them.
+`web`; a request without the header, or with a kind the service doesn't know, is taken as `android`
+of an unknown version, and one whose version isn't 1 to 32 letters, digits and `.+-_` keeps its
+kind, the version unknown. The service writes the version and the address down when they change: at
+once, then at most once every 5 minutes for a client that keeps changing them.
 
 What widget types a client draws it says in `GET /api/v1/ui?widgets=…`; the service describes the
 dashboards with those alone ([below](#what-a-client-cant-draw)), in that `ui` and in what the
@@ -177,7 +178,8 @@ id and certificate.
 after up to 90 seconds while the person at `elamond pair` decides.
 403: `{ "error": "wrong_code" }`, `{ "error": "no_pairing" }` when no code is pending (or a phone
 that gave it waits to be let in), `{ "error": "pair_declined" }` when the phone wasn't let in,
-`{ "error": "too_many_phones" }` when 64 are paired already; 500 `{ "error": "storage" }` when
+`{ "error": "too_many_phones" }` when 64 are paired already, `{ "error": "bad_origin" }` to a browser
+[not on the service's page](#pairing-a-browser); 500 `{ "error": "storage" }` when
 the phone can't be written down; 413 for a body over 4 KiB. `device` is
 cleaned (controls and Unicode format characters taken out, 64 characters kept) and is `Phone` when
 nothing is left.
@@ -230,8 +232,8 @@ with a note above it
 (`# Unpaired <date>; kept for a phone paired again (elamond pair offers it to one named "<name>").`),
 so that `elamond pair` offers it to the phone when it pairs again. The service's journal says
 `pairing: "<name>" (<id>) unpaired itself`, and the [activity log](#activity-log) `unpaired itself`.
-500 `storage` when the list of phones can't be written, or no longer parses (it is never written
-over).
+401 `unauthorized` when it was unpaired meanwhile; 500 `storage` when the list of phones can't be
+written, or no longer parses (it is never written over).
 
 A client that can't reach the computer forgets it all the same, and says to run `elamond revoke`
 there.
@@ -398,17 +400,20 @@ goes. Query: `widgets`, the widget types the client draws, comma-separated
   alone `admin` (the [admin API](#admin-api) is open to it) and `editor`
   ([the dashboard editor](#the-dashboard-editor) too). A client ignores those it doesn't know.
 - `service.endpoints`: where the computer is now ([pairing](#where-the-computer-is-endpoints)).
-- `profile` holds the part every client reads, and for an `android` client its `android` part. For an `admin` and an `owner`, `source` says where the profile's table is, for the
-  person to change it: the file that set it last (relative to the settings' folder,
-  `~/.config/elamon`, when it is in it; `elamond.toml`, `elamond.d/phones.toml`) and the line of its
-  `[profiles.<id>]` there; for other roles it is left out.
+- `profile` holds the part every client reads (`interval_ms` never below the service's own), and for
+  an `android` client its `android` part: the four switches; `widget`, `tiles` and `card`, the
+  dashboards the profile names for the app's home-screen widget, tiles and card, each left out
+  without one; and, with `widget`, `widget_minutes`, how often the app reads it in the background.
+  For an `admin` and an `owner`, `source` says where the profile's table is, for the person to
+  change it: the file that set it last (relative to the settings' folder, `~/.config/elamon`, when
+  it is in it; `elamond.toml`, `elamond.d/phones.toml`) and the line of its `[profiles.<id>]` there;
+  for other roles it is left out.
 - `tabs` are the profile's dashboards the role sees, in order (one for each item of a dashboard with
-  `for_each`); `dashboards` the tabs, then the header, then the dashboards their widgets open, and
-  those theirs open, then those the tables' row actions open
-  ([below](#row-actions-that-open-a-dashboard)), then, for an `android` client, those the profile's
-  `android` names for the app's home-screen widget, tiles and card (`widget`, `tiles`, `card`), and,
-  in a [preview](#post-apiv1adminpreview), the dashboard it asks for, each once and as far as the
-  role sees. A dashboard the role sees none of the widgets of isn't there, nor an `open` to a
+  `for_each`), in a [preview](#post-apiv1adminpreview) with the dashboard it asks for after them;
+  `dashboards` the tabs, then the header, then, for an `android` client, those its `android` part names,
+  then the dashboards the widgets of all these open, and those theirs open, then those the tables' row
+  actions open ([below](#row-actions-that-open-a-dashboard)), each once and as far as the role sees.
+  A dashboard the role sees none of the widgets of isn't there, nor an `open` to a
   dashboard that isn't.
 - `header` is the profile's `header` dashboard, whose widgets a client draws as small chips under
   the computer's name on every tab; `null` when the profile has none or the role sees none of it.
@@ -420,7 +425,12 @@ goes. Query: `widgets`, the widget types the client draws, comma-separated
   a widget doesn't fix. A choice with `confirm_text` is asked to be typed in
   ([station actions](#station-actions-kind-nut)). The built-in actions come first, in their order,
   then the [station actions](#station-actions-kind-nut) by source and the command one before the
-  settings by variable, then the settings' own by id.
+  settings by variable, then the [monitors'](#monitors-kind-display), then the settings' own by id.
+- Each of an action's `params` is `{ "id", "kind", "label" }`, with `optional: true` when it may be left
+  out and `default` when it has one, and by its `kind`: a `choice` has
+  `choices: [{ "value", "label", "confirm_text" }]` (`confirm_text` only where it is typed in), a `range`
+  `min`, `max`, `step` and, when it has one, `unit`, a `number` its `unit` likewise; a `bool`, an
+  `integer` and a `string` have nothing more.
 - `control.off_reason`: `null` while control is on, else `settings` (`control = false`),
   `held_off` (`elamond control off`) or `settings_unreadable` (the settings files stopped
   parsing; the service keeps those it read before). While it's off, action widgets are drawn
@@ -505,11 +515,12 @@ role the settings give the events (`[events]`'s `role`).
 
 ### Row actions that open a dashboard
 
-A table's row action is `{ action, label, params }` or `{ open, label }`: `open`
-names a dashboard made `for_each` over the table's `source`, and the action on a row opens
-`<open>.<the row's key>` (`unit_log` on the row of the link `example`: `unit_log.example`). A
-client shows it only on the rows whose dashboard is in its `ui`, where each of those dashboards
-is. A client that doesn't list `log` gets no row action with `open`, nor the dashboards only those open.
+A table's row action is `{ action, label, params }` or `{ open, label }`. A value of `params` that
+is `"{field}"` the client fills in with that field of the row's `f`. `open` names a dashboard made
+`for_each` over the table's `source`, and the action on a row opens `<open>.<the row's key>`
+(`unit_log` on the row of the link `example`: `unit_log.example`). A client shows it only on the
+rows whose dashboard is in its `ui`, where each of those dashboards is. A client that doesn't list
+`log` gets no row action with `open`, nor the dashboards only those open.
 
 ### What a client can't draw
 
@@ -528,7 +539,7 @@ Newline-delimited JSON (`application/x-ndjson`), one object per line, each with 
 
 | name | default | |
 |---|---|---|
-| `dashboard` | the first tab | the dashboard on screen: values are read and sent for it alone; one the client doesn't get (any more) is the first tab, and the `data` lines say which they carry |
+| `dashboard` | the first tab, or the header without one | the dashboard on screen: values are read and sent for it alone; one the client doesn't get (any more) is the first tab, and the `data` lines say which they carry |
 | `interval` | the profile's `interval_ms` | milliseconds between `data` lines, from the service's `interval_ms` up to 60 000 |
 | `widgets` | those of the client's last `GET /api/v1/ui` | the widget types it draws, as `ui` takes them |
 
@@ -555,11 +566,11 @@ A widget's state:
 
 | type | state |
 |---|---|
-| `value`, `gauge`, `meter`, `status` | `{ "v": 42.5, "text": "On battery", "level": "warning", "blend": 0.4, "max": 16000000000, "caption": "4.1 GiB of 16 GiB" }`: `v` the value (number, string, bool or `null` when missing) in the widget's unit; `text` when `map` gave it a word, or the value is missing and the widget has `empty` (filled in); `level` and `blend` ([levels](config.md#levels)), or, for a widget without `levels` and limits, the level a value has of its own (a source's `eco.status`, `On battery`: `warning`); `max` when it is an address; `caption` filled in |
+| `value`, `gauge`, `meter`, `status` | `{ "v": 42.5, "text": "On battery", "level": "warning", "blend": 0.4, "max": 16000000000, "caption": "4.1 GiB of 16 GiB" }`: `v` the value (number, string, bool or `null` when missing) in the widget's unit; `text` when `map` gave it a word, or the value is missing and the widget has `empty` (filled in); `level` and `blend` ([levels](config.md#levels)), or, for a widget without `levels` and limits, the level a value has of its own (a source's `eco.status`, `On battery`: `warning`), and none for a missing value, nor for a text, a duration or a moment that nothing judges; `max` when it is an address, `null` while that has no value (in a `graph` and `bars` too); `caption` filled in |
 | `graph` | `{ "v": [1.5, 0.2], "max": 16000000000, "text": "Asleep" }`, the newest point of each series, at the line's `t`; `max` when it is an address; `text`, the widget's `empty` while the first series has no value |
-| `bars` | `{ "v": [12.5, 80.0, …], "labels": ["0", "1", …], "levels": ["normal", "critical", …] }`; `max` when it is an address |
-| `list` | `{ "items": [{ "v": …, "text": …, "level": … }] }`, in the order of `items` |
-| `table` | `{ "rows": [{ "key": "4242", "level": "normal", "f": { "pid": 4242, "name": "firefox", … } }], "total": 312 }`: at most `limit` rows in the table's order, each with the fields its columns, `expand`, `row_open` and `row_actions` need; `total`, how many there are in all |
+| `bars` | `{ "v": [12.5, 80.0, …], "labels": ["0", "1", …], "levels": ["normal", "critical", …] }`, `labels` only when the settings name a field for them; `max` when it is an address |
+| `list` | `{ "items": [{ "v": …, "text": …, "level": …, "blend": … }] }`, in the order of `items`, each as a `value`'s (without `level` when it has a `map`), or `text` alone for an item that is a text |
+| `table` | `{ "rows": [{ "key": "4242", "level": "normal", "f": { "pid": 4242, "name": "firefox", … } }], "total": 312 }`: at most `limit` rows in the table's order, each with its `key`, its `level` and `blend` where its collection has one, and in `f` the fields the columns (a `bar`'s `max` too), `expand`, `search_fields`, `row_open` and `row_actions` need, one without a value left out; `total`, how many there are in all |
 | `button` | `{ "enabled": true }` |
 | any, with a `caption` that holds values | `"caption": "…"` beside the rest |
 | `toggle`, `select`, `slider` | `{ "v": "server", "enabled": true }`; a toggle's `v` read through its `map` when it has one (`on` → `outlet.1.load.on`), a value the map hasn't as it is. `enabled` is `false` while control is off and, for a widget whose settings give it a `value`, while that value is missing (`v` is `null`); a client lets the widget be used only while `enabled` is `true`. A widget without a `value` always has `v` `null` and stays enabled: a toggle then always sets its `on` |
@@ -652,8 +663,8 @@ Changes what an open stream of this client sends, from its next line, without re
 ```
 
 Each key is optional. `sort` asks a table, by its widget id, for another of its `sorts`
-(descending); `null` in place of a field (`{ "processes/table": null }`) returns the table to its own
-`sort`, field and direction.
+(descending) or for the field of its own `sort`, in its own direction; `null` in place of a field
+(`{ "processes/table": null }`) returns the table to its own `sort`, field and direction.
 
 `log` asks a `log`, by its widget id, for another filter:
 
@@ -680,10 +691,11 @@ it was. A body over 4 KiB is a plain-text 413.
 ## `GET /api/v1/snapshot`
 
 One `data` object (without `type`, with `history` unless `history=0`) for `dashboard=<id>` (the
-first tab without it), after waiting a few ticks for a reading that has everything it needs (a
-widget whose source still isn't read then has no state, as in a stream; a `log` has none there
-at all: its lines come from [`/log`](#get-apiv1log)); 404 `no_such_dashboard` for one not in the
-client's `ui`. `widgets` as for the stream.
+first tab without it, or the header without a tab), after waiting a few ticks for a reading that has
+everything it needs (a widget whose source still isn't read then has no state, as in a stream; a
+`log` has none there at all: its lines come from [`/log`](#get-apiv1log)); 404 `no_such_dashboard`
+for one not in the client's `ui`, or when that has none (a stream then sends no `data`). `widgets`
+as for the stream.
 
 ## `GET /api/v1/history`
 
@@ -755,7 +767,7 @@ Older lines of a `log`, for a client scrolled back past those it has. Query:
 | name | |
 |---|---|
 | `widget` | the id of a `log` in the client's `ui` |
-| `before` | Unix µs, optional: lines older than it, the `c` of the oldest line the client has; without it, the newest |
+| `before` | Unix µs above 0, optional: lines older than it, the `c` of the oldest line the client has; without it, the newest |
 | `level` | optional: the least level, as in a [filter](#post-apiv1streamid); the widget's own without it |
 | `search` | optional, 100 characters at most |
 
@@ -785,19 +797,19 @@ above. For a `log` of `scope` `events` the service answers from the events it ke
 
 Runs an action of `ui`'s `actions`. The body may be left out when there are no parameters to
 give. Each parameter is checked against the action's: a choice among its choices, a number in its
-range on its step, an integer, a number, a string, a bool; one missing without a default, one of
-the wrong kind, or one the action hasn't, is 400 `bad_param` with the parameter's name in
-`message`. 200: `{ "ok": true }`, and for an action the settings define `{ "ok": true,
+range on its step, an integer, a number, a string, a bool; one missing that has no default and isn't
+`optional`, one of the wrong kind, or one the action hasn't, is 400 `bad_param` with the parameter's
+name in `message`. 200: `{ "ok": true }`, and for an action the settings define `{ "ok": true,
 "exit_code": 0, "timed_out": false, "output": "…" }` (its first 4 KiB and last 12 KiB, also when it
 timed out): `ok` says it ran, `exit_code` (`null` when a signal ended it) and `timed_out` how it
 ended; for a [station's](#station-actions-kind-nut), `{ "ok": true, "output": "done" }`. 404
-`no_such_action` for an id the computer doesn't have or can't do now; 403 `not_allowed`
-for one it can that the client's role may not run (so not in its `ui`), `control_disabled`,
-`not_permitted`, `confirm_required`; 409 `process_changed`; 502 `failed` with a `message`.
-They are checked in this order: the role, control, then the parameters. The body is
-`{ "params": … }`, and `confirm_text` for a command that is typed in; a client leaves
-`confirm_text` out otherwise. An action that has begun runs on
-when its request goes away: the answer is the only word on how it ended a client gets.
+`no_such_action` for an id the computer doesn't have or can't do now; 403 `not_allowed` for one it
+can that the client's role may not run (so not in its `ui`), `control_disabled`, `not_permitted`,
+`confirm_required`; 404 `no_such_process` and 409 `process_changed`, from `process.signal`; 502
+`failed` with a `message`. They are checked in this order: the role, control, then the parameters.
+The body is `{ "params": … }`, and `confirm_text` for a command that is typed in; a client leaves
+`confirm_text` out otherwise. An action that has begun runs on when its request goes away: the
+answer is the only word on how it ended a client gets.
 
 `process.signal` with `start` signals only the process that started then: if the pid now belongs to
 another, 409 `process_changed`; a negative `start` is 400 `bad_param`. `unit.*` act on the unit of
@@ -881,10 +893,10 @@ client last saw them, and does one monitor's action at a time: without the name,
 action is, on what the client was offered: an id it wasn't, 404 `no_such_action`; the role, 403
 `not_allowed`; control, 403 `control_disabled`; the parameters, 400 `bad_param`; the typed name,
 403 `confirm_required`. Then on what Hyprland says right then: an output it no longer shows (gone
-since), or the picture of one that is off, 404 `no_such_action`; nothing to do (on already), 200;
-the typed name, 403 `confirm_required`. Then the service waits up to `[displays] wait` seconds for
-Hyprland to show it done; an output it doesn't show turned off in that time is turned on again,
-so that a refusal means nothing changed:
+since), the picture of one that is off, or the brightness of one that doesn't tell it now, 404
+`no_such_action`; nothing to do (on already), 200; the typed name, 403 `confirm_required`. Then the
+service waits up to `[displays] wait` seconds for Hyprland to show it done; an output it doesn't
+show turned off in that time is turned on again, so that a refusal means nothing changed:
 
 | the action | answer |
 |---|---|
@@ -904,8 +916,8 @@ reload of Hyprland puts every output back as its settings have it.
 
 ## `GET /api/v1/media/art?player=`
 
-The cover (PNG, JPEG or WebP, 4 MiB at most), when the player has it in a local file; for roles that
-see media. 404 `no_art`.
+The cover (PNG, JPEG or WebP, 4 MiB at most), when the player has it in a local file, else 404
+`no_art`; 403 `not_allowed` below the role `monitor`.
 
 ## Connections
 
@@ -919,7 +931,8 @@ client has 4 streams open at most; a fifth ends its oldest.
 Every acting request is recorded, let through or refused, with how it ended. The service keeps up
 to 500, in a private file in its data directory (`activity.jsonl`), so they survive restarts.
 A family keeps 100 of them at most: its newest push out its own oldest, never another client's.
-Clients read it as the `activity` collection (role `monitor`). Each entry:
+Clients read it as the `activity` collection (role `monitor`), without `client_id` and `family`. Each
+entry as kept:
 
 ```
 { t (Unix ms), phone (the client's name then), client_id, what, result ("ok" or the error code),
@@ -1133,7 +1146,8 @@ own. The service writes what is sent to a drop-in of its own, `[web] editor_file
 
 ### `GET /api/v1/admin/editor`
 
-`profile` is the asking client's own.
+`profile` is the asking client's own; `hash` is `null` while there is no such file yet, and `base`
+[below](#writing) then `null` too, or left out.
 
 ```json
 {
@@ -1145,15 +1159,15 @@ own. The service writes what is sent to a drop-in of its own, `[web] editor_file
   "types": [{ "type": "gauge", "label": "Gauge", "span": 2, "keys": [{ "key": "value", "kind": "address", "label": "Value", "hint": "…" }, …],
               "example": { "type": "gauge", "label": "CPU", "value": "cpu.usage", "max": 100 } }, …],
   "records": { "item": [ … ], "column": [ … ] },
-  "values": [{ "address": "cpu.usage", "now": "12 %" }, …],
+  "values": [{ "address": "cpu.usage", "unit": "%", "format": "percent", "now": "12%" }, …],
   "collections": [{ "name": "processes", "fields": ["pid", "name", "cpu", …] }, …],
   "actions": [{ "id": "mode", "name": "Server mode", "kind": "actions" }, …],
   "links": [{ "id": "music", "name": "Music" }],
   "sources": [{ "id": "ups", "kind": "nut" }],
-  "dashboards": [{ "id": "cpu", "title": "CPU", "def": { … }, "from": [{ "file": "elamond.d/dashboards.toml", "line": 12 }],
+  "dashboards": [{ "id": "cpu", "title": "CPU", "def": { … }, "from": [{ "file": "elamond.d/dashboards.toml", "line": 12, "nix": false }],
                    "below": { "title": { "file": "elamond.d/dashboards.toml", "line": 13 } }, "editor": false, "own": false }, …],
   "profiles": [{ "id": "pixel-9", "name": "Pixel 9", "def": { "dashboards": […], "header": "header", "android": { "widget": "phone" } },
-                 "from": [{ "file": "elamond.d/phones.toml", "line": 4 }], "editor": false, "clients": ["…"] }, …]
+                 "from": [{ "file": "elamond.d/phones.toml", "line": 4, "nix": false }], "editor": false, "clients": ["…"] }, …]
 }
 ```
 
@@ -1166,7 +1180,7 @@ A key is `{ "key", "kind", "label", "hint" }` and, by its kind, more:
 | `address` | a value's address, one of `values` (or of a `for_each` item) | |
 | `ref` | the id of something there is | `to`: `action`, `dashboard`, `collection`, `link` or `source` |
 | `bool` | true or false | |
-| `int` | an integer | `min`, `max` |
+| `int` | an integer | `min`, and `max` when there is one |
 | `number`, `scalar` | a number; a string, number or bool | |
 | `enum` | one of `choices` | `choices` |
 | `format` | one of `choices`, or a pattern like `{:.1}` | `choices` |
@@ -1182,10 +1196,10 @@ profile, those of `profile_keys` and, under `android`, `android_keys`. A widget 
 from that template of `templates` (as the settings merge them), its type among it. A key or kind a
 client doesn't know it keeps as it is and offers as JSON text, never drops: what it sends back holds
 every key it was given. `def` is a dashboard as the settings merge it (before templates), and a
-profile's tabs, header and Android dashboards; `from` the files that set it, lowest first, each with
-`nix: true` when it is in the Nix store; `below` the keys the files below the editor's set, which a
+profile's tabs, header and Android dashboards; `from` the files that set it, lowest first, `nix`
+saying whether one is in the Nix store; `below` the keys the files below the editor's set, which a
 write may change but not leave out; `editor` says the editor's file overrides it, `own` that only
-the editor's file has it. `profile` is the asking client's own.
+the editor's file has it.
 
 ### Writing
 
@@ -1197,7 +1211,8 @@ the editor's file has it. `profile` is the asking client's own.
 each answered as a save is: `{ "ok": true, "hash", "backup", "generation" }`, 409
 `changed_on_disk` (the editor's file changed since `hash`: another editor wrote), 422 `bad_settings`
 with `mistakes` (their `path` names the dashboard, widget and key, `dashboards.mine.widgets[1].max`),
-403 `writes_off`.
+403 `writes_off`, 403 `read_only` (why, in `message`), 500 `storage`; a `revert` of neither or both is
+400 `bad_param`. `backup` is `null` when there was no file to keep, or `[web] backups = 0`.
 
 A dashboard holds `title`, `icon`, `role`, `for_each` and `widgets` and nothing else; a profile,
 `dashboards`, `header` and `android` with `widget`, `tiles` and `card`; anything else in a body is
@@ -1225,9 +1240,9 @@ Errors are `{ "error": "<code>" }`, some with a `message`, with these statuses (
 | 409 | `process_changed`, `changed_on_disk` (a settings file changed since it was read; its `hash` now in `hash`) |
 | 422 | `bad_settings` (the settings with the change don't parse; each mistake in `mistakes`) |
 | 500 | `storage` |
-| 502 | `failed`, with `message` |
+| 502 | `failed` (nearly always with `message`) |
 
-`failed` carries a `message`: either one of `unknown_player`, `no_value` (`volume.set` with neither
+The `message` of `failed` is either one of `unknown_player`, `no_value` (`volume.set` with neither
 `level` nor `muted`), `no_track`, `no_session`, `no_system_bus`, `no_session_bus`,
 `no_power_profiles`, `volume_failed`, `mute_failed`, `timed_out`, or the system's own error text
 (D-Bus, a command, `journalctl`, upsd or the station; for a station's command upsd took without
