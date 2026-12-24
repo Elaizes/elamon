@@ -605,7 +605,7 @@ pub struct Widget {
 	pub soft: Option<f64>,
 	pub levels: Option<BTreeMap<String, String>>,
 	pub spark: Option<bool>,
-	pub min: Option<Bound>,
+	pub min: Option<serde_json::Number>,
 	pub max: Option<Bound>,
 	pub values: Option<Vec<String>>,
 	pub labels: Option<Labels>,
@@ -1616,7 +1616,7 @@ fn value_keys() -> Vec<Key> {
 /// A widget type's own keys.
 pub fn type_keys(kind: &str) -> Vec<Key> {
 	let action = || vec![k("value", Ty::Address), k("action", Ty::Ref("action")), k("param", Ty::Str)];
-	let scale = || vec![k("min", num_or_address()), k("max", num_or_address())];
+	let scale = || vec![k("min", Ty::Num), k("max", num_or_address())];
 	match kind {
 		"value" => value_keys().into_iter().chain([k("spark", Ty::Bool)]).collect(),
 		"gauge" | "meter" => value_keys().into_iter().chain(scale()).collect(),
@@ -1627,7 +1627,7 @@ pub fn type_keys(kind: &str) -> Vec<Key> {
 			k("colors", list(color())),
 			k("range", Ty::Int(1, 86_400)),
 			k("height", Ty::Enum("height", &HEIGHTS)),
-			k("min", num_or_address()),
+			k("min", Ty::Num),
 			k("max", num_or_address()),
 			k("floor", Ty::Num),
 			k("empty", Ty::Text),
@@ -1754,7 +1754,7 @@ pub fn hint(key: &str) -> &'static str {
 		"soft" => "How far past a threshold the colour blends into the next",
 		"levels" => "A level for each word of the value: warning, critical",
 		"spark" => "A small graph of the value under it",
-		"min" => "The least of its scale: a number or an address",
+		"min" => "The least of its scale",
 		"max" => "The most of its scale: a number or an address",
 		"values" => "The values it draws, each by its address",
 		"labels" => "A label for each value, or the field under each bar",
@@ -3496,6 +3496,17 @@ path = "sys/temp"
 		// A template's word, filled in where it is used.
 		let used = "[templates.g]\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\nheight = \"{h}\"\n[dashboards.t]\ntitle = \"T\"\n[[dashboards.t.widgets]]\nuse = \"g\"\nwith = { h = \"small\" }\n";
 		assert!(read(&[("a.toml", used)]).is_ok());
+	}
+
+	#[test]
+	fn the_least_of_a_scale_is_a_number_its_most_an_address_too() {
+		let widget = |keys: &str| format!("[dashboards.a]\ntitle = \"A\"\n[[dashboards.a.widgets]]\n{keys}\n");
+		for kind in ["type = \"gauge\"\nvalue = \"cpu.temp\"", "type = \"meter\"\nvalue = \"cpu.temp\"", "type = \"graph\"\nvalues = [\"cpu.temp\"]"] {
+			let sound = widget(&format!("{kind}\nmin = 20\nmax = \"memory.total\""));
+			assert!(read_over_defaults(&[Source::new("a.toml", sound)]).is_ok(), "{kind}");
+			let said = mistakes(&[("a.toml", &widget(&format!("{kind}\nmin = \"memory.used\"")))]);
+			assert!(said.contains("dashboards.a.widgets[0].min") && said.contains("a number"), "{kind}: {said}");
+		}
 	}
 
 	#[test]

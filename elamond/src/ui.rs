@@ -760,14 +760,14 @@ fn head_of(address: &str) -> Option<&str> {
 }
 
 /// The keys of a widget, or of a list's row, that hold an address.
-const ADDRESS_KEYS: [&str; 9] = ["value", "values", "when", "warning_above", "critical_above", "warning_below", "critical_below", "min", "max"];
+const ADDRESS_KEYS: [&str; 8] = ["value", "values", "when", "warning_above", "critical_above", "warning_below", "critical_below", "max"];
 
 /// The addresses a widget shows or is judged by.
 pub fn addresses(w: &Widget) -> Vec<&str> {
 	let mut out: Vec<&str> = Vec::new();
 	out.extend(w.value.as_deref());
 	out.extend(w.values.iter().flatten().map(String::as_str));
-	for b in [&w.warning_above, &w.critical_above, &w.warning_below, &w.critical_below, &w.min, &w.max].into_iter().flatten() {
+	for b in [&w.warning_above, &w.critical_above, &w.warning_below, &w.critical_below, &w.max].into_iter().flatten() {
 		if let Bound::Name(a) = b {
 			out.push(a);
 		}
@@ -1041,7 +1041,7 @@ fn written(n: &serde_json::Number, converted: Option<f64>) -> Value {
 }
 
 impl Ctx<'_> {
-	/// A widget's number (`min`, `max`), given in `address`'s own unit, in the client's (G133).
+	/// A widget's `max` where it is a number, given in `address`'s own unit, in the client's (G133).
 	fn number_of(&self, b: &Option<Bound>, address: Option<&str>) -> Option<Value> {
 		match b {
 			Some(Bound::Num(n)) => Some(self.in_units_of(n, address)),
@@ -1098,7 +1098,7 @@ impl Ctx<'_> {
 				o.opt("unit", self.unit_of(&d.unit, value));
 				o.put("format", self.format_of(&d.format, value, if w.kind == "status" { "text" } else { "number" }));
 				if w.kind == "gauge" || w.kind == "meter" {
-					o.put("min", self.number_of(&d.min, value).unwrap_or(Value::from(0u64)));
+					o.put("min", d.min.as_ref().map_or(Value::from(0u64), |n| self.in_units_of(n, value)));
 					let own = value.and_then(|a| self.view.values.scalars.get(a)).and_then(|s| match &s.max {
 						Some(values::Max::Num(n)) => Some(Value::Number(n.clone())),
 						_ => None,
@@ -1109,7 +1109,7 @@ impl Ctx<'_> {
 						None => o.opt("max", own.or_else(|| value.and_then(|a| self.view.def(a)).filter(|a| a.unit == "%").map(|_| Value::from(100u64)))),
 					}
 				} else {
-					o.opt("min", self.number_of(&d.min, value));
+					o.opt("min", d.min.as_ref().map(|n| self.in_units_of(n, value)));
 					o.opt("max", self.number_of(&d.max, value));
 				}
 				if w.kind == "value" && d.spark == Some(true) {
@@ -1140,7 +1140,7 @@ impl Ctx<'_> {
 				o.put("series", Value::Array(series));
 				o.put("range", d.range.unwrap_or(self.history_seconds).min(self.history_seconds));
 				o.put("height", d.height.clone().unwrap_or_else(|| "medium".into()));
-				o.opt("min", self.number_of(&d.min, first));
+				o.opt("min", d.min.as_ref().map(|n| self.in_units_of(n, first)));
 				o.opt("max", self.number_of(&d.max, first));
 				o.opt("floor", d.floor.as_ref().map(|n| self.in_units_of(n, first)));
 				// The long history behind it, but for a small graph's.
