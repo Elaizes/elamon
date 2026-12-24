@@ -273,3 +273,8 @@ export function arrowKey(buttons, i, e) {
 export function stateEnabled(s) {
 	return !(s && s.enabled === false);
 }
+
+/** Whether a switch, a choice or a slider has the value it shows: without one there is nothing to change it from. @param {WidgetState | undefined} s */
+export function hasValue(s) {
+	return !!s && s.v != null;
+}

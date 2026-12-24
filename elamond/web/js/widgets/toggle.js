@@ -1,7 +1,8 @@
 // `toggle`: a switch, the action's `param` set to its `on` or `off` value; on while the state's
-// value is its `on` (read through its `map` by the service).
+// value is its `on` (read through its `map` by the service). Disabled while there is no value: off or
+// on isn't known then, and a press would set it on.
 import { h, setText } from '../dom.js';
-import { setAccent, stateEnabled, captionOf } from './common.js';
+import { setAccent, stateEnabled, hasValue, captionOf } from './common.js';
 import { togglePhrase } from '../actions.js';
 import { icon } from '../icons.js';
 
@@ -21,12 +22,12 @@ export function create(w, env) {
 	/** @type {import('./common.js').WidgetState | undefined} */
 	let last;
 	let running = false;
-	const checked = () => !!last && last.v != null && last.v === on;
+	const checked = () => hasValue(last) && last?.v === on;
 	const show = () => {
 		button.setAttribute('aria-checked', String(checked()));
 		// Disabled only where it can't be used: one taken out of use while it runs loses the focus,
 		// and Tab starts again from the top (G175). Meanwhile it says so, and a press does nothing.
-		button.disabled = !action || !w.param || !env.controlOn || !stateEnabled(last);
+		button.disabled = !action || !w.param || !env.controlOn || !stateEnabled(last) || !hasValue(last);
 		button.setAttribute('aria-disabled', String(running));
 		button.setAttribute('aria-busy', String(running));
 		const cap = captionOf(w, last);

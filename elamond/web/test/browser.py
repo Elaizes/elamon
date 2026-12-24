@@ -1968,6 +1968,98 @@ def test_drawn(T):
 	noted('.adm-pv-stage')
 
 
+UNKNOWN = 'elamond.d/unknown-test.toml'
+SWITCH = WORK / 'switch'
+
+
+def test_unknown(T):
+	"""A switch, a choice and a slider whose value isn't known can't be pressed (a switch would be set
+	on), and can once it is known; again not once it goes."""
+	page = T.page(allow=[(404, r'^/api/v1/admin/file$')])
+	page.goto(BASE + '/#/admin')
+	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+	posts = []
+	page.on('request', lambda r: r.method == 'POST' and '/api/v1/actions/' in r.url and posts.append(r.post_data_json))
+	SWITCH.unlink(missing_ok=True)
+	widgets = ''.join(f"""
+[[dashboards.unknown.widgets]]
+id = "{kind}"
+type = "{kind}"
+label = "{label}"
+value = "{value}"
+action = "{action}"
+param = "{param}"
+{more}
+""" for kind, label, value, action, param, more in [('toggle', 'Lamp', 'lamp.text', 'pick', 'to', 'on = "on"\noff = "off"'), ('select', 'Mode', 'lamp.text', 'pick', 'to', ''), ('slider', 'Level', 'level.now', 'set', 'level', '')])
+	text = f"""[sources.lamp]
+kind = "file"
+path = "{SWITCH}"
+format = "text"
+interval = 1
+
+[sources.level]
+kind = "file"
+path = "{SWITCH}.level"
+format = "json"
+interval = 1
+
+[actions.pick]
+name = "Pick"
+command = ["echo", "picked"]
+confirm = false
+
+[actions.pick.params.to]
+choices = ["on", "off"]
+default = "on"
+
+[actions.set]
+name = "Set"
+command = ["echo", "set"]
+confirm = false
+
+[actions.set.params.level]
+range = [0, 10]
+default = 0
+
+[dashboards.unknown]
+title = "Unknown"
+{widgets}
+
+[profiles.{T.profile}]
+dashboards = ["overview", "processes", "sensors", "control", "unknown"]
+"""
+	level = Path(f'{SWITCH}.level')
+	try:
+		save_file(page, UNKNOWN, text)
+		page.goto(BASE + '/#/tab/unknown')
+		lamp = page.get_by_role('switch', name='Lamp')
+		mode = page.get_by_role('radiogroup', name='Mode').get_by_role('radio')
+		slider = page.get_by_role('slider', name='Level')
+		expect(mode).to_have_count(2)
+		page.wait_for_timeout(1500)
+		expect(lamp).to_be_disabled()
+		expect(mode.first).to_be_disabled()
+		expect(slider).to_be_disabled()
+		shot(page, '29-unknown', full=False)
+		level.write_text('{"now": 4}\n')
+		SWITCH.write_text('off\n')
+		expect(lamp).to_be_enabled()
+		expect(lamp).to_have_attribute('aria-checked', 'false')
+		expect(mode.last).to_have_attribute('aria-checked', 'true')
+		expect(mode.first).to_be_enabled()
+		expect(slider).to_be_enabled()
+		lamp.click()
+		until(page, lambda: posts, 'the switch pressed')
+		check(posts[0]['params'].get('to') == 'on', f'the switch asked for {posts[0]}')
+		SWITCH.unlink()
+		expect(lamp).to_be_disabled()
+		expect(mode.first).to_be_disabled()
+	finally:
+		SWITCH.unlink(missing_ok=True)
+		level.unlink(missing_ok=True)
+		delete_file(page, UNKNOWN)
+
+
 FRESH = 'elamond.d/fresh-test.toml'
 
 
@@ -2130,7 +2222,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_fresh, test_back, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_back, test_drafts, test_forget]
 
 
 def main():

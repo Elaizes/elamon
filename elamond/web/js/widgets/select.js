@@ -1,7 +1,8 @@
 // `select`: one of an action's choices, side by side, the one now marked: as the power profiles.
+// Disabled while the one now isn't known, as a switch.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { card, captionLine, stateEnabled, captionOf, arrowKey } from './common.js';
+import { card, captionLine, stateEnabled, hasValue, captionOf, arrowKey } from './common.js';
 import { S } from '../strings.js';
 
 /** The power profiles' pictures, as the app draws them. @param {string} p */
@@ -43,7 +44,7 @@ export function create(w, env) {
 	body.append(cap.el, group);
 	const show = () => {
 		// Disabled only where it can't be used; while one runs, said so, the focus left where it is (G175).
-		const enabled = !!action && !!w.param && env.controlOn && stateEnabled(last);
+		const enabled = !!action && !!w.param && env.controlOn && stateEnabled(last) && hasValue(last);
 		const now = last ? last.v : null;
 		const any = buttons.some(({ value }) => value === now);
 		buttons.forEach(({ b, value }, i) => {
