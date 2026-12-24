@@ -737,10 +737,10 @@ pub enum Short {
 }
 
 /// Runs `program` with `args`: nothing on its stdin, in the C locale (pactl translates its
-/// answers), in a process group of its own, killed with whatever it started once `limit` passes.
-/// What it prints is read once it has ended, so it has to fit in a pipe (64 KiB on Linux); stderr
-/// only `with_err`. A bare name not on the service's PATH, which a unit may keep short (NixOS's
-/// user units), is looked for where programs live anyway.
+/// answers), in a process group of its own, killed once `limit` passes, and whatever it started with
+/// it or as it ends. What it prints is read once it has ended, so it has to fit in a pipe (64 KiB
+/// on Linux); stderr only `with_err`. A bare name not on the service's PATH, which a unit may keep
+/// short (NixOS's user units), is looked for where programs live anyway.
 pub fn run_short(program: &std::path::Path, args: &[&str], limit: Duration, with_err: bool) -> Short {
 	use std::os::unix::process::CommandExt;
 	let spawn = |program: &std::path::Path| {
@@ -761,7 +761,11 @@ pub fn run_short(program: &std::path::Path, args: &[&str], limit: Duration, with
 	let deadline = Instant::now() + limit;
 	let status = loop {
 		match child.try_wait() {
-			Ok(Some(s)) => break s,
+			// What it left running goes with it: it may hold the pipes read below open.
+			Ok(Some(s)) => {
+				drop(Group(Some(child.id() as i32)));
+				break s;
+			}
 			Ok(None) if Instant::now() < deadline => std::thread::sleep(cadence::COMMAND_POLL),
 			_ => {
 				drop(Group(Some(child.id() as i32)));
@@ -962,6 +966,10 @@ mod tests {
 		// What is on the PATH runs as it is; a path that isn't there isn't looked for elsewhere.
 		assert_eq!(run_within(&["echo", "hi"], Duration::from_secs(5)).as_deref(), Some("hi\n"));
 		assert_eq!(run_within(&["/nonexistent/echo", "hi"], Duration::from_secs(5)), None);
+		// One that ends but leaves a child with its stdout: read to its end all the same, at once.
+		let started = Instant::now();
+		assert_eq!(run_within(&["sh", "-c", "sleep 4 & echo hi"], Duration::from_secs(2)).as_deref(), Some("hi\n"));
+		assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
 		std::fs::remove_dir_all(dir).unwrap();
 	}
 
