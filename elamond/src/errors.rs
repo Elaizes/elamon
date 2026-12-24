@@ -66,41 +66,6 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-	/// Every code, in the order of docs/protocol.md, for elamond/fixtures/errors.json.
-	#[cfg(test)]
-	pub const ALL: [ErrorCode; 30] = [
-		ErrorCode::BadParam,
-		ErrorCode::BadSort,
-		ErrorCode::UnknownSignal,
-		ErrorCode::BadName,
-		ErrorCode::Unauthorized,
-		ErrorCode::NoPairing,
-		ErrorCode::WrongCode,
-		ErrorCode::PairDeclined,
-		ErrorCode::TooManyPhones,
-		ErrorCode::ControlDisabled,
-		ErrorCode::NotPermitted,
-		ErrorCode::NotAllowed,
-		ErrorCode::ConfirmRequired,
-		ErrorCode::BadOrigin,
-		ErrorCode::AdminOff,
-		ErrorCode::WritesOff,
-		ErrorCode::ReadOnly,
-		ErrorCode::AtComputer,
-		ErrorCode::NotFound,
-		ErrorCode::NoSuchProcess,
-		ErrorCode::NoSuchAction,
-		ErrorCode::NoSuchDashboard,
-		ErrorCode::NoSuchWidget,
-		ErrorCode::NoSuchStream,
-		ErrorCode::NoArt,
-		ErrorCode::ProcessChanged,
-		ErrorCode::ChangedOnDisk,
-		ErrorCode::BadSettings,
-		ErrorCode::Storage,
-		ErrorCode::Failed,
-	];
-
 	fn parts(self) -> (&'static str, StatusCode) {
 		match self {
 			ErrorCode::BadParam => ("bad_param", StatusCode::BAD_REQUEST),
@@ -144,6 +109,28 @@ impl ErrorCode {
 		self.parts().1
 	}
 }
+
+/// `ErrorCode::ALL` out of its names, and a `match` over them: a code left out doesn't compile.
+#[cfg(test)]
+macro_rules! all {
+	($($code:ident),*) => {
+		impl ErrorCode {
+			/// Every code, in the order of docs/protocol.md, for elamond/fixtures/errors.json.
+			pub const ALL: &[ErrorCode] = &[$(ErrorCode::$code),*];
+		}
+		const _: fn(ErrorCode) = |c| match c {
+			$(ErrorCode::$code => {})*
+		};
+	};
+}
+
+#[cfg(test)]
+all!(
+	BadParam, BadSort, UnknownSignal, BadName, Unauthorized, NoPairing, WrongCode, PairDeclined,
+	TooManyPhones, ControlDisabled, NotPermitted, NotAllowed, ConfirmRequired, BadOrigin, AdminOff,
+	WritesOff, ReadOnly, AtComputer, NotFound, NoSuchProcess, NoSuchAction, NoSuchDashboard,
+	NoSuchWidget, NoSuchStream, NoArt, ProcessChanged, ChangedOnDisk, BadSettings, Storage, Failed
+);
 
 /// What `message` says under `failed` when the service itself turned the request down, rather
 /// than passing on what D-Bus or a command said.

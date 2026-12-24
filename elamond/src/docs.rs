@@ -227,3 +227,30 @@ fn every_link_and_section_named_is_there() {
 	}
 	assert!(wrong.is_empty(), "leads nowhere:\n{}", wrong.join("\n"));
 }
+
+#[test]
+fn the_protocol_has_every_error_with_its_status() {
+	let docs = documents();
+	let Some(doc) = docs.get("docs/protocol.md") else { return };
+	let mut told = BTreeSet::new();
+	for row in split(doc).1.into_iter().skip_while(|l| heading(l) != Some("Errors")) {
+		let Some((status, codes)) = row.strip_prefix("| ").and_then(|r| r.split_once(" | ")) else { continue };
+		let Ok(status) = status.parse::<u16>() else { continue };
+		// What stands in brackets tells of the code before it.
+		let (mut bare, mut depth) = (String::new(), 0);
+		for c in codes.chars() {
+			match c {
+				'(' => depth += 1,
+				')' => depth -= 1,
+				c if depth == 0 => bare.push(c),
+				_ => {}
+			}
+		}
+		for code in spans(&[&bare]) {
+			assert!(told.insert((status, code.clone())), "{code} twice");
+		}
+	}
+	let answered: BTreeSet<_> = crate::errors::ErrorCode::ALL.iter().map(|c| (c.status().as_u16(), c.as_str().to_string())).collect();
+	let (missing, extra): (Vec<_>, Vec<_>) = (answered.difference(&told).collect(), told.difference(&answered).collect());
+	assert!(missing.is_empty() && extra.is_empty(), "docs/protocol.md, \"Errors\": lacks {missing:?}, has {extra:?} no answer carries");
+}
