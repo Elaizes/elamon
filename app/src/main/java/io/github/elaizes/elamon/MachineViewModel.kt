@@ -3,7 +3,6 @@ package io.github.elaizes.elamon
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -52,7 +51,6 @@ import io.github.elaizes.elamon.data.Limits
 import io.github.elaizes.elamon.data.reachPaired
 import io.github.elaizes.elamon.data.takeCodePoints
 import io.github.elaizes.elamon.data.text
-import io.github.elaizes.elamon.ui.text
 
 /**
  * [Unreadable]: the computer answered what this app can't read (a `ui`, a line): asked again after
@@ -819,8 +817,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				if (viewModelScope.isActive) say(messageFor(e))
-				else getApplication<Application>().let { Toast.makeText(it, messageFor(e).text(it.resources), Toast.LENGTH_LONG).show() }
+				if (viewModelScope.isActive) say(messageFor(e)) else sayOver(getApplication(), messageFor(e))
 				// The role, control or the action changed on the computer since the ui was read.
 				if ((e as? ElamondException)?.code in UI_CHANGED) refreshUi()
 			} finally {

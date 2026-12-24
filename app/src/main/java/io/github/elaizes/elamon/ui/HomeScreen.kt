@@ -64,16 +64,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import io.github.elaizes.elamon.ActionsState
 import io.github.elaizes.elamon.Hist
 import io.github.elaizes.elamon.Lines
 import io.github.elaizes.elamon.Message
+import io.github.elaizes.elamon.Outside
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.Reach
 import io.github.elaizes.elamon.afterRun
@@ -83,6 +86,7 @@ import io.github.elaizes.elamon.pollEach
 import io.github.elaizes.elamon.reach
 import io.github.elaizes.elamon.readDashboard
 import io.github.elaizes.elamon.runAction
+import io.github.elaizes.elamon.sayOver
 import io.github.elaizes.elamon.uiOf
 import io.github.elaizes.elamon.data.Action
 import io.github.elaizes.elamon.data.ElamondException
@@ -250,17 +254,18 @@ class HomeActions(app: Application) : AndroidViewModel(app) {
 	/** Counts the actions that ended: the cards are read again at once, a toggle showing where it is now. */
 	val ended: StateFlow<Int> = _ended.asStateFlow()
 
+	/** Runs a card's action. It goes on after the screen is closed, as [io.github.elaizes.elamon.MachineViewModel.run] does. */
 	fun run(machine: Machine, action: Action, params: JsonObject, key: String, typed: String?) {
 		if (key in _running.value) return
 		_running.update { it + key }
-		viewModelScope.launch {
+		Outside.scope.launch(Dispatchers.Main.immediate) {
 			try {
 				val r = runAction(machine, MachineStore.get(getApplication()), UiCache.get(getApplication()), action, params, typed)
 				afterRun(action, params, r)?.let { messages.say(machine.name to it) }
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				messages.say(machine.name to messageFor(e))
+				if (viewModelScope.isActive) messages.say(machine.name to messageFor(e)) else sayOver(getApplication(), messageFor(e))
 			} finally {
 				_running.update { it - key }
 				_ended.update { it + 1 }

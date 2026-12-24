@@ -1,6 +1,8 @@
 package io.github.elaizes.elamon
 
+import android.app.Application
 import android.os.SystemClock
+import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,7 @@ import io.github.elaizes.elamon.data.MachineStore
 import io.github.elaizes.elamon.data.UiCache
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.reachPaired
+import io.github.elaizes.elamon.ui.text
 
 /**
  * A paired computer reached for an exchange away from its own screen: the cards on the home screen,
@@ -160,6 +163,9 @@ suspend fun inTime(now: () -> Long = SystemClock::elapsedRealtime, look: suspend
 	val client = withTimeoutOrNull(ACTION_DEADLINE_MS) { look() }
 	return client?.takeIf { now() <= deadline } ?: throw ElamondException(ElamondException.Kind.Unreachable)
 }
+
+/** Says [message] over whatever is on screen: how an action failed whose own screen is gone. */
+fun sayOver(app: Application, message: Message) = Toast.makeText(app, message.text(app.resources), Toast.LENGTH_LONG).show()
 
 /**
  * Runs [action] of [machine] with [params] (and [typed], the text a choice asks to be typed), once
