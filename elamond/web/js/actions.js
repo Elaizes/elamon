@@ -400,8 +400,9 @@ export function actionRunner(page) {
 				const r = answer && typeof answer === 'object' ? answer : { ok: true };
 				if (isCommandResult(r)) {
 					const { text, level } = outcomeOf(r);
-					page.toast(button + SEPARATOR + text, level);
+					// The note after the output: over it (G213).
 					if (level !== 'normal') showOutput(button, r);
+					page.toast(button + SEPARATOR + text, level);
 				}
 				return r;
 			} catch (e) {

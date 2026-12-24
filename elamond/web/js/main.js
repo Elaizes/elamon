@@ -53,11 +53,17 @@ async function reloadUi() {
 function toast(text, level = 'normal') {
 	let box = document.getElementById('toasts');
 	if (!box) {
-		box = h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' });
+		box = h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite', popover: 'manual' });
 		document.body.append(box);
 	}
 	const t = h('div', { class: `toast ${level}` }, text);
 	box.append(t);
+	// Over an open dialog, not under its backdrop: a dialog is above every z-index, and only what was
+	// shown as a popover after it is above that (G213). A browser of before 2024 has none (G187).
+	if (box.showPopover) {
+		if (box.matches(':popover-open')) box.hidePopover();
+		box.showPopover();
+	}
 	setTimeout(() => t.remove(), level === 'normal' ? TOAST_MS : TOAST_LOUD_MS);
 }
 

@@ -705,6 +705,18 @@ def test_shell(T):
 	shot(phone, '07-shell-phone-admin')
 
 
+def pixel(page, locator, inset):
+	"""The colour the page draws `inset` px in from the left edge of an element, halfway down it."""
+	box = locator.bounding_box()
+	png = page.screenshot(clip={'x': box['x'] + inset, 'y': box['y'] + box['height'] / 2, 'width': 1, 'height': 1}, animations='disabled')
+	return page.evaluate("""async (bytes) => {
+		const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+		const ctx = new OffscreenCanvas(1, 1).getContext('2d');
+		ctx.drawImage(image, 0, 0);
+		return [...ctx.getImageData(0, 0, 1, 1).data];
+	}""", list(png))
+
+
 def activity(page, what):
 	return [e for e in api(page, '/api/v1/admin/activity?limit=200')['entries'] if e.get('what') == what]
 
@@ -778,7 +790,12 @@ def test_action(T):
 	failed = page.get_by_role('dialog', name='Fail', exact=True)
 	expect(failed).to_contain_text('it went wrong')
 	expect(failed).to_contain_text('Exit 3')
-	expect(toasts.get_by_text('Fail: Exit 3', exact=True)).to_be_visible()
+	note = toasts.get_by_text('Fail: Exit 3', exact=True)
+	expect(note).to_be_visible()
+	# Over the dialog's backdrop, in its own colour, not dimmed by it (G213).
+	colour = pixel(page, note, 4)
+	own = note.evaluate('(e) => getComputedStyle(e).backgroundColor')
+	check(own == f'rgb({colour[0]}, {colour[1]}, {colour[2]})', f'the note is drawn {colour}, its own colour is {own}')
 	shot(page, '07-action-failed', full=False)
 	failed.get_by_role('button', name='Close').click()
 	expect(failed).to_be_hidden()
