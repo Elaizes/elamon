@@ -181,6 +181,7 @@ object Outside {
 fun afterRun(action: Action, params: JsonObject, r: ActionResult): Message? = when {
 	!printsOutput(action, r) -> done(action, params)
 	r.timedOut -> Message.Res(R.string.control_timed_out)
-	r.exitCode != null && r.exitCode != 0 -> Message.Res(R.string.control_exit_code, listOf(r.exitCode.toString()))
+	r.exitCode == null -> Message.Res(R.string.control_signalled)
+	r.exitCode != 0 -> Message.Res(R.string.control_exit_code, listOf(r.exitCode.toString()))
 	else -> Message.Res(R.string.done_ran, listOf(action.name))
 }

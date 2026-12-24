@@ -152,6 +152,7 @@
 	<string name="control_timed_out">Timed out</string>
 	<string name="control_done">Done</string>
 	<string name="control_exit_code">Exit %1$s</string>
+	<string name="control_signalled">Ended by a signal</string>
 	<string name="control_no_output">(no output)</string>
 	<!-- On the snackbar of a command done: opens what it printed. -->
 	<string name="control_output">Output</string>

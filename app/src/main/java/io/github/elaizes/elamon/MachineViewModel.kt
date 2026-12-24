@@ -862,9 +862,9 @@ fun printsOutput(action: Action, r: ActionResult): Boolean =
 
 /**
  * Whether the output of a command that ended as [r] opens by itself: where it failed (an exit code
- * other than 0) or timed out. Done, it is a tap away (G211).
+ * other than 0, or none: a signal ended it) or timed out. Done, it is a tap away (G211).
  */
-fun opensOutput(r: ActionResult): Boolean = r.timedOut || (r.exitCode != null && r.exitCode != 0)
+fun opensOutput(r: ActionResult): Boolean = r.timedOut || r.exitCode != 0
 
 /** The kinds of action whose answer's `output` is the service's "done", not a command's output. */
 private val SAYS_DONE = setOf("nut", "display")

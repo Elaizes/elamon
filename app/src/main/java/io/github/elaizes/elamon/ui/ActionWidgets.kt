@@ -338,7 +338,8 @@ private fun outcome(running: Boolean, result: ActionResult?, vm: MachineViewMode
 fun ActionOutcome(r: ActionResult, modifier: Modifier = Modifier) {
 	when {
 		r.timedOut -> Pill(stringResource(R.string.control_timed_out), Metric.colors.warn, modifier, dot = true)
-		r.exitCode == null || r.exitCode == 0 -> Pill(stringResource(R.string.control_done), Metric.colors.good, modifier, dot = true)
+		r.exitCode == 0 -> Pill(stringResource(R.string.control_done), Metric.colors.good, modifier, dot = true)
+		r.exitCode == null -> Pill(stringResource(R.string.control_signalled), Metric.colors.hot, modifier, dot = true)
 		else -> Pill(stringResource(R.string.control_exit_code, r.exitCode.toString()), Metric.colors.hot, modifier, dot = true)
 	}
 }

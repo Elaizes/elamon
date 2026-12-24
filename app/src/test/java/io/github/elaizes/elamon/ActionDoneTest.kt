@@ -29,14 +29,16 @@ class ActionDoneTest {
 		assertEquals(Message.Res(R.string.done_ran, listOf("Mode")), afterRun(mode, none, ActionResult(exitCode = 0, output = "mode fast")))
 		assertEquals(Message.Res(R.string.control_exit_code, listOf("3")), afterRun(mode, none, ActionResult(exitCode = 3)))
 		assertEquals(Message.Res(R.string.control_timed_out), afterRun(mode, none, ActionResult(exitCode = null, timedOut = true)))
+		// Ended by a signal (killed, crashed): no exit code, and not done.
+		assertEquals(Message.Res(R.string.control_signalled), afterRun(mode, none, ActionResult(exitCode = null, output = "as far as it got")))
 	}
 
 	@Test
 	fun aCommandsOutputOpensByItselfOnlyWhereItFailed() {
 		// Done: its output a tap away (G211).
 		assertFalse(opensOutput(ActionResult(exitCode = 0, output = "mode fast")))
-		// Ended by a signal it wasn't stopped with: done, as the pill under its button says.
-		assertFalse(opensOutput(ActionResult(exitCode = null)))
+		// Ended by a signal: it didn't get to its end.
+		assertTrue(opensOutput(ActionResult(exitCode = null, output = "")))
 		assertTrue(opensOutput(ActionResult(exitCode = 3, output = "no such disk")))
 		assertTrue(opensOutput(ActionResult(exitCode = null, timedOut = true, output = "still at it")))
 	}
