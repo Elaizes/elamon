@@ -17,6 +17,22 @@ class ActionAnswerTest {
 	private val none = JsonObject(emptyMap())
 
 	@Test
+	fun nothingIsSentAgainOnItsOwn() = runBlocking {
+		// An editor's write, a pairing's code or a stream's change, its connection lost before the answer.
+		val write = "/api/v1/admin/editor/dashboards/mine"
+		ServiceStandIn("a".repeat(Limits.ID_HEX), InetAddress.getByName("127.0.0.1")).use { s ->
+			s.silent = setOf(write, "/api/v1/pair")
+			val client = ElamondClient("127.0.0.1", s.port, s.fingerprint, "t0ken")
+			withTimeout(30_000) {
+				assertEquals(ElamondException.Kind.Unreachable, assertFailsWith<ElamondException> { client.editorWrite(write, none) }.kind)
+				assertEquals(1, s.asked.count { it.startsWith("POST $write") }, "${s.asked}")
+				assertEquals(ElamondException.Kind.Unreachable, assertFailsWith<ElamondException> { client.pair("123456", "Pixel 9") }.kind)
+				assertEquals(1, s.asked.count { it.startsWith("POST /api/v1/pair") }, "${s.asked}")
+			}
+		}
+	}
+
+	@Test
 	fun anAnswerLostOnTheWayIsNotAComputerNotReached() = runBlocking {
 		ServiceStandIn("a".repeat(Limits.ID_HEX), InetAddress.getByName("127.0.0.1")).use { s ->
 			val client = ElamondClient("127.0.0.1", s.port, s.fingerprint, "t0ken")

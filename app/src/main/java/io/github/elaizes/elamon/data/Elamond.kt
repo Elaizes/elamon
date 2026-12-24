@@ -217,10 +217,18 @@ class ElamondClient(
 			}
 		}
 
+	/**
+	 * Sends [body] as it is written, not kept: a request kept is sent again by the platform on its
+	 * own when the connection is lost before the answer, and an action, a write or a pairing's code
+	 * goes twice. A computer not reached, or a body not sent whole, fails here: nothing was done.
+	 */
 	private fun send(c: HttpURLConnection, body: String) {
+		val bytes = body.toByteArray()
 		c.doOutput = true
 		c.setRequestProperty("Content-Type", "application/json")
-		c.outputStream.use { it.write(body.toByteArray()) }
+		c.setFixedLengthStreamingMode(bytes.size)
+		c.connect()
+		c.outputStream.use { it.write(bytes) }
 	}
 
 	private fun readBody(c: HttpURLConnection): String = c.inputStream.use { it.reader().readText() }
@@ -328,18 +336,11 @@ class ElamondClient(
 	 * run ([answer]).
 	 */
 	suspend fun action(id: String, params: kotlinx.serialization.json.JsonObject, confirmText: String? = null): ActionResult {
-		val body = ProtocolJson.encodeToString(ActionRequest(params, confirmText)).toByteArray()
+		val body = ProtocolJson.encodeToString(ActionRequest(params, confirmText))
 		return decode(
 			exchange("$ACTIONS_PATH/" + query(id), Limits.ACTION_TIMEOUT_MS, finishOnCancel = true) { c ->
 				c.requestMethod = "POST"
-				c.doOutput = true
-				c.setRequestProperty("Content-Type", "application/json")
-				// Sent as it is written, not kept: a request kept is sent again by the platform on
-				// its own when the connection is lost before the answer, and the action runs twice.
-				c.setFixedLengthStreamingMode(body.size)
-				// A computer not reached, or a body not sent whole, is said as before: nothing ran.
-				c.connect()
-				c.outputStream.use { it.write(body) }
+				send(c, body)
 				answer(c)
 			},
 		)
