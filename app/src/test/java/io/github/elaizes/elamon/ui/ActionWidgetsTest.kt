@@ -5,6 +5,8 @@ import io.github.elaizes.elamon.data.ActionResult
 import io.github.elaizes.elamon.data.Params
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
+import io.github.elaizes.elamon.data.Widget
+import io.github.elaizes.elamon.data.WidgetState
 import io.github.elaizes.elamon.runKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +59,21 @@ class ActionWidgetsTest {
 		assertNotEquals(runKey("fan", null, "on"), runKey("fan", null, "speed"))
 		assertEquals("mode", runKey("mode", JsonObject(emptyMap())))
 		assertEquals("mode", runKey("mode", null))
+	}
+
+	@Test
+	fun whatHasNoValueCantBeSet() {
+		for ((type, v) in listOf("toggle" to JsonPrimitive("off"), "select" to JsonPrimitive("fast"), "slider" to JsonPrimitive(40))) {
+			val w = Widget("w", type, param = "state")
+			assertTrue(usable(w, WidgetState(v = v, enabled = true)), type)
+			assertFalse(usable(w, WidgetState(v = v, enabled = false)), type)
+			// Its value missing, or no reading yet: on or off isn't known.
+			assertFalse(usable(w, WidgetState(enabled = true)), type)
+			assertFalse(usable(w, null), type)
+		}
+		// A button has no value to know.
+		assertTrue(usable(Widget("b", "button"), WidgetState(enabled = true)))
+		assertTrue(usable(Widget("b", "button"), null))
 	}
 
 	@Test

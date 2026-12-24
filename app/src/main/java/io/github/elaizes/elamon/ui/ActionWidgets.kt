@@ -120,6 +120,9 @@ class ActionLauncher(
 
 	fun action(id: String?): Action? = ui.action(id)
 
+	/** Whether [w], a switch, a choice or a slider running [action], can be used now: [enabled], and its value known ([usable]). */
+	fun enabled(action: Action?, w: Widget, state: WidgetState?): Boolean = enabled(action, state) && w.param != null && usable(w, state)
+
 	/** Whether [action] can run now: the computer has it for this phone, control is on, and the widget isn't disabled. */
 	fun enabled(action: Action?, state: WidgetState?): Boolean = action != null && ui.control.enabled && state?.enabled != false
 
@@ -379,7 +382,7 @@ fun ToggleWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val off = w.off ?: JsonPrimitive(false)
 	val checked = toggledOn(w, s)
 	val label = w.label ?: action?.name.orEmpty()
-	val enabled = a.enabled(action, s) && w.param != null
+	val enabled = a.enabled(action, w, s)
 	val set: (Boolean) -> Unit = { v ->
 		if (w.param != null && action != null) {
 			val value = if (v) on else off
@@ -421,6 +424,17 @@ private fun withParam(params: JsonObject?, param: String, value: JsonElement): J
 /** Whether the toggle [w] is on in the state [s]: its value is its `on`; off while it has none. */
 fun toggledOn(w: Widget, s: WidgetState?): Boolean = s?.v != null && sameValue(s.v, w.on ?: JsonPrimitive(true))
 
+/**
+ * Whether [w] in the state [s] can be used: not where the computer says it is disabled, nor a
+ * switch, a choice or a slider without a value: whether it is on isn't known then, and a tap would
+ * set it on.
+ */
+fun usable(w: Widget, s: WidgetState?): Boolean = s?.enabled != false && when (w.type) {
+	"toggle", "select" -> s?.v != null
+	"slider" -> s?.number != null
+	else -> true
+}
+
 /** What a tap on a button or a toggle runs away from its dashboard (a card's quick action, a tile): its action's values, and the phrase that names it. */
 data class Tap(val params: JsonObject, val phrase: String)
 
@@ -445,7 +459,7 @@ fun SelectWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val action = a.action(w.action)
 	val param = action?.params?.find { it.id == w.param }
 	val choices = param?.choices.orEmpty()
-	val enabled = a.enabled(action, s)
+	val enabled = a.enabled(action, w, s)
 	val now = s?.v?.text()
 	val label = w.label ?: action?.name.orEmpty()
 	// The highlight moves to the choice taken, or with animations off is there at once.
@@ -501,7 +515,7 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val shown = dragging?.toDouble() ?: now
 	val label = w.label ?: action?.name.orEmpty()
 	val unit = param?.unit
-	val text = Fmt.withUnit(Fmt.round(shown, if (param?.step?.let { it % 1.0 == 0.0 } != false) 0 else 1), unit)
+	val text = if (s?.number == null) DASH else Fmt.withUnit(Fmt.round(shown, if (param?.step?.let { it % 1.0 == 0.0 } != false) 0 else 1), unit)
 	Section(
 		label,
 		icon(w.icon),
@@ -524,7 +538,7 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			},
 			valueRange = min.toFloat()..max.toFloat(),
 			steps = sliderSteps(min, max, param?.step),
-			enabled = a.enabled(action, s) && param != null,
+			enabled = a.enabled(action, w, s) && param != null,
 		)
 	}
 }

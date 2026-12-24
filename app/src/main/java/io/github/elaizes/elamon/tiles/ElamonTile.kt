@@ -31,6 +31,7 @@ import io.github.elaizes.elamon.ui.iconRes
 import io.github.elaizes.elamon.ui.tapOf
 import io.github.elaizes.elamon.ui.text
 import io.github.elaizes.elamon.ui.toggledOn
+import io.github.elaizes.elamon.ui.usable
 import io.github.elaizes.elamon.uiOf
 
 /**
@@ -234,7 +235,7 @@ object TileReading {
 				// Not what a reading from before an action of its own says.
 				if (!TileMemory.readable(key, now)) continue
 				if (s.toggle) TileMemory.on[key] = toggledOn(s.widget, state)
-				if (state.enabled == false) TileMemory.disabled += key else TileMemory.disabled -= key
+				if (!usable(s.widget, state)) TileMemory.disabled += key else TileMemory.disabled -= key
 			}
 		}
 		last = Triple(machine.id, now, r)
