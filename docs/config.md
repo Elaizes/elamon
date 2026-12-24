@@ -512,7 +512,7 @@ plain = "The queue is {value} long"
 | `rule` | id | `notify` | what its events are called, where a rule's have the rule's id (a target's `rules` may name it) |
 | `code` | string | `notify` | their code |
 | `length` | integer, 1–2000 | 500 | characters of text taken; a longer one is refused (a `--title` is cut at 64) |
-| `burst`, `per` | integers | 10, 60 | events it may make in `per` seconds; the rest are dropped, which the service's journal says |
+| `burst`, `per` | integers, 1–1000 and 1–86 400 | 10, 60 | events it may make in `per` seconds; the rest are dropped, which the service's journal says |
 
 The command leaves the event for the running service, which takes it within its tick; without
 the service it fails. The text is a person's: it goes as it is to every target, those with
@@ -530,10 +530,10 @@ nothing twice; a rule turned off or taken out is forgotten.
 | `enabled` | bool | `true` | |
 | `kind` | `value` \| `ups` \| `boot` | `value` | what it goes by, below |
 | `level` | `info` \| `warning` \| `critical` | `warning` | the level of the trouble |
-| `for` | integer of seconds | 0 | how long the trouble must last before its event |
-| `clear_for` | integer of seconds | 0 | how long the calm must last before the event of its end |
+| `for` | integer of seconds, 0–86 400 | 0 | how long the trouble must last before its event |
+| `clear_for` | integer of seconds, 0–86 400 | 0 | how long the calm must last before the event of its end |
 | `clear` | number | 0 | with `above` or `below`: how far back past the limit the value must go to count as calm |
-| `again` | integer of seconds | 0 | after an event of one thing, how long before another of the same is made; a trouble that begins sooner is taken in silence, its end too |
+| `again` | integer of seconds, 0–604 800 | 0 | after an event of one thing, how long before another of the same is made; a trouble that begins sooner is taken in silence, its end too |
 | `recovered` | bool | `true` | whether the end is an event |
 | `recovered_level` | level | `info` | its level |
 | `code` | string | the rule's id | the event's code: lower-case letters, digits, `.`, `-`, `_` (a `ups` rule's is upst-core's) |
@@ -619,10 +619,10 @@ of which computer.
 | `priority` | table by `info`, `warning`, `critical`, `recovered` | 2, 4, 5, 2 | ntfy's priority, 1 (min) to 5 (max); `recovered` is a trouble's end |
 | `tags` | table by the same, of lists | none, `warning`, `rotating_light`, `white_check_mark` | ntfy's tags (emoji names) |
 | `timeout` | seconds, 1–120 | 10 | how long a request may take |
-| `retries`, `retry`, `retry_max` | integers | 12, 10, 300 | how often a request that failed is tried again, the first time after `retry` seconds, twice as long each time up to `retry_max`: as they start, for longer than `expire`, which then ends it |
-| `queue` | integer | 50 | events waiting at most; beyond, the oldest goes |
-| `expire` | seconds | 1800 | an event that has waited this long isn't sent any more |
-| `burst`, `per` | integers | 20, 3600 | notifications in `per` seconds at most; those beyond are told as one, once there is room |
+| `retries`, `retry`, `retry_max` | integers, 0–100, 1–3600 and `retry`–86 400 | 12, 10, 300 | how often a request that failed is tried again, the first time after `retry` seconds, twice as long each time up to `retry_max`: as they start, for longer than `expire`, which then ends it |
+| `queue` | integer, 1–1000 | 50 | events waiting at most; beyond, the oldest goes |
+| `expire` | seconds, 1–604 800 | 1800 | an event that has waited this long isn't sent any more |
+| `burst`, `per` | integers, 1–10 000 and 1–604 800 | 20, 3600 | notifications in `per` seconds at most; those beyond are told as one, once there is room |
 | `more` | string | `… and {count} more events` | that one's text; it has `info`'s priority and tags |
 
 A request is tried again when the network or the server fails (no answer, 429, 5xx) and given up
@@ -672,7 +672,7 @@ ended.
 | form | kind | the value passed |
 |---|---|---|
 | `{ choices = ["a", "b"], labels = { a = "A" }, default = "a" }` | `choice` | one of `choices`, as written |
-| `{ range = [0, 100], step = 5, unit = "%", default = 50 }` | `range` | a number within the range, on a step from its start; written as an integer when `step` and the start are (`100`, never `100.0` or `1e2`); zero never as `-0` |
+| `{ range = [0, 100], step = 5, unit = "%", default = 50 }` | `range` | a number within the range, on a step (above 0; 1 without `step`) from its start; written as an integer when `step` and the start are (`100`, never `100.0` or `1e2`); zero never as `-0` |
 | `{ type = "bool", default = false }` | `bool` | `true` or `false` |
 
 Each may have a `label` (what a form calls it; by default its id as words, `fan_speed` →
@@ -823,7 +823,9 @@ dashboards' columns, the density, the space at the window's edges) is picked in 
 its Layout menu, and is nothing of the settings.
 
 A `use` chain is followed to its end (a loop is a mistake); `android` is inherited key by key
-as well. A profile that names a dashboard that doesn't exist is a mistake.
+as well. A profile that names a dashboard that doesn't exist is a mistake, and so is a `header`,
+`widget`, `tiles` or `card` that names one with `for_each` whole: name one of its items'
+(`gpu.nvidia`; a `header` can't be one).
 
 ## The web page and the admin API
 
@@ -854,8 +856,8 @@ editor_file = "zz-editor.toml"
 | `role` | `admin` \| `owner` | `owner` | the least role the admin API is open to |
 | `cookie_days` | integer, 1–400 | 30 | how long a browser stays paired without opening the page |
 | `backups` | integer, 0–100 | 10 | backups kept of each settings file the admin API writes, in `~/.config/elamon/backups/` |
-| `editor_file` | file name | `zz-editor.toml` | the drop-in in `elamond.d/` the dashboard editor writes; it is read after the others whose names sort before it |
-| `cert_name` | host name | | the name a real certificate is for; browsers that reach the computer by it get that certificate, every other client the service's own; phones are never told it (`endpoints`, the pairing link), as the app pins the service's own |
+| `editor_file` | file name: up to 64 letters, digits, `_`, `.` and `-`, the first a letter or a digit, then `.toml` | `zz-editor.toml` | the drop-in in `elamond.d/` the dashboard editor writes; it is read after the others whose names sort before it |
+| `cert_name` | host name | | the name a real certificate is for (this and the two below go together: all three or none); browsers that reach the computer by it get that certificate, every other client the service's own; phones are never told it (`endpoints`, the pairing link), as the app pins the service's own |
 | `cert_file` | path | | that certificate and its chain, PEM |
 | `key_file` | path | | its private key, PEM, readable by you alone (`chmod 600`): one others may read isn't presented |
 
@@ -1003,7 +1005,7 @@ the clock on a computer without a CPU temperature); a string left empty isn't sh
 | `gauge` | a ring | `min` (0), `max` (number or address; the address's own) |
 | `meter` | a bar | `min`, `max` |
 | `status` | a state as a coloured word | `map`, `levels` |
-| `graph` | lines over time, the newest values above them | `values` (list of addresses), `labels` (one per value), `colors` (one per value), `range` (seconds, at most `history_minutes`; all of it by default), `height` (`small`, `medium`, `large`), `min`, `max` (a fixed scale, a number or an address; it grows to fit otherwise), `floor` (the least the scale goes down to), `empty` (shown while the first value is missing), `ranges` (bool, `true` by default: a `medium` or `large` graph offers the [long ranges](#the-long-history) beside its own `range`, those `[history] ranges` names, 1 hour to all of it unless it says otherwise; a `small` one never does) |
+| `graph` | lines over time, the newest values above them | `values` (list of addresses), `labels` (one per value), `colors` (one per value), `range` (seconds, 1–86 400, of which it shows `history_minutes` at most; all of that by default), `height` (`small`, `medium` or `large`; `medium` by default), `min`, `max` (a fixed scale, a number or an address; it grows to fit otherwise), `floor` (the least the scale goes down to), `empty` (shown while the first value is missing), `ranges` (bool, `true` by default: a `medium` or `large` graph offers the [long ranges](#the-long-history) beside its own `range`, those `[history] ranges` names, 1 hour to all of it unless it says otherwise; a `small` one never does) |
 | `timeline` | when a source was on line, on battery, or nothing was known, as a bar | `source` (required: a `nut` source's id, or `{item}` in a dashboard with `for_each = "ups"`), `range` (seconds, 600–2 592 000; 86 400, a day, by default), `ranges` (bool, `true` by default, as a graph's), `legend` (`duration`, `percent` or `both`; `duration` by default: what the legend under the bar tells of each state over the range shown — how long it lasted, its share of the time something was known (on line and on battery; *No data* is told by its duration alone), or both: `On battery · 4% · 12 min`) |
 | `list` | rows of a label and a value | `items`: list of `{ label, value, text, format, unit, map, empty, when }`: `value` an address, or `text` a string that holds values (each may `for_each`); a row with nothing to show is left out |
 | `bars` | one bar per item of a collection | `source`, `field`, `max` (number or address), `labels` (the field under each bar; none by default), `unit` and `format` (in place of the field's own) |
@@ -1149,9 +1151,9 @@ units and formats.
 | `power.on_ac` | | `bool` | |
 | `power.profile` | | `text` | power-profiles-daemon's |
 | `power.platform_profile`, `power.governor`, `power.epp` | | `text` | |
-| `volume.level` | % | `percent` | the default output's |
+| `volume.level` | % | `percent` | the default output's (role `monitor`, `volume.muted` too) |
 | `volume.muted` | | `bool` | |
-| `link.<id>.up` | | `bool` | |
+| `link.<id>.up` | | `bool` | whether something answers on its port (role `monitor`, `.unit_state` too) |
 | `link.<id>.unit_state` | | `text` | |
 | `system.name`, `.os`, `.kernel`, `.arch`, `.version` | | `text` | |
 | `system.uptime` | s | `duration` | |
@@ -1162,7 +1164,7 @@ units and formats.
 | `battery.time_text` | | `text` | `2 h 10 min left`, `full in 40 min` |
 | `fans.summary` | | `text` | `2 fans · 2400 RPM` (the fastest), `Fans stopped`, or `5 sensors` without fans |
 | `net.up_names` | | `text` | the interfaces that are up, but virtual ones, joined by ` · ` |
-| `displays.summary` | | `text` | `2 connected · 1 on` |
+| `displays.summary` | | `text` | `2 connected · 1 on` (role `monitor`) |
 | `display.<key>.output`, `.dpms` | | `text` | `on` or `off`: the monitor (`key` the connector's: `dp_1`, `edp_1`) as Hyprland has it, its picture only while it is on; where the service acts on monitors (role `monitor`) |
 | `display.<key>.brightness` | % | `percent` | where it can be read ([monitors](#monitors)) |
 
@@ -1318,7 +1320,7 @@ How a client writes a number. Named ones:
 | `bool` | `yes`, `no` |
 | `text` | as it is |
 
-And a pattern: `"{:.0}"`, `"{:.2}"` — that many decimals, then the unit.
+And a pattern: `"{:.0}"`, `"{:.2}"` — that many decimals, 6 at most, then the unit.
 
 Halves round away from zero (`12.5%` reads `13%`); a unit follows its number after a space, but
 `%`, `°C` and `°F`, which follow it directly. `bytes` and `rate` scale by 1024 (B, KiB, MiB, GiB,
