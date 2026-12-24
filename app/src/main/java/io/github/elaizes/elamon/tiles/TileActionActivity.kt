@@ -81,7 +81,7 @@ class TileActionActivity : FragmentActivity() {
 			setContent {
 				val profiles by UiCache.get(this@TileActionActivity).profiles.collectAsStateWithLifecycle()
 				val look by Settings.get(this@TileActionActivity).look.collectAsStateWithLifecycle()
-				ElamonTheme((profiles[machine.id]?.let(Prefs::of) ?: Prefs()).with(look.theme)) {
+				ElamonTheme((profiles[machine.id]?.let(Prefs::of) ?: Prefs()).with(look.own)) {
 					GuardDialog(guard)
 					ask.form.value?.let { req -> ParamForm(req, onDismiss = { ask.form.value = null }) { params -> launcher.submit(req, params) } }
 				}

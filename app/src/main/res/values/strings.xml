@@ -216,7 +216,8 @@
 
 	<!-- Settings -->
 	<!-- The app's own settings, kept on the phone and the same on every computer. -->
-	<string name="settings_display">Display</string>
+	<string name="settings_phone">This phone</string>
+	<string name="settings_phone_body">Each is as the computer\'s profile says until you change it here; changed, it is the same with every computer.</string>
 	<string name="settings_scale">Scale</string>
 	<!-- %1$s: the scale, "115%". -->
 	<string name="settings_scale_summary">%1$s of the phone\'s own size</string>
@@ -224,9 +225,6 @@
 	<string name="settings_scale_reset">Reset to %1$s</string>
 	<!-- What a screen reader calls the scale's slider. -->
 	<string name="settings_scale_slider">Scale of the app</string>
-	<string name="settings_own_theme">Own theme</string>
-	<string name="settings_own_theme_on">Set here, the same with every computer</string>
-	<string name="settings_own_theme_off">As each computer\'s profile says</string>
 	<string name="settings_theme">Theme</string>
 	<string name="settings_theme_system">System</string>
 	<string name="settings_theme_light">Light</string>
@@ -236,7 +234,45 @@
 	<string name="settings_dynamic_color">Wallpaper colours</string>
 	<string name="settings_dynamic_color_summary">Colours from the phone\'s wallpaper</string>
 	<!-- Under the profiles, while the app's own theme is on. -->
-	<string name="settings_theme_from_phone">The theme is this phone\'s own, under Display; the rest is as the profile says.</string>
+	<string name="settings_animations">Animations</string>
+	<string name="settings_animations_summary">Numbers, gauges and pages move; off, each change is at once</string>
+	<string name="settings_blur">Blur</string>
+	<string name="settings_blur_summary">Frosted glass for bars and dialogs</string>
+	<string name="settings_haptics">Haptics</string>
+	<string name="settings_haptics_summary">A short buzz as you run an action or hold something</string>
+	<string name="settings_keep_on">Keep the screen on</string>
+	<string name="settings_keep_on_summary">While a computer\'s screen is open and its readings come</string>
+	<string name="settings_use_computer">Use the computer\'s settings</string>
+	<string name="settings_use_computer_summary">Undoes what you changed here; the scale stays</string>
+	<string name="settings_computer">From the computer</string>
+	<string name="settings_interval">Readings</string>
+	<!-- %1$s: seconds, as "1" or "0.5". -->
+	<string name="settings_interval_every">Every %1$s s</string>
+	<string name="settings_units">Units</string>
+	<!-- %1$s: °C or °F. -->
+	<string name="settings_units_bytes">%1$s, network in bytes</string>
+	<string name="settings_units_bits">%1$s, network in bits</string>
+	<string name="settings_confirm">Confirmation</string>
+	<string name="settings_confirm_on">Asked before the actions that need it</string>
+	<string name="settings_confirm_off">Not asked; only unlocking is</string>
+	<string name="settings_unlock">Unlocking the phone</string>
+	<string name="settings_unlock_none">Not asked before any action</string>
+	<!-- %1$s: kinds of action, as "power, UPS, units". -->
+	<string name="settings_unlock_each">Each time, for: %1$s</string>
+	<plurals name="settings_unlock_grace">
+		<item quantity="one">Once a minute at most, for: %1$s</item>
+		<item quantity="other">Once in %2$d minutes at most, for: %1$s</item>
+	</plurals>
+	<string name="settings_kind_power">power</string>
+	<string name="settings_kind_nut">UPSes</string>
+	<string name="settings_kind_signal">processes</string>
+	<string name="settings_kind_actions">the settings\' own actions</string>
+	<string name="settings_kind_units">system units</string>
+	<string name="settings_kind_display">monitors</string>
+	<string name="settings_kind_profile">the power profile</string>
+	<string name="settings_kind_media">media</string>
+	<string name="settings_tabs_edit">Edit what this phone shows</string>
+	<string name="settings_tabs_computer">Changed in the computer\'s settings</string>
 	<string name="settings_about">About</string>
 	<string name="settings_help_summary">Installing the service, pairing, what this phone sets</string>
 	<string name="settings_source">Source code</string>
@@ -487,12 +523,12 @@
 	<!-- 0.11: the dashboard editor, for a phone the computer gives the role owner. In a computer's menu. -->
 	<string name="editor_menu_edit">Edit dashboard</string>
 	<string name="editor_menu_new">New dashboard</string>
-	<string name="editor_menu_tabs">Edit tabs</string>
+	<string name="editor_menu_tabs">Tabs, widget and tiles</string>
 	<!-- The editor's bar: the profile's name, "Tabs of Pixel 9". -->
 	<string name="editor_tabs_title">Tabs of %1$s</string>
 	<string name="editor_save">Save</string>
 	<string name="editor_saved">Saved</string>
-	<string name="editor_saved_no_tab">Saved, but it couldn\'t be added to the tabs. Add it under Edit tabs.</string>
+	<string name="editor_saved_no_tab">Saved, but it couldn\'t be added to the tabs. Add it under Tabs, widget and tiles.</string>
 	<string name="editor_reverted">Back as the settings files have it</string>
 	<string name="editor_deleted">Deleted</string>
 	<!-- Unlocking the phone before writing the computer's settings: the prompt's title, and the question asked instead on a phone without a screen lock. -->

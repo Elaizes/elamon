@@ -234,7 +234,7 @@ class MainActivity : FragmentActivity() {
 			startScreen(asked ?: settings.lastMachine(), store.machines.value, link = asked == null && link?.data != null)?.let(nav::push)
 			handle(link)
 		} else nav.cameBack(store.machines.value)
-		val start = prefsFor(nav.top, store.machines.value, cache.profiles.value, settings.look.value.theme)
+		val start = prefsFor(nav.top, store.machines.value, cache.profiles.value, settings.look.value.own)
 		val phoneDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 		window.setBackgroundDrawable(appColorScheme(this, start, isDark(start, phoneDark)).surface.toArgb().toDrawable())
 		val guard = Guard(this, guardState)
@@ -246,7 +246,7 @@ class MainActivity : FragmentActivity() {
 			LaunchedEffect(look.scale) { if (look.scale != madeAt) recreate() }
 			// The home-screen widgets at the app's look and scale too: their own drawing may have ended.
 			LaunchedEffect(look) { Outside.scope.launch { runCatching { ElamonWidget().updateAll(applicationContext) } } }
-			val prefs = prefsFor(nav.top, paired, profiles, look.theme)
+			val prefs = prefsFor(nav.top, paired, profiles, look.own)
 			ElamonTheme(prefs) {
 				CompositionLocalProvider(LocalGuard provides guard) {
 					Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -329,7 +329,12 @@ class MainActivity : FragmentActivity() {
 									}
 								}
 								is Screen.Help -> HelpScreen(onBack = { nav.pop() })
-								is Screen.Settings -> SettingsScreen(screen.machine, onBack = { nav.pop() }, onHelp = { nav.push(Screen.Help) })
+								is Screen.Settings -> SettingsScreen(
+									screen.machine,
+									onBack = { nav.pop() },
+									onHelp = { nav.push(Screen.Help) },
+									onTabs = { nav.push(Screen.Editor(it, tabs = true)) },
+								)
 							}
 						}
 					}
@@ -390,10 +395,10 @@ fun startScreen(last: String?, paired: List<Paired>, link: Boolean): Screen? =
 /**
  * How the app looks on [top]: as the profile of the computer it shows says (a computer's screen,
  * or the settings opened from it), elsewhere as the first paired computer's, as last heard; with
- * none, as the built-in `default` profile. With the phone's [own] theme on, that theme over any of
- * them, the same everywhere: the one place it goes over a profile.
+ * none, as the built-in `default` profile. What the phone sets for itself, [own], goes over any of
+ * them, the same everywhere.
  */
-fun prefsFor(top: Screen, paired: List<Paired>, profiles: Map<String, Profile>, own: OwnTheme? = null): Prefs {
+fun prefsFor(top: Screen, paired: List<Paired>, profiles: Map<String, Profile>, own: Own = Own()): Prefs {
 	val id = when (top) {
 		is Screen.Machine -> top.id
 		is Screen.Editor -> top.machine

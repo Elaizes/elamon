@@ -357,7 +357,7 @@ fun MachineScreen(
 					actions = {
 						OverflowMenu { item ->
 							// The editor, where the computer offers it to this phone's role.
-							if (ui != null && !turnedAway && EDITOR_FEATURE in ui.service.features) {
+							if (ui != null && !turnedAway && offersEditor(ui)) {
 								current?.let { d -> item(stringResource(R.string.editor_menu_edit)) { onEdit(d, false) } }
 								item(stringResource(R.string.editor_menu_new)) { onEdit(null, false) }
 								item(stringResource(R.string.editor_menu_tabs)) { onEdit(null, true) }

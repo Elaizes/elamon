@@ -1,5 +1,6 @@
 package io.github.elaizes.elamon.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -27,12 +29,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,10 +44,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import io.github.elaizes.elamon.Guarded
+import io.github.elaizes.elamon.Intervals
+import io.github.elaizes.elamon.Look
+import io.github.elaizes.elamon.Own
+import io.github.elaizes.elamon.Prefs
+import io.github.elaizes.elamon.UnlockGrace
+import io.github.elaizes.elamon.data.Machine
+import io.github.elaizes.elamon.data.UiDoc
+import io.github.elaizes.elamon.data.UnlockProfile
 import kotlin.math.roundToInt
 import android.os.Build
 import io.github.elaizes.elamon.BuildConfig
-import io.github.elaizes.elamon.OwnTheme
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.Scale
 import io.github.elaizes.elamon.Settings
@@ -56,12 +68,13 @@ import io.github.elaizes.elamon.tiles.actsOn
 import io.github.elaizes.elamon.tiles.refreshTiles
 
 /**
- * Which profile each computer gives this phone, and where it is changed (how the app looks and
- * behaves comes from there). What stays the app's own: its scale and, if it is on, its own theme
- * (Display), the same from home and from any computer; help, source and licences.
+ * How the app looks and feels on this phone, as it is now: as the computer's profile says, until it
+ * is set here, for every computer ([Own]). Then what the computer alone decides, to read, and where
+ * it is changed; the computer the tiles act on; help, source and licences. [onTabs] opens the
+ * editor of what a computer shows this phone.
  */
 @Composable
-fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
+fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit, onTabs: (String) -> Unit) {
 	val ctx = LocalContext.current
 	val p = LocalPrefs.current
 	val haze = remember { HazeState() }
@@ -84,7 +97,18 @@ fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
 				verticalArrangement = Arrangement.spacedBy(Space.s),
 			) {
 				item { BigTitle(stringResource(R.string.settings), list = list) }
-				// Which profile each computer gives this phone, and where it is changed.
+				item { GroupLabel(stringResource(R.string.settings_phone)) }
+				item { PhoneGroup(p, look, settings) }
+				item {
+					Text(
+						stringResource(R.string.settings_phone_body),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.padding(horizontal = Space.card),
+					)
+				}
+
+				item { GroupLabel(stringResource(R.string.settings_computer)) }
 				if (shown.isEmpty()) {
 					item {
 						Text(
@@ -94,33 +118,8 @@ fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
 							modifier = Modifier.padding(horizontal = Space.card, vertical = Space.xs),
 						)
 					}
-				} else {
-					item {
-						ListGroup {
-							shown.forEachIndexed { i, m ->
-								if (i > 0) GroupDivider()
-								val profile = profiles[m.id]
-								if (profile == null) {
-									ListRow(stringResource(R.string.settings_from_unknown, m.name))
-								} else {
-									ListRow(stringResource(R.string.settings_from_profile, profile.name.ifEmpty { profile.id }, m.name), profilePlaceText(profilePlace(profile)))
-								}
-							}
-						}
-					}
 				}
-
-				// With the phone's own theme on, the profile gives the rest but not the theme.
-				if (look.ownOn) {
-					item {
-						Text(
-							stringResource(R.string.settings_theme_from_phone),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							modifier = Modifier.padding(horizontal = Space.card),
-						)
-					}
-				}
+				items(shown, key = { it.id }) { m -> ComputerGroup(m, profiles[m.id]) { onTabs(m.id) } }
 
 				// With several computers: which one the Quick Settings tiles act on (one alone, they act on it).
 				if (machines.size > 1) {
@@ -144,41 +143,6 @@ fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
 							color = MaterialTheme.colorScheme.onSurfaceVariant,
 							modifier = Modifier.padding(horizontal = Space.card),
 						)
-					}
-				}
-
-				// The app's own: the same from home and from any computer.
-				item { GroupLabel(stringResource(R.string.settings_display)) }
-				item {
-					// Off, what turning it on would give: as last set, or the theme in force now.
-					val own = look.own ?: OwnTheme.of(p)
-					ListGroup {
-						ScaleRow(look.scale, settings::setScale)
-						GroupDivider()
-						SwitchRow(
-							stringResource(R.string.settings_own_theme),
-							stringResource(if (look.ownOn) R.string.settings_own_theme_on else R.string.settings_own_theme_off),
-							checked = look.ownOn,
-						) { settings.setOwnTheme(it, p) }
-						GroupDivider()
-						ThemeModeRow(own.theme, enabled = look.ownOn) { settings.setOwn(own.copy(theme = it)) }
-						GroupDivider()
-						SwitchRow(
-							stringResource(R.string.settings_pure_black),
-							stringResource(R.string.settings_pure_black_summary),
-							checked = own.pureBlack,
-							enabled = look.ownOn,
-						) { settings.setOwn(own.copy(pureBlack = it)) }
-						// Colours from the wallpaper are Android 12's.
-						if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-							GroupDivider()
-							SwitchRow(
-								stringResource(R.string.settings_dynamic_color),
-								stringResource(R.string.settings_dynamic_color_summary),
-								checked = own.dynamicColor,
-								enabled = look.ownOn,
-							) { settings.setOwn(own.copy(dynamicColor = it)) }
-						}
 					}
 				}
 
@@ -218,6 +182,101 @@ fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
 			confirm = DialogButton(stringResource(R.string.settings_close)) { license = false },
 		)
 	}
+}
+
+/** What this phone may set for itself: each as it is now ([p]), and, once something is set, back to what the computers say. */
+@Composable
+private fun PhoneGroup(p: Prefs, look: Look, settings: Settings) {
+	val own = look.own
+	ListGroup {
+		ThemeModeRow(p.theme) { settings.setOwn(own.copy(theme = it)) }
+		GroupDivider()
+		SwitchRow(stringResource(R.string.settings_pure_black), stringResource(R.string.settings_pure_black_summary), p.pureBlack) { settings.setOwn(own.copy(pureBlack = it)) }
+		GroupDivider()
+		// Colours from the wallpaper are Android 12's.
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			SwitchRow(stringResource(R.string.settings_dynamic_color), stringResource(R.string.settings_dynamic_color_summary), p.dynamicColor) { settings.setOwn(own.copy(dynamicColor = it)) }
+			GroupDivider()
+		}
+		SwitchRow(stringResource(R.string.settings_animations), stringResource(R.string.settings_animations_summary), p.animations) { settings.setOwn(own.copy(animations = it)) }
+		GroupDivider()
+		if (p.blurAvailable) {
+			SwitchRow(stringResource(R.string.settings_blur), stringResource(R.string.settings_blur_summary), p.blur) { settings.setOwn(own.copy(blur = it)) }
+			GroupDivider()
+		}
+		SwitchRow(stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_summary), p.haptics) { settings.setOwn(own.copy(haptics = it)) }
+		GroupDivider()
+		SwitchRow(stringResource(R.string.settings_keep_on), stringResource(R.string.settings_keep_on_summary), p.keepScreenOn) { settings.setOwn(own.copy(keepScreenOn = it)) }
+		GroupDivider()
+		ScaleRow(look.scale, settings::setScale)
+		if (own.any) {
+			GroupDivider()
+			ListRow(stringResource(R.string.settings_use_computer), stringResource(R.string.settings_use_computer_summary), onClick = { settings.setOwn(Own()) })
+		}
+	}
+}
+
+/**
+ * What the computer [m] decides for this phone, by the [profile] it gives it, to read: which one and
+ * where it is set, how often readings come, their units, what is asked before an action; and the
+ * editor of its tabs, widget and tiles, where the computer offers this phone one.
+ */
+@Composable
+private fun ComputerGroup(m: Machine, profile: Profile?, onTabs: () -> Unit) {
+	val ctx = LocalContext.current
+	val ui by produceState<UiDoc?>(null, m.id, profile) { value = UiCache.get(ctx).ui(m.id) }
+	ListGroup {
+		if (profile == null) {
+			ListRow(stringResource(R.string.settings_from_unknown, m.name))
+			return@ListGroup
+		}
+		ListRow(stringResource(R.string.settings_from_profile, profile.name.ifEmpty { profile.id }, m.name), profilePlaceText(profilePlace(profile)))
+		GroupDivider()
+		ListRow(stringResource(R.string.settings_interval), stringResource(R.string.settings_interval_every, Fmt.seconds(Intervals.effective(profile.intervalMs, ui?.service?.intervalMs))))
+		GroupDivider()
+		ListRow(
+			stringResource(R.string.settings_units),
+			stringResource(if (profile.networkBits) R.string.settings_units_bits else R.string.settings_units_bytes, if (profile.fahrenheit) Fmt.FAHRENHEIT else Fmt.CELSIUS),
+		)
+		GroupDivider()
+		ListRow(stringResource(R.string.settings_confirm), stringResource(if (profile.confirmActions) R.string.settings_confirm_on else R.string.settings_confirm_off))
+		GroupDivider()
+		ListRow(stringResource(R.string.settings_unlock), unlockText(profile.unlock))
+		GroupDivider()
+		if (offersEditor(ui)) {
+			ListRow(stringResource(R.string.editor_menu_tabs), stringResource(R.string.settings_tabs_edit), onClick = onTabs)
+		} else {
+			ListRow(stringResource(R.string.editor_menu_tabs), stringResource(R.string.settings_tabs_computer))
+		}
+	}
+}
+
+/** Whether the computer whose `ui` is [ui] offers this phone's role the dashboard editor. */
+internal fun offersEditor(ui: UiDoc?): Boolean = ui != null && EDITOR_FEATURE in ui.service.features
+
+/** What the phone is unlocked for first, and how long one unlock lasts: "Power, units · each time". */
+@Composable
+private fun unlockText(unlock: UnlockProfile): String {
+	val kinds = unlockKinds(unlock).map { stringResource(it.label()) }
+	if (kinds.isEmpty()) return stringResource(R.string.settings_unlock_none)
+	val grace = UnlockGrace.of(unlock.grace)
+	val named = kinds.joinToString(", ")
+	return if (grace == UnlockGrace.EveryTime) stringResource(R.string.settings_unlock_each, named) else pluralStringResource(R.plurals.settings_unlock_grace, grace.minutes, named, grace.minutes)
+}
+
+/** The kinds of action [unlock] names, from what matters most; one this app doesn't know is left out. */
+internal fun unlockKinds(unlock: UnlockProfile): List<Guarded> = Guarded.entries.filter { it.key in unlock.kinds }
+
+@StringRes
+private fun Guarded.label(): Int = when (this) {
+	Guarded.Power -> R.string.settings_kind_power
+	Guarded.Nut -> R.string.settings_kind_nut
+	Guarded.Processes -> R.string.settings_kind_signal
+	Guarded.Actions -> R.string.settings_kind_actions
+	Guarded.Units -> R.string.settings_kind_units
+	Guarded.Display -> R.string.settings_kind_display
+	Guarded.Profile -> R.string.settings_kind_profile
+	Guarded.Media -> R.string.settings_kind_media
 }
 
 /**
@@ -266,19 +325,17 @@ private fun ScaleRow(scale: Int, onChange: (Int) -> Unit) {
 	}
 }
 
-/** The phone's own theme's mode: the phone's day and night, light, or dark; a chip each. */
+/** The theme's mode: the phone's day and night, light, or dark; a chip each. */
 @Composable
-private fun ThemeModeRow(mode: ThemeMode, enabled: Boolean, onChange: (ThemeMode) -> Unit) {
-	val alpha = if (enabled) 1f else Alpha.DISABLED
+private fun ThemeModeRow(mode: ThemeMode, onChange: (ThemeMode) -> Unit) {
 	Column(Modifier.fillMaxWidth().padding(horizontal = Space.card, vertical = Space.m), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-		Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+		Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
 		ChipFlow {
 			for (m in ThemeMode.entries) {
 				FilterChip(
 					selected = m == mode,
 					onClick = { if (m != mode) onChange(m) },
 					label = { Text(stringResource(themeLabel(m))) },
-					enabled = enabled,
 					shape = PillShape,
 				)
 			}

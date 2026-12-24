@@ -98,8 +98,8 @@ class ElamonWidget : GlanceAppWidget() {
 			val look by settings.look.collectAsState()
 			val chosen by settings.widgets.collectAsState()
 			val machine = remember(paired, chosen) { shownMachine(settings.widgetMachine(appWidgetId), paired) }
-			// As the app looks with this computer: its profile's theme, or the phone's own over it.
-			val prefs = (machine?.let { profiles[it.id] }?.let(Prefs::of) ?: Prefs()).with(look.theme)
+			// As the app looks with this computer: its profile's theme, what the phone sets for itself over it.
+			val prefs = (machine?.let { profiles[it.id] }?.let(Prefs::of) ?: Prefs()).with(look.own)
 			val colors = remember(prefs) { WidgetColors.of(context, prefs) }
 			Content(machine, machine?.let { shown[it.id] } ?: WidgetShown(), machine?.id in reading, colors, Scale.factor(look.scale))
 		}

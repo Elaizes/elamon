@@ -47,7 +47,7 @@ class WidgetSetupActivity : ComponentActivity() {
 			val profiles by UiCache.get(this).profiles.collectAsStateWithLifecycle()
 			val look by settings.look.collectAsStateWithLifecycle()
 			val paired by store.machines.collectAsStateWithLifecycle()
-			ElamonTheme(Prefs().with(look.theme)) {
+			ElamonTheme(Prefs().with(look.own)) {
 				GlassDialog(
 					onDismiss = ::finish,
 					title = stringResource(R.string.widget_choose_title),

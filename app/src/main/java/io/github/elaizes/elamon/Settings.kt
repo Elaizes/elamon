@@ -25,9 +25,8 @@ enum class ThemeMode(val key: String) {
 
 /**
  * How the app looks and behaves: the profile the computer gives this phone (docs/config.md,
- * "Profiles"), read into the app's terms, with the phone's own theme over it while that is on
- * ([OwnTheme], [prefsFor]). Immutable, so the UI can take it as one state. The app's settings keep
- * none of it but that theme; its scale is apart ([Look]).
+ * "Profiles"), read into the app's terms, with what the phone sets for itself over it ([Own],
+ * [prefsFor]). Immutable, so the UI can take it as one state. The app's scale is apart ([Look]).
  */
 data class Prefs(
 	val theme: ThemeMode = ThemeMode.System,
@@ -91,28 +90,84 @@ object Scale {
 	private const val PERCENT = 100f
 }
 
-/** A theme set on the phone, in place of the profiles' own: light or dark, black in the dark, colours from the wallpaper. */
-data class OwnTheme(val theme: ThemeMode, val pureBlack: Boolean, val dynamicColor: Boolean) {
+/**
+ * What this phone sets for itself, over whatever the computers' profiles say, the same with every
+ * computer; null where it sets nothing and the profile's stands.
+ */
+data class Own(
+	val theme: ThemeMode? = null,
+	val pureBlack: Boolean? = null,
+	val dynamicColor: Boolean? = null,
+	val animations: Boolean? = null,
+	val blur: Boolean? = null,
+	val haptics: Boolean? = null,
+	val keepScreenOn: Boolean? = null,
+) {
+	/** Whether the phone sets anything. */
+	val any: Boolean get() = this != Own()
+
+	/** As it is kept, by the keys [of] reads; nothing for what isn't set. */
+	fun kept(): Map<String, Any> = listOfNotNull(
+		theme?.let { THEME to it.key },
+		pureBlack?.let { PURE_BLACK to it },
+		dynamicColor?.let { DYNAMIC_COLOR to it },
+		animations?.let { ANIMATIONS to it },
+		blur?.let { BLUR to it },
+		haptics?.let { HAPTICS to it },
+		keepScreenOn?.let { KEEP_SCREEN_ON to it },
+	).toMap()
+
 	companion object {
-		/** The theme [prefs] have: what turning the phone's own on starts from, so nothing jumps. */
-		fun of(prefs: Prefs) = OwnTheme(prefs.theme, prefs.pureBlack, prefs.dynamicColor)
+		private const val THEME = "own/theme"
+		private const val PURE_BLACK = "own/pure_black"
+		private const val DYNAMIC_COLOR = "own/dynamic_color"
+		private const val ANIMATIONS = "own/animations"
+		private const val BLUR = "own/blur"
+		private const val HAPTICS = "own/haptics"
+		private const val KEEP_SCREEN_ON = "own/keep_screen_on"
+		val KEYS = listOf(THEME, PURE_BLACK, DYNAMIC_COLOR, ANIMATIONS, BLUR, HAPTICS, KEEP_SCREEN_ON)
+
+		/** What was kept by an app before 1.0: a theme of the phone's own, whole, and whether it was on. */
+		private const val WAS_ON = "own_theme"
+		private const val WAS_THEME = "own_theme/mode"
+		private const val WAS_BLACK = "own_theme/pure_black"
+		private const val WAS_DYNAMIC = "own_theme/dynamic_color"
+		val OLD_KEYS = listOf(WAS_ON, WAS_THEME, WAS_BLACK, WAS_DYNAMIC)
+
+		/**
+		 * What the phone sets, from what it [kept]. An app before 1.0 kept a theme of its own, on or
+		 * off: on, its three values are the phone's now; off, it set nothing.
+		 */
+		fun of(kept: Map<String, *>): Own {
+			if (kept[WAS_ON] == true) {
+				return Own(ThemeMode.of(kept[WAS_THEME] as? String), kept[WAS_BLACK] as? Boolean ?: false, kept[WAS_DYNAMIC] as? Boolean ?: true)
+			}
+			return Own(
+				theme = (kept[THEME] as? String)?.let(ThemeMode::of),
+				pureBlack = kept[PURE_BLACK] as? Boolean,
+				dynamicColor = kept[DYNAMIC_COLOR] as? Boolean,
+				animations = kept[ANIMATIONS] as? Boolean,
+				blur = kept[BLUR] as? Boolean,
+				haptics = kept[HAPTICS] as? Boolean,
+				keepScreenOn = kept[KEEP_SCREEN_ON] as? Boolean,
+			)
+		}
 	}
 }
 
-/**
- * How the app looks whatever the computers' profiles say, kept on the phone: its [scale], and the
- * theme of its own, [own], which is the app's while [ownOn] (kept while it is off, for next time).
- */
-data class Look(val scale: Int = Scale.DEFAULT, val ownOn: Boolean = false, val own: OwnTheme? = null) {
-	/** The theme over every profile's: the phone's own, while it is on. */
-	val theme: OwnTheme? get() = own.takeIf { ownOn }
+/** How the app looks whatever the computers' profiles say, kept on the phone: its [scale], and what the phone sets of the rest, [own]. */
+data class Look(val scale: Int = Scale.DEFAULT, val own: Own = Own())
 
-	/** Its own theme turned [on]; the first time, as [now], the theme in force, has it. */
-	fun turned(on: Boolean, now: Prefs): Look = copy(ownOn = on, own = own ?: OwnTheme.of(now).takeIf { on })
-}
-
-/** [this] with [own]'s theme over the profile's, when there is one. */
-fun Prefs.with(own: OwnTheme?): Prefs = own?.let { copy(theme = it.theme, pureBlack = it.pureBlack, dynamicColor = it.dynamicColor) } ?: this
+/** [this] with what the phone sets for itself, [own], over the profile's. */
+fun Prefs.with(own: Own): Prefs = copy(
+	theme = own.theme ?: theme,
+	pureBlack = own.pureBlack ?: pureBlack,
+	dynamicColor = own.dynamicColor ?: dynamicColor,
+	animations = own.animations ?: animations,
+	blur = own.blur ?: blur,
+	haptics = own.haptics ?: haptics,
+	keepScreenOn = own.keepScreenOn ?: keepScreenOn,
+)
 
 /** How often to ask for readings, in milliseconds. */
 object Intervals {
@@ -125,21 +180,18 @@ object Intervals {
 
 /**
  * What the app keeps of its own: the state of what is on screen (folded sections, the last tab of
- * each computer, the computer opened last) and its [look]: the scale, and the theme of its own. How it looks and behaves
- * otherwise comes from the computers' profiles.
+ * each computer, the computer opened last) and its [look]: the scale, and what the phone sets for
+ * itself. How it looks and behaves otherwise comes from the computers' profiles.
  */
 class Settings private constructor(context: Context) {
 	private val state: SharedPreferences = context.getSharedPreferences(UI_STATE, Context.MODE_PRIVATE)
 
-	private val _look = MutableStateFlow(
-		Look(
-			scale = Scale.of(state.getInt(SCALE, Scale.DEFAULT)),
-			ownOn = state.getBoolean(OWN, false),
-			own = state.getString(OWN_THEME, null)?.let { mode ->
-				OwnTheme(ThemeMode.of(mode), state.getBoolean(OWN_BLACK, false), state.getBoolean(OWN_DYNAMIC, true))
-			},
-		),
-	)
+	private val _look = MutableStateFlow(Look(scale = Scale.of(state.getInt(SCALE, Scale.DEFAULT)), own = Own.of(state.all)))
+
+	init {
+		// Kept by an app before 1.0: once, as it is kept now.
+		if (Own.OLD_KEYS.any(state::contains)) setOwn(_look.value.own)
+	}
 
 	/** The app's own look, which the whole app follows at once. */
 	val look: StateFlow<Look> = _look.asStateFlow()
@@ -150,22 +202,13 @@ class Settings private constructor(context: Context) {
 		_look.update { it.copy(scale = scale) }
 	}
 
-	/** The phone's own theme on or off; turned on the first time, it starts as [now], the theme in force, has it. */
-	fun setOwnTheme(on: Boolean, now: Prefs) = keep(_look.value.turned(on, now))
-
-	/** The phone's own theme changed to [own]. */
-	fun setOwn(own: OwnTheme) = keep(_look.value.copy(own = own))
-
-	private fun keep(look: Look) {
+	/** What the phone sets for itself, changed to [own]; `Own()` leaves all of it to the computers' profiles. */
+	fun setOwn(own: Own) {
 		state.edit {
-			putBoolean(OWN, look.ownOn)
-			look.own?.let {
-				putString(OWN_THEME, it.theme.key)
-				putBoolean(OWN_BLACK, it.pureBlack)
-				putBoolean(OWN_DYNAMIC, it.dynamicColor)
-			}
+			for (k in Own.KEYS + Own.OLD_KEYS) remove(k)
+			for ((k, v) in own.kept()) if (v is Boolean) putBoolean(k, v) else putString(k, v.toString())
 		}
-		_look.value = look
+		_look.update { it.copy(own = own) }
 	}
 
 	/** Whether the group or table [widget] of the computer [machine] is folded; [initial] until it was folded or opened. */
@@ -227,10 +270,6 @@ class Settings private constructor(context: Context) {
 		private const val WIDGET = "widget/"
 		private const val TILES = "tiles_machine"
 		private const val SCALE = "scale"
-		private const val OWN = "own_theme"
-		private const val OWN_THEME = "own_theme/mode"
-		private const val OWN_BLACK = "own_theme/pure_black"
-		private const val OWN_DYNAMIC = "own_theme/dynamic_color"
 
 		@Volatile private var instance: Settings? = null
 		fun get(context: Context): Settings =
