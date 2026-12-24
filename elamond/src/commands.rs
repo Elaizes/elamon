@@ -154,11 +154,7 @@ pub fn edit(args: &[String]) -> Result<(), String> {
 	};
 	let editor = std::env::var("VISUAL").ok().filter(|e| !e.trim().is_empty()).or_else(|| std::env::var("EDITOR").ok().filter(|e| !e.trim().is_empty()));
 	let editor = editor.unwrap_or_else(|| "vi".into());
-	let original = match fs::read_to_string(&target) {
-		Ok(t) => Some(t),
-		Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-		Err(e) => return Err(format!("can't read {}: {e}", target.display())),
-	};
+	let original = original_of(&place, &target)?;
 	// A file Nix or Home Manager put there is theirs: replacing their link would be undone, or
 	// stop the next switch.
 	if store::from_nix_store(&target) {
@@ -176,7 +172,8 @@ pub fn edit(args: &[String]) -> Result<(), String> {
 	let base = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_absolute() && d.is_dir()).unwrap_or_else(std::env::temp_dir);
 	let scratch = scratch_dir(&base).map_err(|e| format!("can't make a folder to edit in, in {}: {e}", base.display()))?;
 	let copy = scratch.join(target.file_name().unwrap_or("elamond.toml".as_ref()));
-	// A new main file starts as the service would write it; a new drop-in, empty but for a word.
+	// A file ELAMON_CONFIG names starts with all of them, there being no drop-ins of its own; a new
+	// drop-in, empty but for a word.
 	let start = original.clone().unwrap_or_else(|| {
 		if target == place.main() {
 			DEFAULTS.to_string()
@@ -187,6 +184,20 @@ pub fn edit(args: &[String]) -> Result<(), String> {
 	let result = edit_loop(&place, &editor, &target, &copy, &start, original.as_deref());
 	let _ = fs::remove_dir_all(&scratch);
 	result
+}
+
+/// The text of `target` to edit; none for a file that isn't there. The main file that isn't is
+/// written first, with its drop-ins, as `elamond setup` and the service's start write them.
+fn original_of(place: &Place, target: &Path) -> Result<Option<String>, String> {
+	if place.named.is_none() && target == place.main() && fs::symlink_metadata(target).is_err() {
+		migrate::write_starter(target).map_err(|e| format!("can't write {}: {e}", target.display()))?;
+		println!("Wrote {} and its {}/, the settings elamond starts with.", store::shown(target), store::DROPIN_DIR);
+	}
+	match fs::read_to_string(target) {
+		Ok(t) => Ok(Some(t)),
+		Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+		Err(e) => Err(format!("can't read {}: {e}", target.display())),
+	}
 }
 
 fn edit_loop(place: &Place, editor: &str, target: &Path, copy: &Path, start: &str, original: Option<&str>) -> Result<(), String> {
@@ -728,6 +739,19 @@ mod tests {
 		settings::read_sources(&[Source::new("a.toml", text)]).unwrap();
 		let e = defaults_table("dashboards.nope").unwrap_err();
 		assert!(e.starts_with("no table \"dashboards.nope\" in the defaults; they have profiles.default, dashboards.header, dashboards.overview"), "{e}");
+	}
+
+	#[test]
+	fn the_first_edit_starts_from_the_files_setup_writes() {
+		let dir = std::env::temp_dir().join(format!("elamond-first-{}", data_encoding::HEXLOWER.encode(&store::random_bytes::<6>())));
+		let place = Place { dir: dir.clone(), named: None };
+		let text = original_of(&place, &place.main()).unwrap().expect("written to be edited");
+		assert!(text.starts_with("#:schema ") && !text.contains("[dashboards."), "{text}");
+		let dropins: Vec<PathBuf> = place.files().into_iter().skip(1).collect();
+		assert_eq!(dropins, [migrate::DASHBOARDS_FILE, migrate::EVENTS_FILE].map(|f| place.dropins().join(f)));
+		// Another file that isn't there is a new one, and nothing is written for it.
+		assert_eq!(original_of(&place, &place.dropins().join("mine.toml")).unwrap(), None);
+		fs::remove_dir_all(dir).unwrap();
 	}
 
 	#[test]
