@@ -798,6 +798,15 @@ def test_action(T):
 	slow.get_by_role('button', name='Close').click()
 	expect(slow).to_be_hidden()
 
+	# One ended by a signal, with no exit code: the same, not "Done" (A173).
+	page.get_by_role('button', name='Struck', exact=True).click()
+	struck = page.get_by_role('dialog', name='Struck', exact=True)
+	expect(struck).to_contain_text('as far as it got')
+	expect(struck).to_contain_text('Ended by a signal')
+	expect(toasts.get_by_text('Struck: Ended by a signal', exact=True)).to_be_visible()
+	struck.get_by_role('button', name='Close').click()
+	expect(page.get_by_role('button', name='Struck: Ended by a signal')).to_be_visible()
+
 	# The connection gone before the answer: the action may have run, rather than "can't reach".
 	page.route('**/api/v1/actions/quiet', lambda route: route.abort('connectionreset'))
 	quiet.click()

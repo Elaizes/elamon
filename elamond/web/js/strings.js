@@ -170,6 +170,7 @@ export const S = {
 		done: 'Done',
 		exitCode: 'Exit {0}',
 		timedOut: 'Timed out',
+		signalled: 'Ended by a signal',
 		noOutput: '(no output)',
 		continue: 'Continue',
 		question: '{0}?',

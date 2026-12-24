@@ -121,7 +121,7 @@ name = "Nap"
 command = ["sleep", "3"]
 confirm = false
 
-# One that fails, and one stopped at its timeout (G211).
+# One that fails, one stopped at its timeout (G211), and one a signal ends (A173).
 [actions.fail]
 name = "Fail"
 command = ["sh", "-c", "echo it went wrong; exit 3"]
@@ -131,6 +131,11 @@ confirm = false
 name = "Slow"
 command = ["sleep", "5"]
 timeout = 1
+confirm = false
+
+[actions.struck]
+name = "Struck"
+command = ["sh", "-c", "echo as far as it got; kill -KILL $$"]
 confirm = false
 TOML
 chmod 444 "$main"

@@ -308,13 +308,14 @@ export function showOutput(name, r) {
 }
 
 /**
- * How a command ended: done, its exit code, or timed out; in the pill under its button and in the
- * note the page shows as it ends.
+ * How a command ended: done, its exit code, timed out, or by a signal (none of the service's: no
+ * exit code, and no timeout); in the pill under its button and in the note the page shows as it ends.
  * @param {ActionResult} r @returns {{ text: string, level: 'normal' | 'warning' | 'critical' }}
  */
 export function outcomeOf(r) {
 	if (r.timed_out) return { text: P.timedOut, level: 'warning' };
-	if (r.exit_code == null || r.exit_code === 0) return { text: P.done, level: 'normal' };
+	if (r.exit_code === 0) return { text: P.done, level: 'normal' };
+	if (r.exit_code == null) return { text: P.signalled, level: 'critical' };
 	return { text: fill(P.exitCode, r.exit_code), level: 'critical' };
 }
 
@@ -334,7 +335,7 @@ export function isCommandResult(r) {
 /**
  * The page's way to run actions: asks what is to be asked, sends the request, and says what went
  * wrong in words. A command of the settings, whatever widget ran it, is said as it ends ("Mode:
- * Done"), and what it printed shown at once where it failed or timed out: once, as it ends, not
+ * Done"), and what it printed shown at once where it didn't end well: once, as it ends, not
  * again where its button is drawn anew (G211). Resolves with the answer, or null when nothing ran
  * (cancelled, refused, failed) or its answer didn't come. `offline` is whether the page knows the
  * computer out of reach (its stream dropped, the browser offline).

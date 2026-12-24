@@ -95,8 +95,8 @@ test('how a command ended, in words: as it ends, the pill under its button', () 
 	const ran = fx('action-result.json');
 	assert.ok(isCommandResult(ran));
 	assert.deepEqual(outcomeOf(ran), { text: S.panels.done, level: 'normal' });
-	// Ended by a signal, not killed at its timeout: it ran.
-	assert.deepEqual(outcomeOf({ ...ran, exit_code: null }), { text: S.panels.done, level: 'normal' });
+	// Killed by a signal, not at its timeout: it has no exit code, and isn't done (A173).
+	assert.deepEqual(outcomeOf({ ...ran, exit_code: null }), { text: 'Ended by a signal', level: 'critical' });
 	assert.deepEqual(outcomeOf({ ...ran, exit_code: 3 }), { text: 'Exit 3', level: 'critical' });
 	assert.deepEqual(outcomeOf({ ...ran, exit_code: null, timed_out: true }), { text: S.panels.timedOut, level: 'warning' });
 	// A built-in action's answer, a station's: nothing to say of it.
