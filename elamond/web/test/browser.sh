@@ -24,13 +24,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
+# Where cargo builds, as every other local step does: an absolute path, where it is set.
+target=${CARGO_TARGET_DIR:-elamond/target}
 if [[ -z "${ELAMOND:-}" ]]; then
 	(cd elamond && cargo build --locked --quiet)
-	ELAMOND=elamond/target/debug/elamond
+	ELAMOND=$target/debug/elamond
 fi
 ELAMOND=$(realpath "$ELAMOND")
 [[ -x "$ELAMOND" ]] || { echo "browser.sh: no elamond at $ELAMOND" >&2; exit 2; }
-DEMO_UPSD=${DEMO_UPSD:-elamond/target/debug/examples/demo_upsd}
+DEMO_UPSD=${DEMO_UPSD:-$target/debug/examples/demo_upsd}
 [[ -x "$DEMO_UPSD" ]] || (cd elamond && cargo build --locked --quiet --example demo_upsd)
 DEMO_UPSD=$(realpath "$DEMO_UPSD")
 [[ -x "$DEMO_UPSD" ]] || { echo "browser.sh: no demo_upsd at $DEMO_UPSD" >&2; exit 2; }
