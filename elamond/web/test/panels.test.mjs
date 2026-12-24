@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isFingerprint, colonFingerprint, printedFingerprint } from '../js/cert.js';
-import { asked, snap, asNumber, initial, valid, phraseWith, togglePhrase, typedChoice, valueWords, outcomeOf, isCommandResult } from '../js/actions.js';
+import { asked, snap, asNumber, initial, valid, phraseWith, togglePhrase, nameIn, typedChoice, valueWords, outcomeOf, isCommandResult } from '../js/actions.js';
 import { errorText } from '../js/errors.js';
 import { errorSentence } from '../js/admin/errors.js';
 import { ApiError } from '../js/api.js';
@@ -55,6 +55,14 @@ test('what asks names the value: a choice by its label, a number with its unit',
 	assert.equal(togglePhrase('Mute', action('volume.set').params[1], true), 'Mute');
 	const display = { id: 'state', kind: 'choice', choices: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }] };
 	assert.equal(togglePhrase('DP-1', display, 'off'), 'DP-1: Off');
+});
+
+test('what an action is called, without the value a widget sets', () => {
+	assert.equal(nameIn('Power profile: Performance', 'Power profile'), 'Power profile');
+	assert.equal(nameIn('Backup: home', 'Backup: home'), 'Backup: home');
+	assert.equal(nameIn('Backup: home: Full', 'Backup: home'), 'Backup: home');
+	assert.equal(nameIn('Quit firefox', 'Processes'), 'Quit firefox');
+	assert.equal(nameIn('Mute', undefined), 'Mute');
 });
 
 test('a choice that is typed in', () => {

@@ -115,6 +115,12 @@ name = "Quiet"
 command = ["echo", "quietly"]
 confirm = false
 
+# One whose name holds what stands between a name and its value (G214).
+[actions.backup]
+name = "Backup: home"
+command = ["echo", "backed up"]
+confirm = true
+
 # One that takes a while (G170).
 [actions.nap]
 name = "Nap"

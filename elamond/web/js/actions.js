@@ -139,6 +139,15 @@ export function togglePhrase(label, p, value) {
 	return label + SEPARATOR + words;
 }
 
+/**
+ * What a widget's `phrase` calls what it runs, without the value it sets: `title`, its label, where
+ * that and the separator begin it, else the whole phrase, which may hold ": " of its own (G214).
+ * @param {string} phrase @param {string | null | undefined} title
+ */
+export function nameIn(phrase, title) {
+	return title && phrase.startsWith(title + SEPARATOR) ? title : phrase;
+}
+
 /** The choice whose `confirm_text` is to be typed before `action` runs with `params`. @param {Action} action @param {Record<string, unknown>} params */
 export function typedChoice(action, params) {
 	for (const p of paramsOf(action)) {
@@ -359,7 +368,7 @@ export function actionRunner(page) {
 		}
 		const typed = typedChoice(action, params);
 		// What it is called without the values it sets: on the button that confirms it, before how it ended.
-		const button = said.split(SEPARATOR)[0] || action.name;
+		const button = nameIn(name, (w && w.label) || action.name);
 		const ui = page.ui();
 		const confirmOn = !ui || !ui.profile || ui.profile.confirm_actions !== false;
 		/** @type {string | null} */

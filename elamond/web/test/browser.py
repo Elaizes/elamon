@@ -807,6 +807,12 @@ def test_action(T):
 	struck.get_by_role('button', name='Close').click()
 	expect(page.get_by_role('button', name='Struck: Ended by a signal')).to_be_visible()
 
+	# A name with ": " in it, whole on the button that confirms it and as it ends (G214).
+	page.get_by_role('button', name='Backup: home', exact=True).click()
+	backup = page.get_by_role('dialog', name='Backup: home?')
+	backup.get_by_role('button', name='Backup: home', exact=True).click()
+	expect(toasts.get_by_text('Backup: home: Done', exact=True)).to_be_visible()
+
 	# The connection gone before the answer: the action may have run, rather than "can't reach".
 	page.route('**/api/v1/actions/quiet', lambda route: route.abort('connectionreset'))
 	quiet.click()
