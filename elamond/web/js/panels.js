@@ -12,6 +12,7 @@ import { mountFrame, tabsOf } from './shell.js';
 import { makeGrid } from './widgets/grid.js';
 import { make, TYPES } from './widgets/index.js';
 import { setLevel } from './widgets/common.js';
+import { withoutLogs } from './logs.js';
 import { Stream, keptAsked, offlineAfter } from './stream.js';
 import { actionRunner } from './actions.js';
 import { errorText } from './errors.js';
@@ -304,7 +305,7 @@ export function mountMachine(root, ctx, tab) {
 	let view = null;
 	/** @type {ReturnType<typeof headerChips> | null} */
 	let chips = null;
-	/** The last line of the dashboard on screen, to draw it again at once when the settings change. @type {Data | null} */
+	/** The last line of the dashboard on screen, its logs' states aside, to draw it again at once when the settings change. @type {Data | null} */
 	let lastData = null;
 
 	const run = actionRunner({ toast: ctx.toast, unauthorized: () => toPairing(), offline: () => s.offline || navigator.onLine === false });
@@ -358,10 +359,14 @@ export function mountMachine(root, ctx, tab) {
 		return fresh;
 	}
 
+	/** The logs of the dashboard on screen, as it is drawn. */
+	const drawnLogs = () => new Set(allWidgets(((ui.dashboards || []).find((d) => d.id === current) || {}).widgets || []).filter((w) => w.type === 'log').map((w) => w.id));
+
 	/**
 	 * The new `ui`s being fetched, and the stream's lines from the one with `history` that came
 	 * meanwhile on: what is drawn once the `ui` is there takes them, as a graph new there has its
 	 * points in them alone, and what is still drawn would ask for a long range that may be gone.
+	 * Without their logs' states: those are taken once, as they come.
 	 */
 	let fetching = 0;
 	/** @type {Data[]} */
@@ -374,12 +379,12 @@ export function mountMachine(root, ctx, tab) {
 				if (l.ui && l.ui !== ui.version) refreshUi();
 			} else if (l.kind === 'data') {
 				chips?.update(l.data);
-				if (fetching && l.data.history) early = [l.data];
-				else if (early.length) early.push(l.data);
-				if (l.data.dashboard === current) {
-					lastData = l.data;
-					view?.update(early.length ? { ...l.data, history: undefined } : l.data);
-				}
+				// On its way as another was opened.
+				if (l.data.dashboard !== current) return;
+				lastData = withoutLogs(l.data, drawnLogs(), s.memory);
+				if (fetching && l.data.history) early = [lastData];
+				else if (early.length) early.push(lastData);
+				view?.update(early.length ? { ...l.data, history: undefined } : l.data);
 			}
 		},
 		status(st) {

@@ -72,6 +72,25 @@ export function take(l, s, keep) {
 	return trimmed({ ...base, items, nextKey: key });
 }
 
+/** Where a log's lines are kept in the page's memory. @param {string} id */
+export const linesKey = (id) => `${id}#lines`;
+
+/**
+ * The line `data` of the stream without its logs' states, for what is given to a dashboard once
+ * more: a log's lines add to those it has, and given again would be there twice. Those of a log not
+ * among the `drawn` go to the page's `memory`, where it finds them once it is drawn.
+ * @param {import('./types.js').Data} data @param {Set<string>} drawn @param {Map<string, any>} memory @returns {import('./types.js').Data}
+ */
+export function withoutLogs(data, drawn, memory) {
+	/** @type {import('./types.js').Data['widgets']} */
+	const widgets = {};
+	for (const [id, s] of Object.entries(data.widgets)) {
+		if (!s || !Array.isArray(s.lines)) widgets[id] = s;
+		else if (!drawn.has(id)) memory.set(linesKey(id), take(memory.get(linesKey(id)) || empty(), s, LOG_LINES_MAX));
+	}
+	return { ...data, widgets };
+}
+
 /** Asking for an older page. @param {LogLines} l @returns {LogLines} */
 export function asking(l) {
 	return { ...l, loadingOlder: true, olderFailed: false };

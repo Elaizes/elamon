@@ -2195,6 +2195,79 @@ def test_grown(T):
 		delete_file(other, FRESH)
 
 
+def test_once(T):
+	"""A log beside a graph has each line once, whatever comes while a new `ui` is on its way, and
+	when that never comes; the graph's points are all there, and a log added has its own lines."""
+	page = T.page(allow=[(404, r'^/api/v1/admin/file$'), (503, r'^/api/v1/ui$')])
+	other = page.context.new_page()
+	other.goto(BASE + '/#/admin')
+	expect(other.get_by_role('heading', name='Overview')).to_be_visible()
+	log = lambda n: f'\n[[dashboards.once.widgets]]\nid = "l{n}"\ntype = "log"\nscope = "events"\nlabel = "Log {n}"\n'
+	graph = lambda n: f'\n[[dashboards.once.widgets]]\nid = "g{n}"\ntype = "graph"\nlabel = "Graph {n}"\nvalues = ["cpu.usage"]\n'
+	text = f'[profiles.{T.profile}]\ndashboards = ["overview", "processes", "sensors", "control", "once"]\n\n[dashboards.once]\ntitle = "Once"\n' + log(1) + graph(1)
+	lines = lambda n: [t for t in page.get_by_role('log', name=f'Log {n}', exact=True).locator('.log-text').all_inner_texts() if 'Once ' in t]
+	said = []
+
+	def say(what):
+		elamond('notify', '--level', 'warning', f'Once {what}')
+		said.append(what)
+
+	def each_once(n, when):
+		until(page, lambda: any(said[-1] in t for t in lines(n)), f'log {n} given "{said[-1]}"')
+		page.wait_for_timeout(1500)
+		got = [t.split('Once ')[-1].strip() for t in lines(n)]
+		check(got == said, f'{when}: log {n} has {got}, not {said}')
+	try:
+		save_file(other, FRESH, text)
+		page.goto(BASE + '/#/tab/once')
+		expect(page.get_by_text('Graph 1', exact=True)).to_be_visible()
+		say('before')
+		each_once(1, 'at first')
+		# The points of the graph there from the start, which keeps them through what follows.
+		page.evaluate("""async () => {
+			const { Hist } = await import('/web/js/history.js');
+			const own = Hist.prototype.push;
+			Hist.prototype.push = function (...a) { window.kept = this; return own.apply(this, a); };
+		}""")
+
+		# The new `ui` never comes: what is drawn goes on.
+		held = []
+		page.route('**/api/v1/ui?*', lambda route: held.append(route))
+		save_file(other, FRESH, text + graph(2))
+		until(page, lambda: held, 'the new ui asked for')
+		page.wait_for_timeout(1500)
+		say('while it fails')
+		page.wait_for_timeout(2500)
+		for route in held:
+			route.fulfill(status=503, body='')
+		page.unroute('**/api/v1/ui?*')
+		say('after it failed')
+		each_once(1, 'the new ui failed')
+		times = page.evaluate('() => [...window.kept.t]')
+		check(len(times) >= 4 and times == sorted(set(times)), f"the graph's points are out of order, or twice: {times}")
+		check(max(b - a for a, b in zip(times[-6:], times[-5:])) < 2500, f'the graph lost points: {times[-6:]}')
+
+		# It comes late, with a log and a graph more.
+		held = []
+		page.route('**/api/v1/ui?*', lambda route: held.append(route))
+		save_file(other, FRESH, text + graph(2) + graph(3) + log(2))
+		until(page, lambda: held, 'the new ui asked for')
+		page.wait_for_timeout(1500)
+		say('on its way')
+		page.wait_for_timeout(1500)
+		say('still on its way')
+		page.wait_for_timeout(1500)
+		for route in held:
+			route.continue_()
+		page.unroute('**/api/v1/ui?*')
+		expect(page.get_by_text('Graph 3', exact=True)).to_be_visible()
+		say('once there')
+		each_once(1, 'the new ui came late')
+		each_once(2, 'the new ui came late')
+	finally:
+		delete_file(other, FRESH)
+
+
 def test_back(T):
 	"""The computer's page left for the admin panel and come back to at once: the lines its log missed
 	meanwhile are there, and the level picked for it still is. Lines of another day have their date."""
@@ -2387,7 +2460,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_grown, test_back, test_cover, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_grown, test_once, test_back, test_cover, test_drafts, test_forget]
 
 
 def main():

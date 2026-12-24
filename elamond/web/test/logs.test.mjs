@@ -64,3 +64,15 @@ test('levels, tones and filters', () => {
 	assert.deepEqual(L.filterFor('info', 'info', ' timeout '), { level: 'info', search: 'timeout' });
 	assert.equal(L.filterFor('info', 'info', 'x'.repeat(150)).search.length, 100);
 });
+
+test("a line given again carries no log's lines: a log drawn has them, one not drawn yet finds them kept", () => {
+	const memory = new Map();
+	const drawn = new Set(['d/old']);
+	const line = (c, reset) => ({ lines: [{ c, t: c, text: `L${c}` }], ...(reset && { reset }) });
+	const first = { t: 1, dashboard: 'd', widgets: { 'd/v': { v: 1 }, 'd/old': line(1), 'd/new': line(1, true) }, history: { 'd/g': { t: [1], v: [[1]] } } };
+	assert.deepEqual(L.withoutLogs(first, drawn, memory), { ...first, widgets: { 'd/v': { v: 1 } } });
+	L.withoutLogs({ t: 2, dashboard: 'd', widgets: { 'd/old': line(2), 'd/new': line(2) } }, drawn, memory);
+	assert.deepEqual([...memory.keys()], [L.linesKey('d/new')]);
+	assert.deepEqual(texts(memory.get(L.linesKey('d/new'))), ['L1', 'L2']);
+	assert.equal('d/old' in first.widgets, true);
+});

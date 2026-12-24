@@ -34,7 +34,7 @@ export function create(w, env) {
 	const kept = env.asked.log[w.id];
 	let level = kept ? kept.level : own;
 	let search = kept && kept.search ? kept.search : '';
-	const modelKey = `${w.id}#lines`;
+	const modelKey = L.linesKey(w.id);
 	/** Its lines, kept in the page's memory so a dashboard drawn again (the settings changed) goes on with them. @type {L.LogLines | null} */
 	let model = env.memory.get(modelKey) || null;
 	let follow = true;
