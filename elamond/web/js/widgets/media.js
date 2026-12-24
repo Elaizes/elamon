@@ -161,7 +161,9 @@ export function create(w, env) {
 			if (key !== artKey) {
 				artKey = key;
 				if (key && env.live) {
-					const img = h('img', { alt: '', src: `/api/v1/media/art?player=${encodeURIComponent(p.id)}`, decoding: 'async' });
+					// The track in the address is for the browser alone, which shows a picture it holds for the same
+					// address again, `no-store` or not: the cover of the track before.
+					const img = h('img', { alt: '', src: `/api/v1/media/art?player=${encodeURIComponent(p.id)}&track=${encodeURIComponent(key)}`, decoding: 'async' });
 					img.addEventListener('error', () => art.replaceChildren(icon('music')));
 					art.replaceChildren(img);
 				} else art.replaceChildren(icon('music'));

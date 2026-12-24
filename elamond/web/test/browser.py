@@ -2218,6 +2218,40 @@ def test_back(T):
 	shot(page, '30-log-dates', full=False)
 
 
+def test_cover(T):
+	"""Another track of the same player has its own cover, not the one the browser holds for the
+	player's address."""
+	page = T.page(allow=[(404, r'^/api/v1/media/art$')])
+	covers = []
+
+	def cover(route):
+		covers.append(route.request.url)
+		route.fulfill(content_type='image/svg+xml', headers={'cache-control': 'no-store'}, body=f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(covers) * 10}" height="10"/>')
+	page.route('**/api/v1/media/art?*', cover)
+	page.goto(BASE + '/#/tab/overview')
+	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+	widths = page.evaluate("""async () => {
+		const { create } = await import('/web/js/widgets/media.js');
+		const env = { live: true, controlOn: true, memory: new Map(), action: () => null, run: async () => {} };
+		const media = create({ id: 'm', type: 'media' }, env);
+		document.body.append(media.el);
+		const widths = [];
+		for (const title of ['One', 'Two']) {
+			media.update({ players: [{ id: 'p', name: 'Player', status: 'Playing', title, has_art: true }] });
+			const img = media.el.querySelector('.media-art img');
+			await img.decode();
+			widths.push(img.naturalWidth);
+		}
+		media.destroy?.();
+		media.el.remove();
+		return widths;
+	}""")
+	page.unroute('**/api/v1/media/art?*')
+	status = page.evaluate("""() => Promise.all(['', '&track=One%00Two'].map(async (more) => (await fetch('/api/v1/media/art?player=none' + more, { headers: { 'Elamon-Client': 'web/test' } })).status))""")
+	check(status[0] == status[1], f'the service answers a cover asked with its track otherwise: {status}')
+	check(widths == [10, 20], f'the covers of two tracks are {widths} px wide: the second is the first')
+
+
 def test_drafts(T):
 	"""What the editor saves is what it shows: a change made while a save is on its way is kept, and
 	saved by the next one; nothing is saved while a field shows what can't be."""
@@ -2341,7 +2375,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_grown, test_back, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_unknown, test_fresh, test_grown, test_back, test_cover, test_drafts, test_forget]
 
 
 def main():
