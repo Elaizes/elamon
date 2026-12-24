@@ -1774,6 +1774,13 @@ dashboards = ["overview", "control"]
 		}
 		// The first, written at once; the others wait for one write, of what it said last.
 		assert!(t0.elapsed() < every, "a busy computer: {:?}", t0.elapsed());
+		// Written at once, but aside: a slow disk may still be at it.
+		for _ in 0..200 {
+			if app().is_some() {
+				break;
+			}
+			tokio::time::sleep(Duration::from_millis(5)).await;
+		}
 		assert_eq!(app().as_deref(), Some("android/1"));
 		assert!(stamps.len() <= 2, "{} versions of clients.json", stamps.len());
 		for _ in 0..250 {
