@@ -1447,6 +1447,7 @@ def zoom_touch(T):
 		touch(cdp, 'touchEnd', [])
 		page.wait_for_timeout(60)
 	expect(chart).to_have_attribute('aria-label', re.compile(r'^5 min of 10 min: '))
+	page.close()
 
 
 def zoom_shots(T):
@@ -1490,6 +1491,9 @@ def zoom_shots(T):
 			page.mouse.move(1, 1)
 			page.evaluate('scrollTo(0, 0)')
 			shot(page, f'27-zoom-{name}-{theme}')
+			# Its stream with it: the service holds four of a browser's, and those it ended, open still,
+			# would take one another's place again and again.
+			page.close()
 
 
 def kv(page):
