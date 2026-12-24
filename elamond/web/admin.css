@@ -94,7 +94,8 @@
 .adm-plain-list { margin: 0; padding-left: var(--s4); }
 
 .adm-setup, .adm-changes, .adm-warnings, .adm-mistakes, .adm-side-list, .adm-mistakes-plain { list-style: none; margin: 0; padding: 0; }
-.adm-setup li { display: flex; gap: var(--s2); padding: var(--s1) 0; }
+/* A path in a line may be longer than a phone is wide. */
+.adm-setup li { display: flex; gap: var(--s2); padding: var(--s1) 0; overflow-wrap: anywhere; }
 .adm-mark { flex: none; width: 1.2em; font-weight: 700; }
 .adm-setup .ok .adm-mark { color: var(--good); }
 .adm-setup .bad .adm-mark { color: var(--hot); }

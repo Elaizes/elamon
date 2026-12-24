@@ -696,8 +696,16 @@ def test_shell(T):
 	phone.goto(BASE + '/#/tab/overview')
 	expect(phone.get_by_role('tablist', name='Dashboards')).to_be_visible()
 	expect(phone.get_by_role('navigation', name=SIDE)).to_be_hidden()
+	# With settings somewhere deep, as `elamond setup --check` names it.
+	deep = '/srv/' + 'a_long_name_of_a_folder' * 5
+	def in_deep(route):
+		state = route.fetch().json()
+		state['setup'] = [*(state.get('setup') or []), {'ok': True, 'text': f'settings read ({deep})'}]
+		route.fulfill(json=state)
+	phone.route('**/api/v1/admin/state', in_deep)
 	phone.locator('.page-top').get_by_role('link', name='Admin').click()
 	expect(phone).to_have_url(re.compile(r'#/admin$'))
+	expect(phone.get_by_text(deep)).to_be_visible()
 	expect(phone.get_by_role('navigation', name='Admin sections')).to_be_visible()
 	expect(phone.get_by_role('tablist', name='Dashboards')).to_be_visible()
 	width = phone.evaluate('[document.documentElement.scrollWidth, document.documentElement.clientWidth]')
