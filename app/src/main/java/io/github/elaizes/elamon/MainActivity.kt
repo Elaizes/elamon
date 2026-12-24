@@ -193,9 +193,14 @@ class Nav(private val saved: SavedStateHandle) : ViewModel() {
 		prune()
 	}
 
-	/** Clears the view models of screens that are gone for good: off the stack and off the screen. */
+	/**
+	 * Clears the view models of screens that are gone for good: off the stack and off the screen. An
+	 * editor's computer stays with it: opened from home's settings, the computer's own screen isn't open.
+	 */
 	private fun prune() {
-		for (s in stores.keys.filter { it !in stack && it !in shown }) stores.remove(s)?.clear()
+		val open = stack + shown.keys
+		val kept = open + open.filterIsInstance<Screen.Editor>().map { Screen.Machine(it.machine) }
+		for (s in stores.keys.filter { it !in kept }) stores.remove(s)?.clear()
 	}
 
 	override fun onCleared() {

@@ -1,11 +1,14 @@
 package io.github.elaizes.elamon
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import io.github.elaizes.elamon.data.DEFAULT_PORT
 import io.github.elaizes.elamon.data.Machine
 import io.github.elaizes.elamon.data.PairTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** A14: the screen stack in the activity's saved state, through the process dying in the background. */
 class NavTest {
@@ -27,6 +30,30 @@ class NavTest {
 		assertEquals(Screen.Editor("a", "cpu"), cameBack(saved).top)
 		// Nothing kept: home alone.
 		assertEquals(listOf<Screen>(Screen.Home), Nav(SavedStateHandle()).stack.toList())
+	}
+
+	@Test
+	fun anEditorOpenedFromHomesSettingsKeepsItsComputer() {
+		val nav = Nav(SavedStateHandle())
+		var cleared = false
+		val settings = Screen.Settings()
+		val editor = Screen.Editor("a", tabs = true)
+		nav.push(settings)
+		nav.attach(settings)
+		nav.push(editor)
+		nav.attach(editor)
+		// The editor draws with the computer's view model, whose own screen isn't open.
+		nav.owner(Screen.Machine("a")).viewModelStore.put("vm", object : ViewModel() {
+			override fun onCleared() {
+				cleared = true
+			}
+		})
+		// Settings has gone from the screen: the editor still has it. Left, it goes too.
+		nav.detach(settings)
+		assertFalse(cleared)
+		nav.pop()
+		nav.detach(editor)
+		assertTrue(cleared)
 	}
 
 	@Test
