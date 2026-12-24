@@ -2060,7 +2060,8 @@ dashboards = ["overview", "processes", "sensors", "control", "unknown"]
 		delete_file(page, UNKNOWN)
 
 
-FRESH = 'elamond.d/fresh-test.toml'
+# After the other scenarios' files: theirs may give the profile's tabs too, and the last is taken.
+FRESH = 'elamond.d/zz-fresh-test.toml'
 
 
 def test_fresh(T):
@@ -2080,7 +2081,8 @@ def test_fresh(T):
 			expect(field).to_be_visible()
 			if where == 'processes':
 				row = page.locator('li.t-row', has_text='elamond').first
-				row.locator('button.t-main, button.t-details').first.click()
+				# Not by the mouse: the rows move with the readings.
+				row.locator('button.t-main, button.t-details').first.dispatch_event('click')
 				expect(page.locator('.t-sheet')).to_have_count(1)
 			field.click()
 			field.press_sequentially(typed)
