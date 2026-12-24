@@ -739,8 +739,9 @@ Lines:
    `ui` now: a client holding another fetches it.
 2. `data`, every interval: `{ "type": "data", "t": <Unix ms>, "dashboard": "<id>", "widgets": { … } }`,
    the state of each widget of the dashboard by its id, nested groups included, and of the
-   header's widgets (`header/os`…) whatever dashboard is on screen. The first after opening, or
-   after the dashboard changed, also has `history`: the graphs' points so far. It comes at once,
+   header's widgets (`header/os`…) whatever dashboard is on screen. The first after opening, after
+   the dashboard changed, or after a new `ui` that describes the dashboard on screen otherwise, also
+   has `history`: the graphs' points so far, in place of those the client has. It comes at once,
    from the reading there is (with the next reading for a client that opened another stream within
    half the interval): a widget whose source isn't read yet (the processes, monitors, media
    players, the volume, NVIDIA GPUs or the links, read only while a client shows them) has no state

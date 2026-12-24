@@ -2629,6 +2629,37 @@ dashboards = ["overview", "control"]
 		remove_test_dir(&hub.dir);
 	}
 
+	/// A graph the settings add to the dashboard on screen has its points so far, as one of a
+	/// dashboard just opened: the stream has no other line to bring them.
+	#[tokio::test]
+	async fn a_changed_dashboard_comes_with_its_history_again() {
+		let (hub, tx) = hub(true);
+		let settings = |more: &str| {
+			let text = format!(
+				"control = true\n{SETTINGS}\n[profiles.default]\ndashboards = [\"mine\", \"other\"]\n[dashboards.mine]\ntitle = \"Mine\"\n[[dashboards.mine.widgets]]\nid = \"cpu\"\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\n[dashboards.other]\ntitle = \"Other\"\n[[dashboards.other.widgets]]\ntype = \"value\"\nvalue = \"cpu.usage\"\n{more}"
+			);
+			crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", text)]).unwrap()
+		};
+		let ids = |line: &serde_json::Value| line["history"].as_object().map(|h| h.keys().cloned().collect::<Vec<_>>());
+		hub.set_config(settings(""));
+		tick(&hub, &tx);
+		let mut lines = Lines::open(&hub, "/api/v1/stream?interval=250", "t-admin").await;
+		let _ticks = ticking(&hub, tx);
+		assert_eq!(ids(&lines.next_of("data").await.unwrap()), Some(vec!["mine/cpu".to_string()]));
+		assert_eq!(ids(&lines.next_of("data").await.unwrap()), None);
+		// Another dashboard's change is a `ui` line alone.
+		hub.set_config(settings("label = \"Now\"\n"));
+		lines.next_of("ui").await.unwrap();
+		assert_eq!(ids(&lines.next_of("data").await.unwrap()), None);
+		// This one's: its history once more, the new graph's with it, and then points alone again.
+		hub.set_config(settings("label = \"Now\"\n[[dashboards.mine.widgets]]\nid = \"mem\"\ntype = \"graph\"\nvalues = [\"memory.percent\"]\n"));
+		lines.next_of("ui").await.unwrap();
+		assert_eq!(ids(&lines.next_of("data").await.unwrap()), Some(vec!["mine/cpu".to_string(), "mine/mem".to_string()]));
+		assert_eq!(ids(&lines.next_of("data").await.unwrap()), None);
+		drop(lines);
+		remove_test_dir(&hub.dir);
+	}
+
 	/// Logs of the tests' journalctl (`journal::tests::fake`), each unit a link's: example.service's
 	/// lines, one that prints how it was run, one that says nothing, one that fails, one that takes
 	/// too long.
