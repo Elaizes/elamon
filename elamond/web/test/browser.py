@@ -1968,6 +1968,31 @@ def test_drawn(T):
 	noted('.adm-pv-stage')
 
 
+def test_back(T):
+	"""The computer's page left for the admin panel and come back to at once: the lines its log missed
+	meanwhile are there, and the level picked for it still is."""
+	page = T.page()
+	streams = Streams(page)
+	page.goto(BASE + '/#/tab/events')
+	log = page.get_by_role('log')
+	expect(log).to_be_visible()
+	page.get_by_role('radio', name='Warning', exact=True).click()
+	elamond('notify', '--level', 'warning', 'Before leaving')
+	expect(log.get_by_text('Before leaving')).to_be_visible()
+	page.evaluate("location.hash = '#/admin'")
+	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+	elamond('notify', '--level', 'warning', 'While away')
+	page.wait_for_timeout(2500)
+	page.go_back()
+	expect(log.get_by_text('Before leaving')).to_have_count(1)
+	expect(page.get_by_role('radio', name='Warning', exact=True)).to_have_attribute('aria-checked', 'true')
+	elamond('notify', '--level', 'warning', 'Back again')
+	expect(log.get_by_text('Back again')).to_be_visible()
+	expect(log.get_by_text('While away')).to_have_count(1)
+	expect(log.get_by_text('Before leaving')).to_have_count(1)
+	check(len(streams.open) == 1, f'{len(streams.open)} streams open')
+
+
 def test_drafts(T):
 	"""What the editor saves is what it shows: a change made while a save is on its way is kept, and
 	saved by the next one; nothing is saved while a field shows what can't be."""
@@ -2067,7 +2092,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_back, test_drafts, test_forget]
 
 
 def main():

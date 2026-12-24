@@ -216,6 +216,11 @@ export class Stream {
 		this.connect();
 	}
 
+	/** Opened again, once its lines went unseen: a log's lines and a graph's points come whole only at a stream's start. */
+	reopen() {
+		if (this.status !== 'stopped' && this.status !== 'paused') this.connect();
+	}
+
 	/** Asks for another dashboard, order or filter: the whole of what is wanted. @param {Partial<Want>} want */
 	set(want) {
 		this.want = { ...this.want, ...want };

@@ -232,7 +232,8 @@ export function mountPair(root, ctx, code) {
 
 /**
  * One stream and what this browser asked of it, kept while the page shows the computer: a page
- * that goes (the address changed) leaves it for a moment, for the next to take over.
+ * that goes (the address changed) leaves it for a moment, for the next to take over, with the orders,
+ * filters and ranges picked, the actions still running and how they ended, and the lost connection.
  * `offline` is whether "no connection" shows: from a drop until the stream is live again.
  * @typedef {{ stream: Stream, asked: { sort: Record<string, string>, log: Record<string, { level: string, search?: string }> },
  *   memory: Map<string, any>, sink: import('./stream.js').Handlers, timer: ReturnType<typeof setTimeout> | null,
@@ -278,6 +279,8 @@ export function mountMachine(root, ctx, tab) {
 
 	/** @type {Session} */
 	const s = session && session.timer ? adopt(session) : start();
+	/** What the stream sent of this dashboard while no page showed it is lost: it is to start again. */
+	const missed = s.stream.status !== 'connecting' && s.stream.want.dashboard === current;
 
 	/** @param {Session} old */
 	function adopt(old) {
@@ -535,6 +538,7 @@ export function mountMachine(root, ctx, tab) {
 	// A stream taken over from the page before may have been asked for what this `ui` no longer has.
 	pruneAsked();
 	render();
+	if (missed) s.stream.reopen();
 	follow();
 
 	return () => {
