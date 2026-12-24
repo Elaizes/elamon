@@ -29,6 +29,7 @@ import io.github.elaizes.elamon.data.EDITOR_DASHBOARD_PATH
 import io.github.elaizes.elamon.data.EDITOR_DELETE_PATH
 import io.github.elaizes.elamon.data.EDITOR_PROFILE_PATH
 import io.github.elaizes.elamon.data.EDITOR_REVERT_PATH
+import io.github.elaizes.elamon.data.EditorDashboard
 import io.github.elaizes.elamon.data.EditorDescription
 import io.github.elaizes.elamon.data.Limits
 import io.github.elaizes.elamon.data.ElamondClient
@@ -106,6 +107,23 @@ fun notInSettings(s: EditorState, why: Message): Pair<EditorState, Message?> = i
 
 /** [s] after asking for its preview failed with [note]: the last one that worked stays, marked old. */
 fun previewFailed(s: EditorState, note: Message?): EditorState = s.copy(preview = s.preview?.copy(stale = true), previewNote = note)
+
+/**
+ * [desc] once [editing] was written as [def] and the editor's file has [hash]: at once, not only
+ * when it is read again (which may fail), so the next write isn't refused as another editor's, nor
+ * starts from what there was before this one.
+ */
+fun written(desc: EditorDescription, editing: Editing, def: JsonObject, hash: String?): EditorDescription {
+	val d = desc.copy(hash = hash ?: desc.hash)
+	return when (editing) {
+		is Editing.Board -> {
+			val had = d.dashboard(editing.id)
+			val now = (had ?: EditorDashboard(editing.id, own = true)).copy(title = def["title"].text().orEmpty(), def = def, editor = true)
+			d.copy(dashboards = if (had == null) d.dashboards + now else d.dashboards.map { if (it.id == now.id) now else it })
+		}
+		is Editing.Tabs -> d.copy(profiles = d.profiles.map { if (it.id == editing.profile) it.copy(def = def, editor = true) else it })
+	}
+}
 
 data class EditorState(
 	val desc: EditorDescription? = null,
@@ -374,13 +392,14 @@ class EditorViewModel(app: Application, private val machineId: String, private v
 				when (editing) {
 					is Editing.Board -> {
 						val r = c.editorWrite(EDITOR_DASHBOARD_PATH, dashboardBody(editing.id, draft, desc.hash))
-						_state.update { it.copy(base = draft, editing = editing.copy(isNew = false, toTabs = false)) }
-						if (editing.isNew && editing.toTabs) tabbed = intoTabs(c, desc, editing.id, r.hash)
+						val now = written(desc, editing, draft, r.hash)
+						_state.update { it.copy(desc = now, base = draft, editing = editing.copy(isNew = false, toTabs = false)) }
+						if (editing.isNew && editing.toTabs) tabbed = intoTabs(c, now, editing.id)
 					}
 					is Editing.Tabs -> {
 						// What changed here alone: what the profile has from the other files stays theirs.
-						c.editorWrite(EDITOR_PROFILE_PATH, profileBody(editing.profile, profileChanges(s.base, draft), desc.hash))
-						_state.update { it.copy(base = draft) }
+						val r = c.editorWrite(EDITOR_PROFILE_PATH, profileBody(editing.profile, profileChanges(s.base, draft), desc.hash))
+						_state.update { it.copy(desc = written(desc, editing, draft, r.hash), base = draft) }
 					}
 				}
 				_state.update { it.copy(mistakes = emptyList(), conflict = null) }
@@ -398,17 +417,18 @@ class EditorViewModel(app: Application, private val machineId: String, private v
 	}
 
 	/**
-	 * The new dashboard [id] added to the tabs of the phone's own profile, after the editor's file got
-	 * [hash]; whether it was. Its tabs alone are written: its header and Android dashboards stay as
+	 * The new dashboard [id] added to the tabs of the phone's own profile, [desc] as its write left
+	 * it; whether it was. Its tabs alone are written: its header and Android dashboards stay as
 	 * they come.
 	 */
-	private suspend fun intoTabs(c: ElamondClient, desc: EditorDescription, id: String, hash: String?): Boolean {
+	private suspend fun intoTabs(c: ElamondClient, desc: EditorDescription, id: String): Boolean {
 		val own = desc.profile(desc.profile) ?: return false
 		val tabs = (own.def[PROFILE_TABS] as? JsonArray)?.toList() ?: return false
 		if (tabs.any { it.text() == id }) return true
-		val profile = profileChanges(own.def, Drafts.withKey(own.def, PROFILE_TABS, JsonArray(tabs + JsonPrimitive(id))))
+		val def = Drafts.withKey(own.def, PROFILE_TABS, JsonArray(tabs + JsonPrimitive(id)))
 		return try {
-			c.editorWrite(EDITOR_PROFILE_PATH, profileBody(own.id, profile, hash))
+			val r = c.editorWrite(EDITOR_PROFILE_PATH, profileBody(own.id, profileChanges(own.def, def), desc.hash))
+			_state.update { it.copy(desc = written(desc, Editing.Tabs(own.id), def, r.hash)) }
 			true
 		} catch (e: CancellationException) {
 			throw e

@@ -6,6 +6,9 @@ import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import io.github.elaizes.elamon.data.EditorDashboard
+import io.github.elaizes.elamon.data.EditorDescription
+import io.github.elaizes.elamon.data.EditorProfile
 import io.github.elaizes.elamon.data.Mistake
 
 /** The editor's state as the draft changes and as what it opens is read again. */
@@ -22,6 +25,28 @@ class EditorStateTest {
 		assertEquals(emptyList(), fixed.mistakes)
 		// The preview's are the preview's own, until it finds none.
 		assertEquals(listOf(preview), fixed.previewMistakes)
+	}
+
+	@Test
+	fun aWritesOwnHashIsWhatTheNextOneNames() {
+		// The description isn't read again yet, or couldn't be: a new dashboard, then its tab, then another save.
+		val desc = EditorDescription(
+			hash = "h0",
+			profile = "phone",
+			dashboards = listOf(EditorDashboard("cpu", def = obj("""{"title":"CPU"}"""))),
+			profiles = listOf(EditorProfile("phone", def = obj("""{"dashboards":["cpu"]}"""))),
+		)
+		val board = written(desc, Editing.Board("mine", isNew = true), obj("""{"title":"Mine"}"""), "h1")
+		assertEquals("h1", board.hash)
+		assertEquals(obj("""{"title":"Mine"}"""), board.dashboard("mine")?.def)
+		assertEquals("Mine", board.dashboard("mine")?.title)
+		assertEquals(desc.dashboards, board.dashboards.dropLast(1))
+		val tabs = written(board, Editing.Tabs("phone"), obj("""{"dashboards":["cpu","mine"]}"""), "h2")
+		assertEquals("h2", tabs.hash)
+		// The next dashboard's tab goes after this one's, not over it.
+		assertEquals(obj("""{"dashboards":["cpu","mine"]}"""), tabs.profile("phone")?.def)
+		// Written again: once in the list, in its place.
+		assertEquals(listOf("cpu", "mine"), written(tabs, Editing.Board("cpu"), obj("""{"title":"Processor"}"""), "h3").dashboards.map { it.id })
 	}
 
 	@Test
