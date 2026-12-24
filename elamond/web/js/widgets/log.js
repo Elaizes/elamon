@@ -118,6 +118,8 @@ export function create(w, env) {
 
 	/** @type {Map<number, HTMLElement>} */
 	const drawn = new Map();
+	/** The day the lines' times were written on: on another, those of the day before get its date. */
+	let day = new Date().toDateString();
 
 	/** @param {L.LogLine} line @param {number} key */
 	function lineEl(line, key) {
@@ -125,7 +127,7 @@ export function create(w, env) {
 		const t = L.tone(line.level);
 		const li = h('li', { class: `log-line tone-${t}` },
 			h('span', { class: 'log-dot', role: 'img', 'aria-label': LEVEL_WORDS[line.level || 'info'] || line.level || '' }),
-			h('time', { class: 'log-time mono', datetime: new Date(line.t).toISOString() }, F.clockTime(line.t)),
+			h('time', { class: 'log-time mono', datetime: new Date(line.t).toISOString() }, F.lineTime(line.t, Date.now())),
 			h('span', { class: 'log-text' }, source ? h('span', { class: 'log-source' }, source, ' ') : null, line.text || ''));
 		li.tabIndex = -1;
 		li.addEventListener('click', () => {
@@ -160,6 +162,9 @@ export function create(w, env) {
 		/** @type {Set<number>} */
 		const seen = new Set();
 		let prev = /** @type {Element | null} */ (null);
+		const today = new Date().toDateString();
+		const newDay = today !== day;
+		day = today;
 		for (const item of model.items) {
 			seen.add(item.key);
 			let li = drawn.get(item.key);
@@ -167,6 +172,7 @@ export function create(w, env) {
 				li = 'line' in item ? lineEl(item.line, item.key) : h('li', { class: 'log-more muted' }, fill(S.panels.logMore, item.more));
 				drawn.set(item.key, li);
 			} else if ('more' in item) setText(li, fill(S.panels.logMore, item.more));
+			else if (newDay) setText(/** @type {Element} */ (li.querySelector('.log-time')), F.lineTime(item.line.t, Date.now()));
 			const next = prev ? prev.nextElementSibling : lines.firstElementChild;
 			if (next !== li) lines.insertBefore(li, next);
 			prev = li;

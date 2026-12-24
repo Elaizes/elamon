@@ -2100,7 +2100,7 @@ def test_fresh(T):
 
 def test_back(T):
 	"""The computer's page left for the admin panel and come back to at once: the lines its log missed
-	meanwhile are there, and the level picked for it still is."""
+	meanwhile are there, and the level picked for it still is. Lines of another day have their date."""
 	page = T.page()
 	streams = Streams(page)
 	page.goto(BASE + '/#/tab/events')
@@ -2121,6 +2121,16 @@ def test_back(T):
 	expect(log.get_by_text('While away')).to_have_count(1)
 	expect(log.get_by_text('Before leaving')).to_have_count(1)
 	check(len(streams.open) == 1, f'{len(streams.open)} streams open')
+
+	# Midnight goes by: with the next line, those there get their date before the time.
+	stamp = log.locator('li', has_text='Back again').locator('time')
+	expect(stamp).to_have_text(re.compile(r'^\d\d:\d\d:\d\d$'))
+	page.clock.set_fixed_time(time.time() + 86_400)
+	elamond('notify', '--level', 'warning', 'The next day')
+	expect(log.get_by_text('The next day')).to_be_visible()
+	expect(stamp).to_have_text(re.compile(r'\S+ \S+ \d\d:\d\d:\d\d$'))
+	expect(log.locator('li', has_text='The next day').locator('time')).to_have_text(re.compile(r'\S+ \S+ \d\d:\d\d:\d\d$'))
+	shot(page, '30-log-dates', full=False)
 
 
 def test_drafts(T):

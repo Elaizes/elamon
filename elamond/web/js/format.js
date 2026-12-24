@@ -241,9 +241,16 @@ export function timeOfDay(ms) {
 	return new Date(ms).toLocaleTimeString(undefined, { timeStyle: 'short' });
 }
 
-/** A time of day to the second, the browser's clock: a journal line's. @param {number} ms */
-export function clockTime(ms) {
-	return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/**
+ * A log line's time by the browser's clock: the time of day to the second, 24 hours; before it, on
+ * any day but the one `now` is, the day and the short month as a chart's axis has them ("17 Dec
+ * 14:02:01"). @param {number} ms @param {number} now
+ */
+export function lineTime(ms, now) {
+	const d = new Date(ms);
+	const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+	if (d.toDateString() === new Date(now).toDateString()) return time;
+	return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${time}`;
 }
 
 /** A track's place, from seconds: "3:07" or "1:02:45". @param {number} seconds */

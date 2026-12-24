@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { format, number, parts, round, duration, clock, withUnit, bytes, share, percent, time, timeOfDay } from '../js/format.js';
+import { format, number, parts, round, duration, clock, withUnit, bytes, share, percent, time, timeOfDay, lineTime } from '../js/format.js';
 
 const cases = JSON.parse(readFileSync(new URL('../../fixtures/formats.json', import.meta.url), 'utf8'));
 
@@ -69,4 +69,20 @@ test('a time of day is written as a moment is, without its date (G207)', () => {
 	for (const at of [new Date(2026, 10, 16, 21, 40).getTime(), new Date(2026, 10, 16, 9, 5).getTime()]) {
 		assert.ok(time(at, true).includes(timeOfDay(at)), `${time(at, true)} hasn't ${timeOfDay(at)} in it`);
 	}
+});
+
+test('a log line of another day than today has its date before its time', () => {
+	const at = (...a) => new Date(2026, ...a).getTime();
+	const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+	const now = at(11, 17, 0, 0, 5);
+	assert.equal(lineTime(at(11, 17, 0, 0, 0), now), '00:00:00');
+	assert.equal(lineTime(at(11, 17, 14, 2, 1), at(11, 17, 23, 59, 59)), '14:02:01');
+	// Five seconds before, but the day before; the same time of another month, of another year.
+	const late = at(11, 16, 23, 59, 59);
+	assert.equal(lineTime(late, now), `${day(late)} 23:59:59`);
+	assert.match(lineTime(late, now), /16/);
+	assert.equal(lineTime(at(10, 17, 9, 5, 3), now), `${day(at(10, 17))} 09:05:03`);
+	assert.equal(lineTime(new Date(2025, 11, 17, 9, 5, 3).getTime(), now), `${day(at(11, 17))} 09:05:03`);
+	// A line of a computer whose clock is ahead, already tomorrow there.
+	assert.equal(lineTime(at(11, 18, 0, 0, 1), now), `${day(at(11, 18))} 00:00:01`);
 });
