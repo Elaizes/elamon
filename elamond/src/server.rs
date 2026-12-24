@@ -1,4 +1,4 @@
-//! Th HTTPS API clients talk to: docs/protocol.md, API 2. Pairing and keys of their own here, with
+//! The HTTPS API clients talk to: docs/protocol.md, API 2. Pairing is here, with
 //! `GET /api/v1/ui` and snapshots; the stream is in `stream`, acting in `control`.
 
 use std::collections::{BTreeSet, HashMap};

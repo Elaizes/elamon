@@ -193,15 +193,11 @@ fn machine_name(config: &store::Config) -> String {
 	sysinfo::System::host_name().unwrap_or_else(|_| "Computer".into())
 }
 
-/// The tick and the points of history kept, from the settings within sane bounds, with a
-/// note for each setting that had to be changed to fit them.
+/// The tick and the points of history kept, these within sane bounds, with a note when they had
+/// to be changed to fit them.
 fn timing(config: &store::Config) -> (Duration, usize, Vec<String>) {
 	let mut notes = Vec::new();
-	let asked = Duration::from_millis(config.interval_ms);
-	let interval = asked.clamp(cadence::INTERVAL_MIN, cadence::INTERVAL_MAX);
-	if interval != asked {
-		notes.push(format!("interval_ms = {} is out of range; using {}", config.interval_ms, interval.as_millis()));
-	}
+	let interval = Duration::from_millis(config.interval_ms);
 	let points = config.history_minutes.saturating_mul(60_000) / interval.as_millis() as u64;
 	let history_len = points.clamp(limit::HISTORY_MIN as u64, limit::HISTORY_MAX as u64) as usize;
 	if history_len as u64 != points {
@@ -1553,9 +1549,6 @@ mod tests {
 		let config = |interval_ms, history_minutes| store::Config { interval_ms, history_minutes, ..Default::default() };
 		let (i, h, notes) = timing(&config(1000, 10));
 		assert_eq!((i, h, notes.len()), (Duration::from_secs(1), 600, 0));
-		let (i, h, notes) = timing(&config(50, 10));
-		assert_eq!((i, h), (Duration::from_millis(250), 2400));
-		assert!(notes[0].contains("using 250"), "{notes:?}");
 		let (_, h, notes) = timing(&config(1000, u64::MAX));
 		assert_eq!(h, limit::HISTORY_MAX);
 		assert!(notes[0].contains("keeping 7200"), "{notes:?}");

@@ -3425,6 +3425,9 @@ path = "sys/temp"
 		assert!(e.contains("a.toml:3: dashboards.overview.widgets[0].value: no value \"cpu.usgae\"; did you mean cpu.usage?"), "{e}");
 		assert!(e.contains("a.toml:4: dashboards.overview.widgets[0].lable: no key \"lable\" in a gauge widget; did you mean label?"), "{e}");
 		assert!(e.contains("a.toml:5: dashboards.overview.widgets[0].span: should be an integer from 1 to 4, not 6"), "{e}");
+		for ms in ["249", "10001"] {
+			assert_eq!(mistakes(&[("a.toml", &format!("interval_ms = {ms}\n"))]), format!("a.toml:1: interval_ms: should be an integer from 250 to 10000, not {ms}"));
+		}
 		let e = mistakes(&[("a.toml", "x = 1 = 2\n")]);
 		assert!(e.starts_with("a.toml:1: "), "{e}");
 		// Settings schema 1 is refused as any other mistake is.

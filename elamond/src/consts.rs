@@ -71,9 +71,6 @@ pub mod cadence {
 	pub const PAIR_POLL: Duration = Duration::from_millis(500);
 	/// A short command (wpctl, pactl) is checked for having finished.
 	pub const COMMAND_POLL: Duration = Duration::from_millis(10);
-	/// The service's own interval is kept within these, whatever the settings say.
-	pub const INTERVAL_MIN: Duration = Duration::from_millis(250);
-	pub const INTERVAL_MAX: Duration = Duration::from_secs(10);
 	/// The slowest a stream may ask to be.
 	pub const STREAM_INTERVAL_MAX: Duration = Duration::from_secs(60);
 	/// Ticks a snapshot, or a stream's first line of a dashboard, waits for a reading made for it.
