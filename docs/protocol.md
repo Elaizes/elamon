@@ -338,8 +338,7 @@ waits, its code is spoken for: any other attempt with it gets `no_pairing`. A cl
 answer for longer than those 90 seconds (the app waits 100), and says meanwhile to confirm on
 the computer. `elamond pair --yes`, for scripts, pairs whichever phone gives the code at once.
 
-At most 64 clients, phones and browsers, are paired at once, keys of their own
-([`rekey`](#post-apiv1rekey)) included.
+At most 64 clients, phones and browsers, are paired at once.
 
 ### Where the computer is: `endpoints`
 
@@ -405,38 +404,14 @@ The token is all the service knows a phone by: whatever the app asks before usin
 the phone, say) only the app enforces, so a token copied off a phone works without it. That is
 what `elamond revoke` is for, and what a phone that forgets the computer asks itself
 ([`unpair`](#post-apiv1unpair)). A phone that holds another's token (the app before 0.6.2 carried
-one over with Export pairings) is the phone it was given to until it asks for a key of its own
-([`rekey`](#post-apiv1rekey)); afterwards each is an entry of its own, the new one *added with the
-key of* the old. The two are a family: they share one share of the activity log. `elamond revoke
+one over with Export pairings) is the phone it was given to, until it pairs itself. Before 1.0 it
+could ask for a key of its own instead: such an entry is *added with the key of* the old one, and
+stays so. The two are a family: they share one share of the activity log. `elamond revoke
 ID` of the old one leaves the new one paired and names it loudly; `elamond revoke ID --with-added`
 unpairs the whole family (by the old one's id even once it is gone), and `elamond clients role ID
 ROLE --with-added` changes all their roles. `elamond backup` and `elamond restore` carry the
 service's side: its id, certificate and key, and the hashes of the tokens, so a restored service
 accepts the tokens it gave out before.
-
-### `POST /api/v1/rekey`
-
-A key of its own for a phone that holds another's token, as one did after Import pairings in the
-app before 0.6.2.
-
-```json
-{ "device": "Phone name" }
-```
-
-200, as pairing answers: `{ "token": "…", "client_id": "…", "id": "<service id>", "name": "<computer name>", "role": "<role>", "profile": "<profile id>", "endpoints": ["…"] }`.
-It is a new entry among the paired phones, named `device`, with a new token, the role of the entry
-whose token asked and a profile of its own in phones.toml that uses that entry's. That token stays
-good: the phone it came from keeps working until `elamond revoke` of its own entry, which leaves the
-new one paired. `elamond clients` shows the new entry as added with the key of the one that asked,
-and `elamond revoke` of that one names the entries added with its key.
-
-Any role may ask, and none is raised (a `role` in the body is ignored). A token gives one key of
-its own: only an entry paired with a code may ask, and once; the entry that asked again, or the
-new one, gets 403 `rekey_refused` (so a token copied to several phones gives one of them a key; the
-others pair). 403 `too_many_phones` when 64 phones are paired. It needs no control, but is recorded
-in the [activity log](#activity-log) as `phone added: <device>` under the phone that asked, with the
-new entry's id and role in `message`. 500 `storage` when the list of phones can't be written, or no
-longer parses (it is never written over); 413 for a body over 4 KiB.
 
 ### `POST /api/v1/unpair`
 
@@ -551,7 +526,6 @@ Each paired client has a role. They are ordered, each allowing what the one befo
 | `admin` | | `power`, `signal` and `nut` too |
 | `owner` | | the [admin API](#admin-api) too, from `[web] role` up (`owner` unless the settings say): the settings, the clients, the dashboard editor |
 
-Any role may ask for a key of its own ([`rekey`](#post-apiv1rekey)), which keeps that role.
 The values of a source of kind `command`, `http` or `file` are seen from that source's `role` up,
 `monitor` unless its settings say ([config.md](config.md#sources)).
 
@@ -1445,7 +1419,7 @@ Errors are `{ "error": "<code>" }`, some with a `message`, with these statuses (
 |---|---|
 | 400 | `bad_param` (with `message`, the parameter), `bad_sort`, `unknown_signal`, `bad_name` (a settings file's name the admin API doesn't take) |
 | 401 | `unauthorized` |
-| 403 | `no_pairing`, `wrong_code`, `pair_declined`, `too_many_phones` (64 are paired), `rekey_refused`, `control_disabled`, `not_permitted` (polkit refused, or a protected process), `not_allowed` (the client's role doesn't allow it), `confirm_required` (a station's command, or a monitor turned off while no other screen shows a picture, without its typed text; the text in `message`), `bad_origin` (a change by a browser's cookie not from its page), `admin_off` (`[web] admin = false`; `[web] editor = false` for the editor's routes, `message` `editor`), `writes_off` (`[web] write = false`, or `elamond control off`), `read_only` (a settings file in the Nix store, or one that leads out of the settings' folder), `at_computer` (done only at the computer) |
+| 403 | `no_pairing`, `wrong_code`, `pair_declined`, `too_many_phones` (64 are paired), `control_disabled`, `not_permitted` (polkit refused, or a protected process), `not_allowed` (the client's role doesn't allow it), `confirm_required` (a station's command, or a monitor turned off while no other screen shows a picture, without its typed text; the text in `message`), `bad_origin` (a change by a browser's cookie not from its page), `admin_off` (`[web] admin = false`; `[web] editor = false` for the editor's routes, `message` `editor`), `writes_off` (`[web] write = false`, or `elamond control off`), `read_only` (a settings file in the Nix store, or one that leads out of the settings' folder), `at_computer` (done only at the computer) |
 | 404 | `not_found`, `no_such_process`, `no_such_action`, `no_such_dashboard`, `no_such_widget` (no such graph, timeline or log in the client's `ui`), `no_such_stream`, `no_art` |
 | 409 | `process_changed`, `changed_on_disk` (a settings file changed since it was read; its `hash` now in `hash`) |
 | 422 | `bad_settings` (the settings with the change don't parse; each mistake in `mistakes`) |
@@ -1460,7 +1434,7 @@ saying the station did it, `accepted by upsd but not confirmed by the station`; 
 the settings while another run of it hasn't ended, `the action is running already`; for a monitor's,
 `not_applied` when Hyprland didn't show it done in time, `waiting_for_a_screen` when it waits for a
 screen to wake to turn one on). A request whose JSON or query the service can't read at all gets a
-plain-text 400, 415 or 422, and a body over its limit (4 KiB for `pair`, `rekey`, `actions`,
+plain-text 400, 415 or 422, and a body over its limit (4 KiB for `pair`, `actions`,
 `stream` and the admin API's, 1 MiB for those that carry a settings file) a plain-text 413; JSON is
 the answer's type with a code, plain text without.
 

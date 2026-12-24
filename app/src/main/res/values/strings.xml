@@ -205,7 +205,6 @@
 	<string name="err_no_pairing">The computer isn\'t waiting for a phone</string>
 	<string name="err_pair_declined">The computer didn\'t allow this phone</string>
 	<string name="err_too_many_phones">The computer has as many phones paired as it takes</string>
-	<string name="err_rekey_refused">The computer gives no other key for this pairing</string>
 	<string name="err_not_elamond">That isn\'t an Elamon service</string>
 	<string name="err_refused">The computer refused</string>
 	<string name="err_protocol">The computer answered in a way this app doesn\'t understand</string>

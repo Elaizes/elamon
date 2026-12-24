@@ -1,4 +1,5 @@
 import re
+import shlex
 
 machine.wait_for_unit("multi-user.target")
 
@@ -407,26 +408,28 @@ with subtest("elamond backup and restore: a wiped service comes back as the same
 	# And the drop-in that turned control on.
 	assert ui(kept)["control"]["enabled"]
 
-with subtest("a phone that came by another's token gets a key of its own, and the old phone is revoked alone"):
-	code = pair_code("pair-move")
-	status, paired = call("POST", "/api/v1/pair", body={"code": code, "device": "Old phone"})
-	assert status == 200 and paired["role"] == "admin", paired
+with subtest("a phone added with another's key, as before 1.0, is shown so, and the old phone is revoked alone"):
+	def pair(device, *args):
+		code = pair_code("pair-" + device.split()[0].lower(), *args)
+		status, paired = call("POST", "/api/v1/pair", body={"code": code, "device": device})
+		assert status == 200 and paired["role"] == "admin", paired
+		return paired, f"-H 'Authorization: Bearer {paired['token']}'"
+	paired, shared = pair("Old phone")
 	old_id = paired["client_id"]
-	# Import pairings on a new phone: the old phone's token, from another client.
-	shared = f"-H 'Authorization: Bearer {paired['token']}'"
-	assert call("GET", "/api/v1/ui", shared)[0] == 200
-	status, own = call("POST", "/api/v1/rekey", shared, {"device": "New phone"})
-	assert status == 200 and own["role"] == "admin" and own["client_id"] != old_id and own["token"] != paired["token"], own
-	mine = f"-H 'Authorization: Bearer {own['token']}'"
-	# One key of its own per token: not again, and not from the key that came of it.
-	assert call("POST", "/api/v1/rekey", shared, {"device": "Third phone"}) == (403, {"error": "rekey_refused"})
-	assert call("POST", "/api/v1/rekey", mine, {"device": "Third phone"}) == (403, {"error": "rekey_refused"})
+	own, mine = pair("New phone", "--profile", "old-phone")
+	assert own["profile"] == "new-phone", own
+	assert call("GET", "/api/v1/ui", shared)[0] == 200 and call("GET", "/api/v1/ui", mine)[0] == 200
+	# The entry as an elamond before 1.0 wrote it: added with the key of the old phone.
+	machine.succeed("systemctl --user -M alice@ stop elamond")
+	at = "/home/alice/.local/share/elamon/clients.json"
+	entries = json.loads(machine.succeed(f"cat {at}"))
+	next(c for c in entries if c["id"] == own["client_id"])["from"] = old_id
+	machine.succeed(f"printf %s {shlex.quote(json.dumps(entries))} > {at}")
+	machine.succeed("systemctl --user -M alice@ start elamond")
+	machine.wait_until_succeeds("curl -sk https://localhost:47823/api/v1/hello", timeout=60)
 	clients = machine.succeed("su - alice -c 'elamond clients'")
 	assert re.search(rf"^{old_id}\s+admin\s+old-phone\s+Old phone\s+android 0\.6\.0\s+\(paired ", clients, re.M), clients
-	# A table of its own too, using the profile of the phone whose key it came by.
-	assert own["profile"] == "new-phone", own
 	assert re.search(rf"^{own['client_id']}\s+admin\s+new-phone\s+New phone\s+\S+(\s0\.6\.0)?\s+\(added \S+ with the key of {old_id}(, last from \S+)?(, seen \S+)?\)", clients, re.M), clients
-	machine.succeed("grep -A2 -x '\\[profiles.new-phone\\]' /home/alice/.config/elamon/elamond.d/phones.toml | grep -qx 'use = \"old-phone\"'")
 	# The old token works until it is revoked; then only the new one does.
 	assert call("GET", "/api/v1/ui", shared)[0] == 200
 	out = machine.succeed(f"su - alice -c 'elamond revoke {old_id}'")
@@ -435,5 +438,3 @@ with subtest("a phone that came by another's token gets a key of its own, and th
 	assert "its profile old-phone stays" in out and "new-phone uses it" in out, out
 	assert call("GET", "/api/v1/ui", shared) == (401, {"error": "unauthorized"})
 	assert ui(mine)["role"] == "admin"
-	activity(mine, ("Old phone", "phone added: New phone", "ok"))
-	machine.succeed("journalctl _UID=1000 -o cat | grep -c 'pairing: added \"New phone\" .* asked with the key of \"Old phone\"'")

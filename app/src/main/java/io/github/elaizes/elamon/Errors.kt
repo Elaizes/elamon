@@ -30,7 +30,6 @@ private val CODE_MESSAGES = mapOf(
 	// Pairing past the phones the computer takes; a key of a phone's own that a token gave already,
 	// which only Elamon 0.6.1 asks for (the service's list of codes still has it).
 	"too_many_phones" to R.string.err_too_many_phones,
-	"rekey_refused" to R.string.err_rekey_refused,
 	// elamond 0.11: the admin API, and the dashboard editor writing the computer's settings.
 	"bad_origin" to R.string.err_bad_origin,
 	"admin_off" to R.string.err_admin_off,

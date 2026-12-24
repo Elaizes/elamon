@@ -23,7 +23,6 @@ use crate::access::{Caller, Role};
 use crate::actions::Caps;
 use crate::activity::Activity;
 use crate::consts::{cadence, limit, protocol, timeout};
-use crate::control::Acted;
 use crate::errors::ErrorCode;
 use crate::history::Ring;
 use crate::store::{self, Attempt};
@@ -807,7 +806,6 @@ pub fn router(hub: Arc<Hub>) -> Router {
 		.route("/api/v1/log", get(crate::journal::api::log))
 		.route("/api/v1/actions/{id}", post(crate::control::action).layer(body()))
 		.route("/api/v1/media/art", get(crate::control::art))
-		.route("/api/v1/rekey", post(rekey).layer(body()))
 		.route("/api/v1/unpair", post(unpair))
 		.merge(crate::admin::routes(hub.clone()))
 		.route_layer(middleware::from_fn_with_state(hub.clone(), auth));
@@ -1210,79 +1208,6 @@ async fn pair(
 	}
 }
 
-#[derive(Deserialize)]
-struct RekeyRequest {
-	#[serde(default)]
-	device: String,
-}
-
-/// A key of its own for a phone that holds another's token, as one does after Import pairings:
-/// a new entry named `device`, with the role and profile of the entry whose token asked and a new token, the
-/// same answer as pairing's. That token stays good, so the phone it was copied from keeps working
-/// until it is revoked on its own. Any role may ask, and none is raised by it; it counts as acting
-/// (the activity log, the family's), but needs no control. Only an entry paired
-/// with a code may ask, and once (403 `rekey_refused`), and not past `limit::PHONES_MAX` phones
-/// (403 `too_many_phones`).
-async fn rekey(
-	State(hub): State<Arc<Hub>>,
-	Extension(who): Extension<Caller>,
-	ConnectInfo(peer): ConnectInfo<SocketAddr>,
-	Json(req): Json<RekeyRequest>,
-) -> Response {
-	let name = store::sanitize_name(&req.device);
-	let ip = peer.ip().to_canonical();
-	hub.act_as(&who, None, false, format!("phone added: {name}"), async {
-		// A token in the answer is for a phone to keep; a browser's page never holds one.
-		if who.web {
-			return Err(ErrorCode::RekeyRefused.into());
-		}
-		// clients.json's lock keeps it to one change at a time, pairing's and the commands' included;
-		// the new phone's table in phones.toml is made under it too.
-		let (dir, place, from, device) = (hub.dir.clone(), hub.place.clone(), who.id.clone(), name.clone());
-		let added = tokio::task::spawn_blocking(move || {
-			let mut notes = Vec::new();
-			let added = store::rekey_client(&dir, &from, &device, |_, asking, id| {
-				let (given, n) = crate::phones::give_rekey(&place, asking, &device, id, store::now());
-				notes = n;
-				given
-			});
-			added.map(|a| (a, notes))
-		})
-		.await
-		.unwrap_or_else(|e| Err(store::NotAdded::Io(std::io::Error::other(e))));
-		match added {
-			Ok((store::Added { client, token, .. }, notes)) => {
-				eprintln!(
-					"pairing: added \"{}\" ({}) as {} from {ip}, asked with the key of \"{}\" ({}), which stays paired",
-					client.name,
-					client.id,
-					client.role.as_str(),
-					who.name,
-					who.id
-				);
-				for n in notes {
-					eprintln!("pairing: \"{}\" ({}): {n}", client.name, client.id);
-				}
-				hub.reload_off_thread().await;
-				let profile = answered_profile(&hub, &client);
-				let response = Json(paired_body(&token, &client.id, &hub.id, &hub.name, client.role, &profile, &hub.endpoints())).into_response();
-				Ok(Acted { response, note: Some(format!("id {}, {}", client.id, client.role.as_str())) })
-			}
-			Err(e) => {
-				let code = match e {
-					store::NotAdded::Full => ErrorCode::TooManyPhones,
-					store::NotAdded::Rekeyed => ErrorCode::RekeyRefused,
-					store::NotAdded::Gone => ErrorCode::Unauthorized,
-					store::NotAdded::Io(_) => ErrorCode::Storage,
-				};
-				eprintln!("pairing: \"{}\" ({}) asked for a key of its own, not added: {e}", who.name, who.id);
-				Err(code.into())
-			}
-		}
-	})
-	.await
-}
-
 /// `POST /api/v1/unpair`: a phone that forgets this computer unpairs itself, its entry alone (never
 /// those added with its key), whatever its role and with control off too. Its own table in
 /// phones.toml stays, noted, for `elamond pair` to offer it by name when it pairs again.
@@ -1673,7 +1598,6 @@ dashboards = ["overview", "control"]
 		("POST", "/api/v1/actions/volume.set", r#"{"params":{"level":500}}"#, Some(Role::Operate), true),
 		("POST", "/api/v1/actions/echo", r#"{"params":{"word":"nothing"}}"#, Some(Role::Operate), true),
 		("POST", "/api/v1/actions/nothing", "", None, false),
-		("POST", "/api/v1/rekey", r#"{"device":"Route phone"}"#, None, false),
 		// Last: each phone unpairs itself once it has been through the rest.
 		("POST", "/api/v1/unpair", "", None, false),
 	];
@@ -2118,76 +2042,16 @@ dashboards = ["overview", "control"]
 	}
 
 	#[tokio::test]
-	async fn a_phone_gets_a_key_of_its_own_beside_the_one_it_came_with() {
-		// Control off: a key of its own needs none, whatever the role.
-		let (hub, _tx) = hub(false);
-		let mut list = store::load_clients_in(&hub.dir).unwrap();
-		list.iter_mut().find(|c| c.name == "operate").unwrap().profile = Some("owner".into());
-		store::save_clients_in(&hub.dir, &list).unwrap();
-		for (n, phone) in PHONES.iter().enumerate() {
-			let phone = *phone;
-			let role = role_of(phone);
-			let profile = if phone == "operate" { "owner" } else { "default" };
-			// A table of its own, named by its device, using the profile of the entry that asked.
-			let table = if n == 0 { "new-phone".to_string() } else { format!("new-phone-{}", n + 1) };
-			let before = store::load_clients_in(&hub.dir).unwrap();
-			// A role asked for in the body is no more than a word in it.
-			let (status, v) = call(&hub, "POST", "/api/v1/rekey", phone, r#"{"device":" New\u0007 phone ","role":"admin"}"#).await;
-			assert_eq!(status, StatusCode::OK, "{phone}: {v}");
-			assert_eq!((v["role"].as_str(), v["id"].as_str(), v["name"].as_str()), (Some(role.as_str()), Some("id"), Some("test")), "{phone}");
-			assert_eq!(v["profile"].as_str(), Some(table.as_str()), "{phone}");
-			assert_eq!(hub.config().profiles[&table].base.as_deref(), Some(profile), "{phone}");
-			let (token, new_id) = (v["token"].as_str().unwrap().to_string(), v["client_id"].as_str().unwrap().to_string());
-			assert_ne!(token, format!("t-{phone}"));
-
-			// A new entry beside the one that asked, which stays as it was.
-			let list = store::load_clients_in(&hub.dir).unwrap();
-			assert_eq!(list.len(), before.len() + 1, "{phone}");
-			let added = list.iter().find(|c| c.id == new_id).unwrap();
-			let from = format!("id-{phone}");
-			assert_eq!((added.name.as_str(), added.role, added.from.as_deref()), ("New phone", role, Some(from.as_str())), "{phone}");
-			assert_eq!((added.profile.as_deref(), added.own_profile.as_deref()), (Some(table.as_str()), Some(table.as_str())), "{phone}");
-			assert_eq!(added.token_hash, store::sha256_hex(token.as_bytes()));
-			assert!(list.iter().any(|c| c.id == from && c.token_hash == store::sha256_hex(format!("t-{phone}").as_bytes())));
-
-			// Both tokens work, each as its own phone with the same role, and a profile that looks the
-			// same: the new one's uses the old one's.
-			let theme = if phone == "operate" { "dark" } else { "system" };
-			for (t, p) in [(format!("t-{phone}"), profile), (token.clone(), table.as_str())] {
-				let (status, v) = call_as(&hub, "GET", "/api/v1/ui", &t, "").await;
-				assert_eq!((status, v["role"].as_str(), v["profile"]["id"].as_str()), (StatusCode::OK, Some(role.as_str()), Some(p)), "{phone}");
-				assert_eq!(v["profile"]["theme"].as_str(), Some(theme), "{phone}");
-			}
-
-			// The old phone revoked, the new one carries on. Locked, as the commands change it: the
-			// service notes which app each phone is meanwhile.
-			{
-				let _lock = store::lock_clients(&hub.dir).unwrap();
-				let mut list = store::load_clients_in(&hub.dir).unwrap();
-				list.retain(|c| c.id != from);
-				store::save_clients_in(&hub.dir, &list).unwrap();
-			}
-			assert_eq!(call(&hub, "GET", "/api/v1/ui", phone, "").await.0, StatusCode::UNAUTHORIZED);
-			let (status, v) = call_as(&hub, "GET", "/api/v1/ui", &token, "").await;
-			assert_eq!((status, v["role"].as_str()), (StatusCode::OK, Some(role.as_str())), "{phone}");
-		}
-
-		// In the activity log under the phone that asked, with the new entry's id.
-		let log = hub.activity.newest(usize::MAX);
-		assert_eq!(log.len(), PHONES.len());
-		let e = log.iter().find(|e| e.client_id == "id-glance").unwrap();
-		assert_eq!((e.phone.as_str(), e.what.as_str(), e.result.as_str()), ("glance", "phone added: New phone", "ok"));
-		assert!(e.message.as_deref().is_some_and(|m| m.starts_with("id ") && m.ends_with(", glance")), "{e:?}");
-		remove_test_dir(&hub.dir);
-	}
-
-	#[tokio::test]
 	async fn a_phone_that_forgets_the_computer_unpairs_itself_alone() {
 		// Control off, and the least role: neither stops it.
 		let (hub, _tx) = hub(false);
-		let (status, v) = call(&hub, "POST", "/api/v1/rekey", "monitor", r#"{"device":"New phone"}"#).await;
-		assert_eq!(status, StatusCode::OK, "{v}");
-		let added = v["token"].as_str().unwrap().to_string();
+		// One added with another's key, as a phone could ask for before 1.0.
+		let table = Some("new-phone".to_string());
+		let mut list = store::load_clients_in(&hub.dir).unwrap();
+		list.push(store::Client { name: "New phone".into(), from: Some("id-monitor".into()), profile: table.clone(), own_profile: table, ..client("added", Role::Monitor) });
+		store::save_clients_in(&hub.dir, &list).unwrap();
+		std::fs::write(crate::phones::path(&hub.place), "[profiles.new-phone]\nname = \"New phone\"\nuse = \"default\"\n").unwrap();
+		let added = "t-added".to_string();
 		let ok = (StatusCode::OK, serde_json::json!({ "ok": true }));
 		assert_eq!(call(&hub, "POST", "/api/v1/unpair", "glance", "").await, ok);
 		assert_eq!(call(&hub, "GET", "/api/v1/ui", "glance", "").await.0, StatusCode::UNAUTHORIZED);
@@ -2214,41 +2078,6 @@ dashboards = ["overview", "control"]
 		for phone in ["glance", "monitor", "New phone"] {
 			assert!(log.iter().any(|e| e.phone == phone && e.what == "unpaired itself" && e.result == "ok"), "{phone}: {log:?}");
 		}
-		remove_test_dir(&hub.dir);
-	}
-
-	#[tokio::test]
-	async fn a_token_gives_one_key_of_its_own() {
-		let (hub, _tx) = hub(true);
-		let (status, v) = call(&hub, "POST", "/api/v1/rekey", "monitor", r#"{"device":"New"}"#).await;
-		assert_eq!(status, StatusCode::OK, "{v}");
-		let new = v["token"].as_str().unwrap().to_string();
-		// Once: not again from the old entry, and never from the new one.
-		let refused = (StatusCode::FORBIDDEN, Some("rekey_refused"));
-		let (status, v) = call(&hub, "POST", "/api/v1/rekey", "monitor", r#"{"device":"Again"}"#).await;
-		assert_eq!((status, v["error"].as_str()), refused);
-		let (status, v) = call_as(&hub, "POST", "/api/v1/rekey", &new, r#"{"device":"Again"}"#).await;
-		assert_eq!((status, v["error"].as_str()), refused);
-		// Another phone may have one of its own.
-		assert_eq!(call(&hub, "POST", "/api/v1/rekey", "operate", r#"{"device":"Mine"}"#).await.0, StatusCode::OK);
-		let log = hub.activity.newest(usize::MAX);
-		assert_eq!(log.iter().filter(|e| e.result == "rekey_refused").count(), 2);
-		// The new phone's entries carry the family they share.
-		assert!(log.iter().filter(|e| e.client_id != "id-monitor" && e.phone == "New").all(|e| e.family.as_deref() == Some("id-monitor")));
-		assert_eq!(store::load_clients_in(&hub.dir).unwrap().len(), PHONES.len() + 2);
-
-		// A file of phones that no longer parses is left alone: the phones read before keep working,
-		// and no new one is added over them.
-		// Under the file's lock, as anything that writes it: the app each phone is, noted in the
-		// background after its requests, can't write the list it read before over the broken file.
-		{
-			let _lock = store::lock_clients(&hub.dir).unwrap();
-			std::fs::write(hub.dir.join(store::CLIENTS_FILE), "[{broken").unwrap();
-		}
-		let (status, v) = call(&hub, "POST", "/api/v1/rekey", "admin", r#"{"device":"Over"}"#).await;
-		assert_eq!((status, v["error"].as_str()), (StatusCode::INTERNAL_SERVER_ERROR, Some("storage")));
-		assert_eq!(std::fs::read_to_string(hub.dir.join(store::CLIENTS_FILE)).unwrap(), "[{broken");
-		assert_eq!(call(&hub, "GET", "/api/v1/ui", "glance", "").await.0, StatusCode::OK);
 		remove_test_dir(&hub.dir);
 	}
 

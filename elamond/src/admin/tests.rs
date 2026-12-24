@@ -159,9 +159,6 @@ async fn a_browser_pairs_with_a_cookie_its_page_never_sees() {
 	assert_eq!(send(&hub, cross).await.0, StatusCode::FORBIDDEN);
 	let (status, _, _) = send(&hub, browser("POST", "/api/v1/actions/nothing", Some(&token), Some(ORIGIN), "{}")).await;
 	assert_eq!(status, StatusCode::NOT_FOUND);
-	// No key of its own for a page: its token would be in a body.
-	let (status, _, v) = send(&hub, browser("POST", "/api/v1/rekey", Some(&token), Some(ORIGIN), r#"{"device":"x"}"#)).await;
-	assert_eq!((status, v["error"].as_str()), (StatusCode::FORBIDDEN, Some("rekey_refused")));
 	// Forget this browser: unpaired, cookie cleared.
 	let (status, headers, forget) = send(&hub, browser("POST", "/api/v1/unpair", Some(&token), Some(ORIGIN), "")).await;
 	assert_eq!(status, StatusCode::OK);

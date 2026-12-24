@@ -36,10 +36,6 @@
     "status": 403
   },
   {
-    "error": "rekey_refused",
-    "status": 403
-  },
-  {
     "error": "control_disabled",
     "status": 403
   },

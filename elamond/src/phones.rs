@@ -420,16 +420,6 @@ pub fn give(
 	(profiles, notes)
 }
 
-/// What a phone named `name`, of id `id`, gets as a key of its own at `at` (`rekey`): a table of
-/// its own using the profile of `asking`, the entry whose token asked.
-pub fn give_rekey(place: &Place, asking: &Client, name: &str, id: &str, at: u64) -> (Profiles, Vec<String>) {
-	let mut notes = Vec::new();
-	// One gone from the settings is default_profile for that entry, and so for this one.
-	let had = asking.profile.as_deref().filter(|p| present(place, p));
-	let profiles = new_table(place, name, had, id, at, &mut notes);
-	(profiles, notes)
-}
-
 /// Whether the settings have the profile `id`.
 fn present(place: &Place, id: &str) -> bool {
 	place.load().is_ok_and(|c| c.profiles.contains_key(id))

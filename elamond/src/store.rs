@@ -290,7 +290,7 @@ pub struct Client {
 	/// What the phone may do. A phone with no role in the file is an admin.
 	#[serde(default)]
 	pub role: Role,
-	/// The entry whose token asked for this one (`POST /api/v1/rekey`): a phone that came by
+	/// The entry whose token asked for this one, as one could before 1.0: a phone that came by
 	/// another's token and got a key of its own. None for a phone paired with a code.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub from: Option<String>,
@@ -370,10 +370,6 @@ pub fn clients_stamp_in(dir: &Path) -> Option<(SystemTime, u64, u64)> {
 pub enum NotAdded {
 	/// `limit::PHONES_MAX` phones are paired already.
 	Full,
-	/// The entry that asked for a key of its own got it by asking itself, or has given one already.
-	Rekeyed,
-	/// The entry that asked is no longer paired.
-	Gone,
 	Io(io::Error),
 }
 
@@ -387,8 +383,6 @@ impl std::fmt::Display for NotAdded {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
 			NotAdded::Full => write!(f, "{} phones are paired already, the most there may be; revoke some first", limit::PHONES_MAX),
-			NotAdded::Rekeyed => write!(f, "that entry was itself added with another's key, or has given a key of its own already"),
-			NotAdded::Gone => write!(f, "the entry that asked is no longer paired"),
 			NotAdded::Io(e) => write!(f, "{e}"),
 		}
 	}
@@ -449,42 +443,11 @@ pub fn pair_client(
 	}
 	let (id, token) = new_key(&clients);
 	let given = give(&clients, replaced.as_ref(), &id);
-	let mut client = new_client(id, &token, name, role, given, None);
+	let mut client = new_client(id, &token, name, role, given);
 	client.web = web;
 	clients.push(client.clone());
 	save_clients_in(dir, &clients)?;
 	Ok(Added { client, token, replaced })
-}
-
-/// Adds a phone beside those paired in `dir`, asked for with the token of the entry `from` (a key
-/// of its own for a phone that came by that token), with that entry's role and profile; returns its
-/// token. Only an entry paired with a code may ask, and only once, so one token gives one key of
-/// its own, however often it is copied. A file that doesn't parse is an error here, never a fresh
-/// start: that would unpair every other phone.
-#[cfg(test)]
-pub fn add_client_from(dir: &Path, from: &str, name: &str) -> Result<(Client, String), NotAdded> {
-	rekey_client(dir, from, name, |_, asking, _| Profiles { profile: asking.profile.clone(), own: None }).map(|a| (a.client, a.token))
-}
-
-/// `add_client_from`, `give` deciding the new phone's profiles under the lock from the phones
-/// paired, the entry that asked and the new phone's id, as `pair_client`'s does.
-pub fn rekey_client(dir: &Path, from: &str, name: &str, give: impl FnOnce(&[Client], &Client, &str) -> Profiles) -> Result<Added, NotAdded> {
-	let _lock = lock_clients(dir)?;
-	let mut clients = load_clients_in(dir)?;
-	let asking = clients.iter().find(|c| c.id == from).ok_or(NotAdded::Gone)?;
-	if asking.from.is_some() || clients.iter().any(|c| c.from.as_deref() == Some(from)) {
-		return Err(NotAdded::Rekeyed);
-	}
-	if clients.len() >= limit::PHONES_MAX {
-		return Err(NotAdded::Full);
-	}
-	let role = asking.role;
-	let (id, token) = new_key(&clients);
-	let given = give(&clients, asking, &id);
-	let client = new_client(id, &token, name, role, given, Some(from));
-	clients.push(client.clone());
-	save_clients_in(dir, &clients)?;
-	Ok(Added { client, token, replaced: None })
 }
 
 /// Unpairs the entry `id` in `dir` alone, as the phone itself asks: `release` is told of it and of
@@ -515,14 +478,14 @@ fn new_key(clients: &[Client]) -> (String, String) {
 	(id, token)
 }
 
-fn new_client(id: String, token: &str, name: &str, role: Role, given: Profiles, from: Option<&str>) -> Client {
+fn new_client(id: String, token: &str, name: &str, role: Role, given: Profiles) -> Client {
 	Client {
 		id,
 		name: name.to_string(),
 		token_hash: sha256_hex(token.as_bytes()),
 		created: now(),
 		role,
-		from: from.map(str::to_string),
+		from: None,
 		profile: given.profile,
 		app: None,
 		own_profile: given.own,
@@ -562,7 +525,7 @@ pub fn note_client(dir: &Path, id: &str, app: Option<&str>, address: Option<&str
 
 /// The family of the entry `id` among `clients`: the entry whose key it came by, following `from`
 /// as far as it goes, or itself. A family shares one share of the activity
-/// log, however many keys of its own it asked for.
+/// log, however many keys were asked for with it.
 pub fn family_of(clients: &[Client], id: &str) -> String {
 	let mut at = id.to_string();
 	let mut seen = vec![at.clone()];
@@ -980,19 +943,17 @@ mod tests {
 	}
 
 	#[test]
-	fn a_token_gives_one_key_of_its_own_and_the_phones_have_a_limit() {
+	fn phones_added_with_anothers_key_are_its_family_and_the_phones_have_a_limit() {
 		let dir = scratch();
 		let (root, _) = add_client_in(&dir, "Old", Role::Operate, Some("owner")).unwrap();
-		let (new, _) = add_client_from(&dir, &root.id, "New").unwrap();
-		assert_eq!(new.from.as_deref(), Some(root.id.as_str()));
-		// With the role and the profile of the entry whose token asked.
-		assert_eq!((new.role, new.profile.as_deref()), (Role::Operate, Some("owner")));
-		// Once from the entry paired with a code, never from the one that came by it.
-		assert!(matches!(add_client_from(&dir, &root.id, "Again"), Err(NotAdded::Rekeyed)));
-		assert!(matches!(add_client_from(&dir, &new.id, "Third"), Err(NotAdded::Rekeyed)));
-		assert!(matches!(add_client_from(&dir, "gone", "Ghost"), Err(NotAdded::Gone)));
-		// A family: the entry the key came from, however far.
+		// One added with its key, as clients.json may have it from before 1.0: still read, and kept.
+		let mut list = load_clients_in(&dir).unwrap();
+		list.push(Client { id: "0123abcd".into(), name: "New".into(), from: Some(root.id.clone()), ..Default::default() });
+		save_clients_in(&dir, &list).unwrap();
 		let list = load_clients_in(&dir).unwrap();
+		let new = list[1].clone();
+		assert_eq!(new.from.as_deref(), Some(root.id.as_str()));
+		// A family: the entry the key came from, however far.
 		assert_eq!((family_of(&list, &new.id), family_of(&list, &root.id)), (root.id.clone(), root.id.clone()));
 		assert_eq!(added_with(&list, &root.id).iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), [new.id.as_str()]);
 		// Chains from before the limit, and loops written by hand, end.
@@ -1004,18 +965,11 @@ mod tests {
 		assert_eq!(added_with(&chain, "a").iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["b", "c"]);
 		assert!(["x", "y"].contains(&family_of(&chain, "x").as_str()));
 		assert_eq!(added_with(&chain, "x").len(), 1);
-		// No more than the limit, by pairing or by a key of its own.
+		// No more than the limit, those included.
 		for i in list.len()..limit::PHONES_MAX {
 			add_client_in(&dir, &format!("Phone {i}"), Role::Glance, None).unwrap();
 		}
 		assert!(matches!(add_client_in(&dir, "One more", Role::Glance, None), Err(NotAdded::Full)));
-		let (spare, _) = {
-			let mut list = load_clients_in(&dir).unwrap();
-			list.retain(|c| c.id != new.id);
-			save_clients_in(&dir, &list).unwrap();
-			add_client_in(&dir, "Last", Role::Glance, None).unwrap()
-		};
-		assert!(matches!(add_client_from(&dir, &spare.id, "Over"), Err(NotAdded::Full)));
 		assert_eq!(load_clients_in(&dir).unwrap().len(), limit::PHONES_MAX);
 		fs::remove_dir_all(dir).unwrap();
 	}

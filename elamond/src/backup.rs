@@ -825,9 +825,9 @@ mod tests {
 		store::save_clients_in(&to, &[]).unwrap();
 		assert_eq!(returning(&summary.phones, &to).len(), 2);
 		// The same id with another key is another phone.
-		let mut rekeyed = summary.phones.clone();
-		rekeyed[0].token_hash = store::sha256_hex(b"another");
-		store::save_clients_in(&to, &rekeyed).unwrap();
+		let mut other_key = summary.phones.clone();
+		other_key[0].token_hash = store::sha256_hex(b"another");
+		store::save_clients_in(&to, &other_key).unwrap();
 		assert_eq!(returning(&summary.phones, &to).len(), 1);
 		// Only a file is read, and not past the limit.
 		assert!(read_backup(&to).unwrap_err().contains("isn't a file"));

@@ -29,7 +29,6 @@ const CODES = {
 	not_allowed: P.errNotAllowed,
 	confirm_required: P.errConfirmRequired,
 	process_changed: P.errProcessChanged,
-	rekey_refused: P.errRekeyRefused,
 };
 
 /** The page's words for an error code, or null for one it has none for. @param {string} code */

@@ -104,7 +104,6 @@ class ErrorsTest {
 			(403 to "not_allowed") to R.string.err_not_allowed,
 			(409 to "process_changed") to R.string.err_process_changed,
 			(403 to "too_many_phones") to R.string.err_too_many_phones,
-			(403 to "rekey_refused") to R.string.err_rekey_refused,
 			(404 to "no_such_dashboard") to R.string.err_no_such_dashboard,
 			(404 to "no_such_stream") to R.string.err_no_such_stream,
 			(400 to "bad_sort") to R.string.err_bad_sort,

@@ -206,7 +206,6 @@ export const S = {
 		errNoSuchStream: 'The connection to the computer was renewed. Try again.',
 		errNoArt: 'The player has no cover for this track',
 		errUnknownSignal: 'The computer doesn’t know that signal',
-		errRekeyRefused: 'The computer didn’t take a new key for this client',
 		errBadSort: 'That table can’t be sorted that way',
 		errBadParam: 'The computer didn’t take the value of “{0}”',
 		errStorage: 'The computer couldn’t save it',

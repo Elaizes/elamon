@@ -241,10 +241,10 @@ pub mod limit {
 	pub const PAIRING_ATTEMPTS: u32 = 20;
 	/// Entries kept in the activity log, in memory and in its file.
 	pub const ACTIVITY_MAX: usize = 500;
-	/// Of those, the most one phone's family (it and the keys of its own it asked for) keeps:
+	/// Of those, the most one phone's family (it and those added with its key) keeps:
 	/// its newest push out its oldest, never another phone's.
 	pub const ACTIVITY_PER_FAMILY: usize = 100;
-	/// Phones paired at once, keys of their own included; pairing and `rekey` refuse more.
+	/// Phones paired at once, those added with another's key included; pairing refuses more.
 	pub const PHONES_MAX: usize = 64;
 	/// Where the computer is (`endpoints`), addresses then names, as paired phones are told it.
 	pub const ENDPOINTS_MAX: usize = 16;
@@ -256,7 +256,7 @@ pub mod limit {
 	pub const SNAPSHOT_TOP: usize = 10;
 	/// Addresses `elamond pair` tries, to tell whether the service runs.
 	pub const SERVICE_CHECK_ADDRS: usize = 3;
-	/// Bytes in the body of a request: `pair`, `rekey`, an action's parameters, a stream's change,
+	/// Bytes in the body of a request: `pair`, an action's parameters, a stream's change,
 	/// the admin API's but those that carry a settings file.
 	pub const BODY_MAX: usize = 4 * 1024;
 	/// Bytes in a request of the admin API that carries a settings file (or a draft for the editor),

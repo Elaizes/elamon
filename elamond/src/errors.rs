@@ -18,10 +18,8 @@ pub enum ErrorCode {
 	WrongCode,
 	/// The person at `elamond pair` turned the phone away, didn't answer in time, or stopped it.
 	PairDeclined,
-	/// Pairing or `rekey` while the most phones there may be are paired.
+	/// Pairing while the most phones there may be are paired.
 	TooManyPhones,
-	/// `rekey` from an entry that came by `rekey` itself, or that asked once already.
-	RekeyRefused,
 	/// The request changes the computer and `control` is off.
 	ControlDisabled,
 	/// polkit or the kernel refused, or the process is one the service won't signal.
@@ -70,7 +68,7 @@ pub enum ErrorCode {
 impl ErrorCode {
 	/// Every code, in the order of docs/protocol.md, for elamond/fixtures/errors.json.
 	#[cfg(test)]
-	pub const ALL: [ErrorCode; 31] = [
+	pub const ALL: [ErrorCode; 30] = [
 		ErrorCode::BadParam,
 		ErrorCode::BadSort,
 		ErrorCode::UnknownSignal,
@@ -80,7 +78,6 @@ impl ErrorCode {
 		ErrorCode::WrongCode,
 		ErrorCode::PairDeclined,
 		ErrorCode::TooManyPhones,
-		ErrorCode::RekeyRefused,
 		ErrorCode::ControlDisabled,
 		ErrorCode::NotPermitted,
 		ErrorCode::NotAllowed,
@@ -114,7 +111,6 @@ impl ErrorCode {
 			ErrorCode::WrongCode => ("wrong_code", StatusCode::FORBIDDEN),
 			ErrorCode::PairDeclined => ("pair_declined", StatusCode::FORBIDDEN),
 			ErrorCode::TooManyPhones => ("too_many_phones", StatusCode::FORBIDDEN),
-			ErrorCode::RekeyRefused => ("rekey_refused", StatusCode::FORBIDDEN),
 			ErrorCode::ControlDisabled => ("control_disabled", StatusCode::FORBIDDEN),
 			ErrorCode::NotPermitted => ("not_permitted", StatusCode::FORBIDDEN),
 			ErrorCode::NotAllowed => ("not_allowed", StatusCode::FORBIDDEN),
