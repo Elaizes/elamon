@@ -48,10 +48,13 @@ import dev.chrisbanes.haze.hazeSource
 /** Where the project lives; the one place to change if it moves. */
 object Project {
 	const val URL = "https://github.com/Elaizes/elamon"
-	const val FLAKE = "github:Elaizes/elamon"
 
-	/** The full guide, which is online only. */
-	const val GUIDE = "$URL/blob/main/docs/guide.md"
+	private const val DOCS = "$URL/blob/main/docs"
+
+	/** The full guide, which is online only, and the parts of it the help sends to, by their headings. */
+	const val GUIDE = "$DOCS/guide.md"
+	const val GUIDE_INSTALL = "$GUIDE#install"
+	const val GUIDE_BUTTON = "$GUIDE#your-first-button"
 
 	/** The script that installs the newest release of elamond for the user, then runs `elamond setup`. */
 	private const val INSTALL_SCRIPT = "https://raw.githubusercontent.com/Elaizes/elamon/main/install.sh"
@@ -61,12 +64,15 @@ object Project {
 }
 
 /** The help's parts in the order they show. */
-private enum class HelpItem { Intro, Install, Firewall, Pair, Phone, Outside, Events, Editing, Guide }
+private enum class HelpItem { Intro, Install, Firewall, Pair, Control, Phone, Outside, Events, Editing, Guide }
 
 private sealed interface Block {
 	/** A paragraph; [args] fill its placeholders. */
 	data class Text(@StringRes val res: Int, val args: List<String> = emptyList()) : Block
 	data class Code(val code: String) : Block
+
+	/** A button that opens a page of the project's documents. */
+	data class Link(@StringRes val res: Int, val url: String) : Block
 }
 
 private fun t(@StringRes res: Int, vararg args: String) = Block.Text(res, args.toList())
@@ -82,14 +88,12 @@ private val MDNS_PORT_TEXT = MDNS_PORT.toString()
 private val FIREWALLD = "sudo firewall-cmd --permanent --add-port=$DEFAULT_PORT/tcp\nsudo firewall-cmd --permanent --add-service=mdns\nsudo firewall-cmd --reload"
 private val UFW = "sudo ufw allow $DEFAULT_PORT/tcp\nsudo ufw allow $MDNS_PORT/udp"
 
-/** The one command that installs the service, and the NixOS module for those who have it instead. */
+/** The one command that installs the service; the rest of installing it (NixOS, by hand) is the guide's. */
 private val INSTALL = listOf(
 	t(R.string.help_install_one),
 	c(Project.INSTALL),
-	t(R.string.help_nixos_input),
-	c("inputs.elamon = {\n  url = \"${Project.FLAKE}\";\n  inputs.nixpkgs.follows = \"nixpkgs\";\n};"),
-	t(R.string.help_nixos_module),
-	c("imports = [ inputs.elamon.nixosModules.default ];\n\nservices.elamond = {\n  enable = true;\n  openFirewall = true;\n};\nusers.users.YOUR_USER.linger = true;"),
+	t(R.string.help_install_nixos),
+	Block.Link(R.string.help_install_guide, Project.GUIDE_INSTALL),
 )
 
 private val FIREWALL = listOf(
@@ -99,7 +103,7 @@ private val FIREWALL = listOf(
 	t(R.string.help_fw_firewalld),
 	c(FIREWALLD),
 	t(R.string.help_fw_nixos),
-	c("networking.firewall.allowedTCPPorts = [ $DEFAULT_PORT ];\nnetworking.firewall.allowedUDPPorts = [ $MDNS_PORT ];"),
+	c("services.elamond.openFirewall = true;"),
 )
 
 /** What the computer's profile sets, what is this phone's own, and the monitors in Control. */
@@ -148,6 +152,16 @@ private val PAIR = listOf(
 	t(R.string.help_pair_scan),
 	t(R.string.help_pair_code),
 	t(R.string.help_pair_allow),
+	t(R.string.help_pair_away),
+)
+
+/** That control is off at first and where it is turned on; what then asks before an action, and who may run one. */
+private val CONTROL = listOf(
+	t(R.string.help_control_on),
+	c("elamond edit"),
+	t(R.string.help_control_own),
+	t(R.string.help_control_asks),
+	Block.Link(R.string.help_control_guide, Project.GUIDE_BUTTON),
 )
 
 @Composable
@@ -178,6 +192,7 @@ fun HelpScreen(onBack: () -> Unit) {
 						HelpItem.Install -> Section(stringResource(R.string.help_install), ElIcons.Laptop) { Blocks(INSTALL) }
 						HelpItem.Firewall -> Section(stringResource(R.string.help_firewall), Icons.Default.Lock) { Blocks(FIREWALL) }
 						HelpItem.Pair -> Section(stringResource(R.string.help_pair), ElIcons.Qr) { Blocks(PAIR) }
+						HelpItem.Control -> Section(stringResource(R.string.help_control), ElIcons.Play) { Blocks(CONTROL) }
 						HelpItem.Phone -> Section(stringResource(R.string.help_phone), Icons.Default.Settings) { Blocks(PHONE) }
 						HelpItem.Outside -> Section(stringResource(R.string.help_outside), ElIcons.Control) { Blocks(OUTSIDE) }
 						HelpItem.Events -> Section(stringResource(R.string.help_events), Icons.Default.Notifications) { Blocks(EVENTS) }
@@ -207,12 +222,14 @@ fun HelpScreen(onBack: () -> Unit) {
 
 @Composable
 private fun Blocks(blocks: List<Block>) {
+	val ctx = LocalContext.current
 	Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
 		for (b in blocks) {
 			when (b) {
 				// Without arguments the text isn't formatted at all, so a "%" in it stays as written.
 				is Block.Text -> Text(if (b.args.isEmpty()) stringResource(b.res) else stringResource(b.res, *b.args.toTypedArray()), style = MaterialTheme.typography.bodyMedium)
 				is Block.Code -> CodeBlock(b.code)
+				is Block.Link -> OutlinedButton(onClick = { openWebLink(ctx, b.url) }) { Text(stringResource(b.res)) }
 			}
 		}
 	}
