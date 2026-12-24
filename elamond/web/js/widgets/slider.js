@@ -1,6 +1,7 @@
-// `slider`: a number in an action's range, on its step, sent when let go.
+// `slider`: a number in an action's range, on its step, sent when let go. With no value in its
+// settings it shows none (—), and stays where it was last moved to.
 import { h, setText } from '../dom.js';
-import { card, captionLine, stateEnabled, numberOf, captionOf } from './common.js';
+import { card, captionLine, stateUsable, numberOf, captionOf } from './common.js';
 import { snap, asNumber } from '../actions.js';
 import { S } from '../strings.js';
 import * as F from '../format.js';
@@ -25,16 +26,18 @@ export function create(w, env) {
 	/** @param {number} v */
 	const words = (v) => F.withUnit(F.round(v, step == null || step % 1 === 0 ? 0 : 1), param ? param.unit : null);
 	const show = () => {
-		// No reading (none yet, or the connection went): no value shown, nothing to set it from.
 		const n = numberOf(last);
-		if (!dragging) input.value = String(n ?? min);
+		// Disabled only where it can't be used; while it runs, said so, the focus and the arrows left
+		// on it (G175), and what it is moved to meanwhile is sent once it is done.
+		input.disabled = !action || !param || !env.controlOn || !stateUsable(last);
+		// No reading (none yet, or the connection went): no value shown, nor a track filled to one.
+		const unknown = n == null && input.disabled;
+		if (!dragging && n != null) input.value = String(n);
+		else if (unknown) input.value = String(min);
 		const shown = dragging ? words(Number(input.value)) : n != null ? words(n) : F.DASH;
 		setText(value, shown);
 		input.setAttribute('aria-valuetext', shown);
-		input.classList.toggle('empty', n == null && !dragging);
-		// Disabled only where it can't be used; while it runs, said so, the focus and the arrows left
-		// on it (G175), and what it is moved to meanwhile is sent once it is done.
-		input.disabled = n == null || !action || !param || !env.controlOn || !stateEnabled(last);
+		input.classList.toggle('empty', unknown);
 		input.setAttribute('aria-disabled', String(running));
 		cap.set(captionOf(w, last));
 	};

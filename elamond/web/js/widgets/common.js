@@ -274,7 +274,11 @@ export function stateEnabled(s) {
 	return !(s && s.enabled === false);
 }
 
-/** Whether a switch, a choice or a slider has the value it shows: without one there is nothing to change it from. @param {WidgetState | undefined} s */
-export function hasValue(s) {
-	return !!s && s.v != null;
+/**
+ * Whether a switch, a choice or a slider can be used: not before its first state, nor once the
+ * connection went; nor while the value its settings give it is missing, as the service says.
+ * @param {WidgetState | undefined} s
+ */
+export function stateUsable(s) {
+	return !!s && stateEnabled(s);
 }

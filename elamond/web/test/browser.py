@@ -1974,7 +1974,8 @@ SWITCH = WORK / 'switch'
 
 def test_unknown(T):
 	"""A switch, a choice and a slider whose value isn't known can't be pressed (a switch would be set
-	on), and can once it is known; again not once it goes."""
+	on), and can once it is known; again not once it goes. Those whose settings give them no value
+	can be used all the while: they show no state, and the switch always sets `on`."""
 	page = T.page(allow=[(404, r'^/api/v1/admin/file$')])
 	page.goto(BASE + '/#/admin')
 	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
@@ -1983,14 +1984,16 @@ def test_unknown(T):
 	SWITCH.unlink(missing_ok=True)
 	widgets = ''.join(f"""
 [[dashboards.unknown.widgets]]
-id = "{kind}"
+id = "{label.lower().replace(' ', '_')}"
 type = "{kind}"
 label = "{label}"
-value = "{value}"
+{f'value = "{value}"' if value else ''}
 action = "{action}"
 param = "{param}"
 {more}
-""" for kind, label, value, action, param, more in [('toggle', 'Lamp', 'lamp.text', 'pick', 'to', 'on = "on"\noff = "off"'), ('select', 'Mode', 'lamp.text', 'pick', 'to', ''), ('slider', 'Level', 'level.now', 'set', 'level', '')])
+""" for kind, label, value, action, param, more in [('toggle', 'Lamp', 'lamp.text', 'pick', 'to', 'on = "on"\noff = "off"'), ('select', 'Mode', 'lamp.text', 'pick', 'to', ''), ('slider', 'Level', 'level.now', 'set', 'level', ''),
+		# The same with no `value` in the settings.
+		('toggle', 'Own lamp', '', 'pick', 'to', 'on = "on"\noff = "off"'), ('select', 'Own mode', '', 'pick', 'to', ''), ('slider', 'Own level', '', 'set', 'level', '')])
 	text = f"""[sources.lamp]
 kind = "file"
 path = "{SWITCH}"
@@ -2032,9 +2035,12 @@ dashboards = ["overview", "processes", "sensors", "control", "unknown"]
 	try:
 		save_file(page, UNKNOWN, text)
 		page.goto(BASE + '/#/tab/unknown')
-		lamp = page.get_by_role('switch', name='Lamp')
-		mode = page.get_by_role('radiogroup', name='Mode').get_by_role('radio')
-		slider = page.get_by_role('slider', name='Level')
+		lamp = page.get_by_role('switch', name='Lamp', exact=True)
+		mode = page.get_by_role('radiogroup', name='Mode', exact=True).get_by_role('radio')
+		slider = page.get_by_role('slider', name='Level', exact=True)
+		own_lamp = page.get_by_role('switch', name='Own lamp')
+		own_mode = page.get_by_role('radiogroup', name='Own mode').get_by_role('radio')
+		own_level = page.get_by_role('slider', name='Own level')
 		expect(mode).to_have_count(2)
 		page.wait_for_timeout(1500)
 		expect(lamp).to_be_disabled()
@@ -2042,7 +2048,32 @@ dashboards = ["overview", "processes", "sensors", "control", "unknown"]
 		expect(slider).to_be_disabled()
 		# At its least, not filled to a number nobody read.
 		check(slider.input_value() == '0', f'the slider with no reading is at {slider.input_value()}')
+
+		def pressed(what, press):
+			"""What `press` asks an action for."""
+			posts.clear()
+			press()
+			until(page, lambda: posts, what)
+			return posts[0]['params']
+		expect(own_lamp).to_be_enabled()
+		for n in (1, 2):
+			got = pressed(f'the switch without a value pressed, {n}', own_lamp.click)
+			check(got.get('to') == 'on', f'the switch without a value asked for {got}')
+			expect(own_lamp).to_have_attribute('aria-busy', 'false')
+			expect(own_lamp).to_have_attribute('aria-checked', 'false')
+		expect(own_mode.last).to_be_enabled()
+		got = pressed('a choice without a value picked', own_mode.last.click)
+		check(got.get('to') == 'off', f'the choice without a value asked for {got}')
+		expect(page.get_by_role('radiogroup', name='Own mode')).to_have_attribute('aria-busy', 'false')
+		check(own_mode.evaluate_all('(els) => els.every((e) => e.getAttribute("aria-checked") === "false")'), 'a choice without a value is marked')
+		expect(own_level).to_be_enabled()
+		check(own_level.input_value() == '0', f'the slider without a value starts at {own_level.input_value()}')
+		got = pressed('the slider without a value moved', lambda: own_level.fill('7'))
+		check(got.get('level') == 7, f'the slider without a value asked for {got}')
+		page.wait_for_timeout(1500)
+		check(own_level.input_value() == '7', f'the slider without a value went to {own_level.input_value()}')
 		shot(page, '29-unknown', full=False)
+		posts.clear()
 		level.write_text('{"now": 4}\n')
 		SWITCH.write_text('off\n')
 		expect(lamp).to_be_enabled()
