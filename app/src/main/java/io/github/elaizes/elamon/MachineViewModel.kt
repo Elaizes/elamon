@@ -799,7 +799,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	 * Runs [action] with [params], once the screen has asked what it needs to. [key] tells this run
 	 * apart from others of the same action ([runKey], a row's), for what shows it running and how it ended.
 	 * It goes on after Back, [Outside] this screen, though the computer is still looked for; how it
-	 * failed is then said over whatever is on screen.
+	 * failed is then [saidOver] what the app shows.
 	 */
 	fun run(action: Action, params: JsonObject, key: String, confirmText: String? = null) {
 		if (key in _actions.value.running) return
@@ -817,7 +817,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				if (viewModelScope.isActive) say(messageFor(e)) else sayOver(getApplication(), messageFor(e))
+				if (viewModelScope.isActive) say(messageFor(e)) else store.get(machineId)?.let { saidOver.say(it.name to messageFor(e)) }
 				// The role, control or the action changed on the computer since the ui was read.
 				if ((e as? ElamondException)?.code in UI_CHANGED) refreshUi()
 			} finally {

@@ -86,7 +86,7 @@ import io.github.elaizes.elamon.pollEach
 import io.github.elaizes.elamon.reach
 import io.github.elaizes.elamon.readDashboard
 import io.github.elaizes.elamon.runAction
-import io.github.elaizes.elamon.sayOver
+import io.github.elaizes.elamon.saidOver
 import io.github.elaizes.elamon.uiOf
 import io.github.elaizes.elamon.data.Action
 import io.github.elaizes.elamon.data.ElamondException
@@ -265,7 +265,7 @@ class HomeActions(app: Application) : AndroidViewModel(app) {
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				if (viewModelScope.isActive) messages.say(machine.name to messageFor(e)) else sayOver(getApplication(), messageFor(e))
+				(if (viewModelScope.isActive) messages else saidOver).say(machine.name to messageFor(e))
 			} finally {
 				_running.update { it - key }
 				_ended.update { it + 1 }

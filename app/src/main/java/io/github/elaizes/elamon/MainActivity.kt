@@ -34,6 +34,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -62,6 +63,7 @@ import io.github.elaizes.elamon.ui.appColorScheme
 import io.github.elaizes.elamon.ui.forgetUnlock
 import io.github.elaizes.elamon.ui.isDark
 import io.github.elaizes.elamon.ui.scaledConfiguration
+import io.github.elaizes.elamon.ui.text
 import io.github.elaizes.elamon.widget.ElamonWidget
 
 @Serializable
@@ -243,6 +245,11 @@ class MainActivity : FragmentActivity() {
 		val phoneDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 		window.setBackgroundDrawable(appColorScheme(this, start, isDark(start, phoneDark)).surface.toArgb().toDrawable())
 		val guard = Guard(this, guardState)
+		lifecycleScope.launch {
+			saidOver.showIn(lifecycle) { (computer, m) ->
+				Toast.makeText(this@MainActivity, getString(R.string.home_said, computer, m.text(resources)), Toast.LENGTH_LONG).show()
+			}
+		}
 		setContent {
 			val profiles by cache.profiles.collectAsStateWithLifecycle()
 			val paired by store.machines.collectAsStateWithLifecycle()
