@@ -1,6 +1,8 @@
 # The settings' own sources and this user's journal: run.sh gave the test service a file it rewrites
 # every second ("counter"), a command's JSON ("greet") and a log widget on the user's journal, which
-# the same loop writes a line to at each step (a warning every fifth).
+# the same loop writes a line to at each step (a warning every fifth), under a name of this run's
+# (MARK). The journal is searched for that name first: what else this computer writes there, or a run
+# before did, would push those lines off the screen.
 appId: io.github.elaizes.elamon.debug
 ---
 - runFlow: open.yaml
@@ -14,24 +16,26 @@ appId: io.github.elaizes.elamon.debug
     timeout: 20000
 - assertVisible: "Counter"
 - assertVisible: "[1-9][0-9][0-9]"
-- extendedWaitUntil:
-    visible: ".*maestro line [0-9]+"
-    timeout: 20000
-- takeScreenshot: 40-sources
 # The counter moves on: the number there is now goes, and another is in its place.
 - copyTextFrom: "[1-9][0-9][0-9]"
 - extendedWaitUntil:
     notVisible: ${maestro.copiedText}
     timeout: 20000
 - assertVisible: "[1-9][0-9][0-9]"
-- takeScreenshot: 41-sources-later
+- tapOn: "Search the journal"
+- inputText: ${MARK}
+- hideKeyboard
+- extendedWaitUntil:
+    visible: ".*maestro line [0-9]+"
+    timeout: 20000
+- takeScreenshot: 40-sources
 # Warnings only: the service sends the lines again from its buffer, those below gone.
 - tapOn: "Warning"
 - extendedWaitUntil:
     visible: ".*maestro warning [0-9]+"
     timeout: 20000
 - assertNotVisible: ".*maestro line [0-9]+"
-- takeScreenshot: 42-journal-warnings
+- takeScreenshot: 41-journal-warnings
 - tapOn: "Info"
 - extendedWaitUntil:
     visible: ".*maestro line [0-9]+"

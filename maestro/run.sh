@@ -425,7 +425,7 @@ tile_says_hello() {
 }
 
 scenario() {
-	local code load gauge power
+	local code load gauge power mark
 	# Not local: the trap runs once the function is over.
 	writer=
 	answering=
@@ -469,21 +469,22 @@ scenario() {
 		;;
 	# The settings' own sources and the journal, live; a level chip leaves only the warnings. The
 	# counter goes up every second meanwhile, each step a line in this user's journal, every fifth
-	# a warning.
+	# a warning, under a name no other run's lines have.
 	sources)
+		mark=maestro-$(date +%s)
 		(
 			for ((i = 101; ; i++)); do
 				sleep 1
 				echo "$i" > "$work/counter"
 				if ((i % 5 == 0)); then
-					logger -p user.warning -t elamon-maestro "maestro warning $i"
+					logger -p user.warning -t "$mark" "maestro warning $i"
 				else
-					logger -t elamon-maestro "maestro line $i"
+					logger -t "$mark" "maestro line $i"
 				fi
 			done
 		) &
 		writer=$!
-		flow sources
+		flow sources -e MARK="$mark"
 		(run_elamond values greet) | grep 'greet\.word.*hello' > /dev/null || fail "elamond values greet doesn't read the command: $( (run_elamond values greet) )"
 		# The flow leaves the tab: the service's journalctl ends with the last stream that showed it.
 		for _ in $(seq 20); do pgrep -P "$service" -x journalctl > /dev/null || break; sleep 0.5; done
