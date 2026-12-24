@@ -1093,4 +1093,15 @@ mod tests {
 		assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
 		fs::remove_dir_all(dir).unwrap();
 	}
+
+	#[test]
+	fn noting_a_phone_leaves_a_broken_clients_file_as_it_is() {
+		let dir = scratch();
+		fs::write(dir.join(CLIENTS_FILE), "[{broken").unwrap();
+		assert!(note_client(&dir, "a", Some("android/1.0.0"), Some("192.0.2.7"), Some(1)).is_err());
+		assert_eq!(fs::read_to_string(dir.join(CLIENTS_FILE)).unwrap(), "[{broken");
+		let set_aside = fs::read_dir(&dir).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().contains(".corrupt-"));
+		assert!(!set_aside);
+		fs::remove_dir_all(dir).unwrap();
+	}
 }

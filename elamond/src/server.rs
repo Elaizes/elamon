@@ -2111,6 +2111,25 @@ dashboards = ["overview", "control"]
 		remove_test_dir(&hub.dir);
 	}
 
+	/// A clients.json that doesn't parse holds phones someone may yet get back: a phone that unpairs
+	/// itself is told so, and nothing is written over it.
+	#[tokio::test]
+	async fn unpairing_leaves_a_broken_clients_file_as_it_is() {
+		let (hub, _tx) = hub(true);
+		// The phones are read before it breaks: the service goes on with those.
+		assert_eq!(call(&hub, "GET", "/api/v1/ui", "glance", "").await.0, StatusCode::OK);
+		{
+			let _lock = store::lock_clients(&hub.dir).unwrap();
+			std::fs::write(hub.dir.join(store::CLIENTS_FILE), "[{broken").unwrap();
+		}
+		let (status, v) = call(&hub, "POST", "/api/v1/unpair", "glance", "").await;
+		assert_eq!((status, v["error"].as_str()), (StatusCode::INTERNAL_SERVER_ERROR, Some("storage")));
+		assert_eq!(std::fs::read_to_string(hub.dir.join(store::CLIENTS_FILE)).unwrap(), "[{broken");
+		// Still paired, as it was told.
+		assert_eq!(call(&hub, "GET", "/api/v1/ui", "glance", "").await.0, StatusCode::OK);
+		remove_test_dir(&hub.dir);
+	}
+
 	#[tokio::test]
 	async fn only_a_link_the_settings_give_has_a_unit_to_use() {
 		let (hub, _tx) = hub(true);
