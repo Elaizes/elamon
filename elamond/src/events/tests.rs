@@ -417,6 +417,25 @@ fn events_are_kept_within_their_count_and_days_and_read_back() {
 }
 
 #[test]
+fn one_bad_byte_in_the_spool_costs_its_line_alone() {
+	let dir = scratch("spool-bytes");
+	let note = |text: &str| Notified { level: None, title: None, text: text.into() };
+	spool(&dir, &note("first")).unwrap();
+	fs::OpenOptions::new().append(true).open(dir.join(SPOOL_FILE)).unwrap().write_all(b"\xff{\n").unwrap();
+	spool(&dir, &note("last")).unwrap();
+	assert_eq!(take_spool(&dir).iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["first", "last"]);
+	// A letter the limit falls in the middle of, too.
+	let line = serde_json::to_string(&note("ї")).unwrap() + "\n";
+	let whole = SPOOL_MAX as usize / line.len() - 1;
+	let mut text = line.repeat(whole);
+	let start = SPOOL_MAX as usize - line.find('ї').unwrap() - 1;
+	text.push_str(&" ".repeat(start - text.len()));
+	fs::write(dir.join(SPOOL_FILE), text + &line).unwrap();
+	assert_eq!(take_spool(&dir).len(), whole);
+	fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn elamond_notify_leaves_events_for_the_service() {
 	let dir = scratch("spool");
 	let c = Arc::new(config("[events.notify]\nburst = 3\nper = 60\nlength = 20\nlevel = \"warning\"\nrule = \"script\"\n"));

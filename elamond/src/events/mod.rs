@@ -10,7 +10,7 @@ pub mod rules;
 
 use std::collections::VecDeque;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -360,13 +360,11 @@ fn take_spool(dir: &Path) -> Vec<Notified> {
 	}
 	// Not waited for: a command that holds it, stopped, mustn't stop the readings. Next tick.
 	let Some(_lock) = spool_try_lock(dir) else { return Vec::new() };
-	let text = fs::File::open(&path).and_then(|f| {
-		use std::io::Read;
-		let mut text = String::new();
-		f.take(SPOOL_MAX).read_to_string(&mut text).map(|_| text)
-	});
+	let mut read = Vec::new();
+	// A line the limit cuts, or with a byte that isn't text, is lost alone.
+	let _ = fs::File::open(&path).and_then(|f| f.take(SPOOL_MAX).read_to_end(&mut read));
 	let _ = fs::OpenOptions::new().write(true).truncate(true).open(&path);
-	text.unwrap_or_default().lines().filter(|l| l.len() <= LINE_MAX).filter_map(|l| serde_json::from_str(l).ok()).collect()
+	String::from_utf8_lossy(&read).lines().filter(|l| l.len() <= LINE_MAX).filter_map(|l| serde_json::from_str(l).ok()).collect()
 }
 
 #[cfg(test)]
