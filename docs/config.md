@@ -795,7 +795,7 @@ The part every client reads:
 | `confirm_actions` | bool | `true` | ask before actions that ask (`confirm`); off, only unlocking still asks |
 | `unlock.for` | list of kinds | `["power", "nut", "signal", "actions", "units"]` | action kinds the client unlocks the phone for first: `power`, `nut` (a station's), `signal`, `actions`, `units`, `display` (a monitor's), `profile`, `media`; settings written before 0.7 list theirs without `nut`, which a station's actions then don't unlock for until it is added |
 | `unlock.grace` | `every_time` \| `1m` \| `5m` | `every_time` | how long an unlock covers later actions of its kind or a lesser one |
-| `dashboards` | list of dashboard ids | `["overview", "processes", "sensors", "control"]` | the client's tabs, in order; those the client's role can't see are left out |
+| `dashboards` | list of dashboard ids | `["overview", "ups", "processes", "sensors", "control"]` | the client's tabs, in order; those the client's role can't see are left out |
 | `header` | dashboard id | `header` | widgets shown as small chips under the computer's name on every tab; `""` for none |
 
 `[profiles.<id>.android]`, for the app only (the service checks the keys, but doesn't act on them):

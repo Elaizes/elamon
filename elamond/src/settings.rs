@@ -794,7 +794,7 @@ impl Config {
 			confirm_actions: true,
 			unlock_for: ["power", "nut", "signal", "actions", "units"].map(String::from).to_vec(),
 			unlock_grace: "every_time".into(),
-			dashboards: ["overview", "processes", "sensors", "control"].map(String::from).to_vec(),
+			dashboards: ["overview", "ups", "processes", "sensors", "control"].map(String::from).to_vec(),
 			header: "header".into(),
 			android: ANDROID.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
 			widget: String::new(),
@@ -3410,6 +3410,13 @@ path = "sys/temp"
 		let settings = warned(file(&dropins.join("nut.toml"), 0o600));
 		assert!(settings[0].ends_with("is read as settings, being a .toml in elamond.d/: keep it elsewhere"), "{settings:?}");
 		std::fs::remove_dir_all(&dir).unwrap();
+	}
+
+	#[test]
+	fn a_profile_that_uses_none_starts_as_the_starters_does() {
+		// What a profile leaves out is what the starter's `default` says: one default, in two places.
+		let c = read(&over(&[("a.toml", "[profiles.bare]\nname = \"Default\"\n")])).unwrap();
+		assert_eq!(Profile { id: "default".into(), ..c.profile("bare") }, c.profile("default"));
 	}
 
 	#[test]
