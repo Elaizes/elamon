@@ -65,6 +65,7 @@ import io.github.elaizes.elamon.Guarded
 import io.github.elaizes.elamon.MachineViewModel
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.UnlockGrace
+import io.github.elaizes.elamon.runKey
 import io.github.elaizes.elamon.data.Action
 import io.github.elaizes.elamon.data.ActionResult
 import io.github.elaizes.elamon.data.Param
@@ -124,9 +125,9 @@ class ActionLauncher(
 
 	/**
 	 * Runs [action] with the [fixed] values, [phrase] naming it in what asks ("Restart", "Quit
-	 * firefox"); [key] tells this run apart, [afterAsking] follows once something was asked.
+	 * firefox"); [key] tells this run apart ([runKey]), [afterAsking] follows once something was asked.
 	 */
-	fun launch(action: Action, fixed: JsonObject, phrase: String, key: String = action.id, button: String? = null, afterAsking: () -> Unit = {}) {
+	fun launch(action: Action, fixed: JsonObject, phrase: String, key: String = runKey(action.id, fixed), button: String? = null, afterAsking: () -> Unit = {}) {
 		tap()
 		if (Params.asked(action, fixed).isNotEmpty()) {
 			form.value = FormRequest(action, fixed, phrase, button, key, afterAsking)
@@ -234,17 +235,18 @@ fun ButtonWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	// One whose action this phone may not run isn't described at all; one that only opens always works.
 	val enabled = if (w.action != null) a.enabled(action, s) else true
 	val label = w.label ?: action?.name.orEmpty()
+	val key = action?.let { runKey(it.id, w.params) }
 	val run: () -> Unit = {
-		if (action != null) a.launch(action, w.params ?: JsonObject(emptyMap()), label)
+		if (action != null && key != null) a.launch(action, w.params ?: JsonObject(emptyMap()), label, key)
 		else w.open?.let(scope.open)
 	}
-	val running = action?.id in a.running.running
-	val result = action?.let { a.running.results[it.id] }
+	val running = key in a.running.running
+	val result = a.running.results[key]?.result
 	val alpha = if (enabled) 1f else Alpha.DISABLED
 	val mark = icon(w.icon ?: action?.icon)
 	// The spinner in the icon's place while it runs, how it ended under the name: a pill beside the
 	// name left it a few letters a line.
-	val ended = outcome(running, result, scope.vm, action)
+	val ended = outcome(running, result, scope.vm, key)
 	val click = Modifier.clickable(enabled = takesTap(enabled, running), role = Role.Button, onClick = run)
 	if (LocalDepth.current == 0) {
 		val accent = if (w.color != null) accent(w.color) else MaterialTheme.colorScheme.secondary
@@ -328,10 +330,10 @@ internal fun takesTap(enabled: Boolean, running: Boolean): Boolean = enabled && 
 internal fun shownResult(running: Boolean, result: ActionResult?): ActionResult? = result?.takeUnless { running }
 
 /** What a button shows under its name: how the command ended ([shownResult]), its output a tap away. */
-private fun outcome(running: Boolean, result: ActionResult?, vm: MachineViewModel, action: Action?): (@Composable () -> Unit)? {
+private fun outcome(running: Boolean, result: ActionResult?, vm: MachineViewModel, key: String?): (@Composable () -> Unit)? {
 	val r = shownResult(running, result) ?: return null
-	if (action == null) return null
-	return { ActionOutcome(r, Modifier.clip(PillShape).clickable(role = Role.Button) { vm.showActionResult(action.id) }) }
+	if (key == null) return null
+	return { ActionOutcome(r, Modifier.clip(PillShape).clickable(role = Role.Button) { vm.showActionResult(key) }) }
 }
 
 @Composable
@@ -346,10 +348,8 @@ fun ActionOutcome(r: ActionResult, modifier: Modifier = Modifier) {
 
 /** What a command printed, opened when it is done. */
 @Composable
-fun ActionOutput(vm: MachineViewModel, ui: UiDoc?, state: ActionsState) {
-	val id = state.shown ?: return
-	val r = state.results[id] ?: return
-	val name = ui?.action(id)?.name ?: id
+fun ActionOutput(vm: MachineViewModel, state: ActionsState) {
+	val (name, r) = state.results[state.shown] ?: return
 	GlassSheet(onDismiss = { vm.showActionResult(null) }) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Text(name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).wholeWords())
@@ -383,7 +383,7 @@ fun ToggleWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 	val set: (Boolean) -> Unit = { v ->
 		if (w.param != null && action != null) {
 			val value = if (v) on else off
-			a.launch(action, withParam(w.params, w.param, value), togglePhrase(label, action.params.find { it.id == w.param }, value))
+			a.launch(action, withParam(w.params, w.param, value), togglePhrase(label, action.params.find { it.id == w.param }, value), runKey(action.id, w.params, w.param))
 		}
 	}
 	val padding = if (LocalDepth.current > 0) Space.none else Space.xs
@@ -462,7 +462,7 @@ fun SelectWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 			Column(
 				Modifier.heightIn(min = Sizes.touchTarget).clip(cellShape()).background(bg)
 					.selectable(selected = on, enabled = enabled && !on, role = Role.Button) {
-						if (action != null && w.param != null) a.launch(action, withParam(w.params, w.param, JsonPrimitive(c.value)), label + PHRASE_SEPARATOR + name)
+						if (action != null && w.param != null) a.launch(action, withParam(w.params, w.param, JsonPrimitive(c.value)), label + PHRASE_SEPARATOR + name, runKey(action.id, w.params, w.param))
 					}
 					.padding(vertical = Space.m, horizontal = Space.s),
 				horizontalAlignment = Alignment.CenterHorizontally,
@@ -519,7 +519,7 @@ fun SliderWidget(scope: DashScope, w: Widget, modifier: Modifier) {
 				dragging = null
 				if (v != null && action != null && param != null) {
 					val snapped = Params.snap(v.toDouble(), param)
-					a.launch(action, withParam(w.params, param.id, Params.number(snapped, param)), label + PHRASE_SEPARATOR + Fmt.withUnit(Fmt.round(snapped, if (snapped % 1.0 == 0.0) 0 else 1), unit))
+					a.launch(action, withParam(w.params, param.id, Params.number(snapped, param)), label + PHRASE_SEPARATOR + Fmt.withUnit(Fmt.round(snapped, if (snapped % 1.0 == 0.0) 0 else 1), unit), runKey(action.id, w.params, param.id))
 				}
 			},
 			valueRange = min.toFloat()..max.toFloat(),

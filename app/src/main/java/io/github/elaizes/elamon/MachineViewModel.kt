@@ -191,16 +191,26 @@ sealed interface Message {
 	data class Text(val text: String) : Message
 }
 
-/** A line for the snackbar, and the action whose output its button opens, where it has one. */
+/** A line for the snackbar, and the run whose output its button opens, where it has one. */
 data class Said(val message: Message, val output: String? = null)
 
-/** Actions running now, by their key, and what each command printed last time. */
+/** How a command ended, and the [name] of the action that ran it, for the title over its output. */
+data class Ran(val name: String, val result: ActionResult)
+
+/** Actions running now, by their key ([runKey]), and what each command printed last time. */
 data class ActionsState(
 	val running: Set<String> = emptySet(),
-	val results: Map<String, ActionResult> = emptyMap(),
-	/** The action whose output is on screen. */
+	val results: Map<String, Ran> = emptyMap(),
+	/** The run whose output is on screen. */
 	val shown: String? = null,
 )
+
+/**
+ * What tells a widget's runs apart from those of another widget with the same [action]: the values
+ * it always gives ([fixed]), and the [param] it sets.
+ */
+fun runKey(action: String, fixed: JsonObject?, param: String? = null): String =
+	listOfNotNull(action, param, fixed?.takeIf { it.isNotEmpty() }?.toSortedMap()?.toString()).joinToString(" ")
 
 /** The first value at once, then each one that stays for [ms]: quick to start, calm while things change. */
 @OptIn(FlowPreview::class)
@@ -786,9 +796,9 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 
 	/**
 	 * Runs [action] with [params], once the screen has asked what it needs to. [key] tells this run
-	 * apart from others of the same action (a row's), for what shows it running.
+	 * apart from others of the same action ([runKey], a row's), for what shows it running and how it ended.
 	 */
-	fun run(action: Action, params: JsonObject, key: String = action.id, confirmText: String? = null) {
+	fun run(action: Action, params: JsonObject, key: String, confirmText: String? = null) {
 		if (key in _actions.value.running) return
 		_actions.update { it.copy(running = it.running + key) }
 		viewModelScope.launch {
@@ -800,8 +810,8 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 				// or timed out (G211). A station's, or a monitor's, says only that it was done ("done").
 				val command = printsOutput(action, r)
 				val open = command && opensOutput(r)
-				if (command) _actions.update { it.copy(results = it.results + (action.id to r), shown = if (open) action.id else it.shown) }
-				afterRun(action, params, r)?.let { say(it, output = action.id.takeIf { command && !open }) }
+				if (command) _actions.update { it.copy(results = it.results + (key to Ran(action.name, r)), shown = if (open) key else it.shown) }
+				afterRun(action, params, r)?.let { say(it, output = key.takeIf { command && !open }) }
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -814,9 +824,9 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 		}
 	}
 
-	/** Shows the output an action printed last, or with null closes it. */
-	fun showActionResult(id: String?) {
-		_actions.update { it.copy(shown = id) }
+	/** Shows the output the run [key] printed last, or with null closes it. */
+	fun showActionResult(key: String?) {
+		_actions.update { it.copy(shown = key) }
 	}
 
 	/** A player's cover, decoded off the main thread at about [sizePx] square; null when there's none to show. */

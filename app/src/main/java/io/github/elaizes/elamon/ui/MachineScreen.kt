@@ -381,7 +381,7 @@ fun MachineScreen(
 		val scope = DashScope(machine.id, ui, current, state.data[current]?.widgets.orEmpty(), vm, state, name, open, launcher, folds, tables, want.sorts, want.logs)
 		TableSheet(scope)
 	}
-	ActionOutput(vm, ui, actionsState)
+	ActionOutput(vm, actionsState)
 	form.value?.let { req ->
 		ParamForm(req, onDismiss = { form.value = null }) { params -> launcher?.submit(req, params) }
 	}

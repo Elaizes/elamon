@@ -5,9 +5,11 @@ import io.github.elaizes.elamon.data.ActionResult
 import io.github.elaizes.elamon.data.Params
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
+import io.github.elaizes.elamon.runKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonNull
@@ -41,6 +43,20 @@ class ActionWidgetsTest {
 		// Run again: the spinner in the icon's place says so, and the last outcome isn't shown meanwhile.
 		assertNull(shownResult(running = true, result = done))
 		assertNull(shownResult(running = false, result = null))
+	}
+
+	@Test
+	fun widgetsOfOneActionRunEachOnItsOwn() {
+		// Two buttons of a station's command, each with its own: one running doesn't stop the other, nor shows its end.
+		fun cmd(c: String) = JsonObject(mapOf("cmd" to JsonPrimitive(c), "arg" to JsonPrimitive(1)))
+		val on = runKey("nut.command.eco", cmd("load.on"))
+		assertNotEquals(on, runKey("nut.command.eco", cmd("load.off")))
+		// The same values are the same run, whatever their order: the same button on another dashboard.
+		assertEquals(on, runKey("nut.command.eco", JsonObject(mapOf("arg" to JsonPrimitive(1), "cmd" to JsonPrimitive("load.on")))))
+		// A switch and a slider of one action, each setting a parameter of its own.
+		assertNotEquals(runKey("fan", null, "on"), runKey("fan", null, "speed"))
+		assertEquals("mode", runKey("mode", JsonObject(emptyMap())))
+		assertEquals("mode", runKey("mode", null))
 	}
 
 	@Test
