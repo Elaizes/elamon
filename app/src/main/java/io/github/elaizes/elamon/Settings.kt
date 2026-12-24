@@ -200,7 +200,7 @@ class Settings private constructor(context: Context) {
 	/** Widgets taken off the home screen: what they were set to goes with them. */
 	fun forgetWidgets(appWidgetIds: IntArray) = state.edit { for (id in appWidgetIds) remove("$WIDGET$id") }
 
-	/** The computer the Quick Settings tiles act on, as chosen in the settings; null for none chosen (the first paired). */
+	/** The computer the Quick Settings tiles act on, as chosen in the settings; null for none ever chosen. One forgotten since stays here, for the tiles to act on no other in its place. */
 	fun tilesMachine(): String? = state.getString(TILES, null)
 
 	fun setTilesMachine(machine: String) {

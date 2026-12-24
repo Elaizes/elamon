@@ -5,11 +5,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import io.github.elaizes.elamon.Message
 import io.github.elaizes.elamon.data.Dashboard
+import io.github.elaizes.elamon.data.Machine
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.Widget
@@ -50,6 +52,20 @@ class TileSlotsTest {
 	}
 
 	@Test
+	fun aForgottenComputersTilesActOnNoOther() {
+		val (a, b, c) = listOf("a", "b", "c").map { Machine(it.repeat(32), it, listOf("192.0.2.1"), 47823, "f") }
+		assertEquals(b, actsOn(b.id, listOf(a, b)))
+		// None chosen yet: the first paired.
+		assertEquals(a, actsOn(null, listOf(a, b)))
+		// The chosen one forgotten: none of those left, until one is chosen.
+		assertNull(actsOn(c.id, listOf(a, b)))
+		// One left, or the only one there ever was: the tiles are its.
+		assertEquals(a, actsOn(c.id, listOf(a)))
+		assertEquals(a, actsOn(null, listOf(a)))
+		assertNull(actsOn(a.id, emptyList()))
+	}
+
+	@Test
 	fun aReadingFromBeforeAnActionDoesntTurnItsToggleBack() {
 		val a = "a".repeat(32)
 		val key = tileKey(a, "tiles/panel")
@@ -60,7 +76,7 @@ class TileSlotsTest {
 		TileMemory.running += key
 		assertFalse(TileMemory.readable(key, 100))
 		TileMemory.running -= key
-		TileMemory.notes[key] = TileNote(Message.Res(0), at = 200, failed = false)
+		TileMemory.notes[key] = TileNote(Message.Res(0), at = 200)
 		assertFalse(TileMemory.readable(key, 150))
 		assertTrue(TileMemory.readable(key, 250))
 		TileMemory.notes.remove(key)

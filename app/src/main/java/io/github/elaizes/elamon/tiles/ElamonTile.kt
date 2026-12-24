@@ -109,7 +109,7 @@ abstract class ElamonTile : TileService() {
 			if (ui == null) {
 				// Why, as the home-screen widget says it: unpaired, an app too old, or out of reach (A145).
 				val why = TileReading.failure ?: ElamondException(ElamondException.Kind.Unreachable)
-				TileMemory.notes[tileKey(machine.id, widget)] = TileNote(messageFor(why), System.currentTimeMillis(), failed = true)
+				TileMemory.notes[tileKey(machine.id, widget)] = TileNote(messageFor(why), System.currentTimeMillis())
 				TileMemory.changed()
 				return@launch
 			}

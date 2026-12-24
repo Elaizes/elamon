@@ -23,7 +23,6 @@ import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.Widget
 import io.github.elaizes.elamon.messageFor
 import io.github.elaizes.elamon.runAction
-import io.github.elaizes.elamon.widget.shownMachine
 
 /** How many Quick Settings tiles the app offers: as many as the manifest declares. */
 const val TILES = 4
@@ -63,11 +62,20 @@ fun tileSlots(ui: UiDoc): List<TileSlot> {
 fun asksFirst(slot: TileSlot, params: JsonObject): Boolean =
 	slot.action.confirm || slot.action.unlock || Params.typedText(slot.action, params) != null || Params.asked(slot.action, params).isNotEmpty()
 
-/** The computer the tiles act on: the one chosen in the settings while it is paired, else the first paired. */
-fun tilesMachine(context: Context): Machine? = shownMachine(Settings.get(context).tilesMachine(), MachineStore.get(context).machines.value)
+/** The computer the tiles act on ([actsOn]): the one chosen in the settings, or none. */
+fun tilesMachine(context: Context): Machine? = actsOn(Settings.get(context).tilesMachine(), MachineStore.get(context).machines.value)
+
+/**
+ * The computer the tiles act on among the [paired]: the one [chosen] for them, the only one there
+ * is, or, none ever chosen, the first. The chosen one forgotten and several left, none until
+ * another is chosen: a tile that shut one computer down never does it to another by itself (the
+ * widget, which only shows, takes the first: [io.github.elaizes.elamon.widget.shownMachine]).
+ */
+fun actsOn(chosen: String?, paired: List<Machine>): Machine? =
+	paired.find { it.id == chosen } ?: paired.firstOrNull()?.takeIf { chosen == null || paired.size == 1 }
 
 /** What a tile shows of what it ran last, for a while. */
-data class TileNote(val text: Message, val at: Long, val failed: Boolean)
+data class TileNote(val text: Message, val at: Long)
 
 /**
  * What the tiles know between their listening, each by its computer and widget ([tileKey]): a
@@ -133,11 +141,11 @@ fun runForTile(context: Context, machine: Machine, widget: String, action: Actio
 		val note = try {
 			val r = runAction(machine, MachineStore.get(ctx), UiCache.get(ctx), action, params, typed)
 			turnsTo?.let { TileMemory.on[key] = it }
-			TileNote(afterRun(action, params, r) ?: Message.Res(io.github.elaizes.elamon.R.string.control_done), System.currentTimeMillis(), failed = false)
+			TileNote(afterRun(action, params, r) ?: Message.Res(io.github.elaizes.elamon.R.string.control_done), System.currentTimeMillis())
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
-			TileNote(messageFor(e), System.currentTimeMillis(), failed = true)
+			TileNote(messageFor(e), System.currentTimeMillis())
 		}
 		TileMemory.notes[key] = note
 		TileMemory.running.remove(key)

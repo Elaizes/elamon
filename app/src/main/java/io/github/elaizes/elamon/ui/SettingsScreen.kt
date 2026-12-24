@@ -52,8 +52,8 @@ import io.github.elaizes.elamon.data.MachineStore
 import io.github.elaizes.elamon.data.Profile
 import io.github.elaizes.elamon.data.UiCache
 import io.github.elaizes.elamon.data.withoutControls
+import io.github.elaizes.elamon.tiles.actsOn
 import io.github.elaizes.elamon.tiles.refreshTiles
-import io.github.elaizes.elamon.widget.shownMachine
 
 /**
  * Which profile each computer gives this phone, and where it is changed (how the app looks and
@@ -126,7 +126,7 @@ fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
 				if (machines.size > 1) {
 					item { GroupLabel(stringResource(R.string.settings_tiles)) }
 					item {
-						val chosen = shownMachine(tilesChosen, machines)
+						val chosen = actsOn(tilesChosen, machines)
 						ListGroup {
 							machines.forEachIndexed { i, m ->
 								if (i > 0) GroupDivider()
