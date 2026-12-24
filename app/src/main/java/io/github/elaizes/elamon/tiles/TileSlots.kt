@@ -90,6 +90,10 @@ fun chosenAfter(forgotten: String, chosen: String?, paired: List<Machine>): Stri
 	}
 }
 
+/** The computer kept as [chosen] for the tiles once the entry [replaced] was paired again as [by] (its service was reset): that same computer still, under its new id. */
+fun chosenOnceReplaced(replaced: String?, by: String, chosen: String?): String? =
+	if (chosen != null && chosen == replaced) by else chosen
+
 /** What a tile shows of what it ran last, for a while. */
 data class TileNote(val text: Message, val at: Long)
 

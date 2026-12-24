@@ -34,6 +34,7 @@ import io.github.elaizes.elamon.data.isServiceId
 import io.github.elaizes.elamon.data.pairedId
 import io.github.elaizes.elamon.data.previousPairing
 import io.github.elaizes.elamon.data.withEndpoints
+import io.github.elaizes.elamon.tiles.chosenOnceReplaced
 import io.github.elaizes.elamon.widget.machinesChanged
 
 /** Where the pairing screen is: finding the computer, then asking it for a token. */
@@ -154,6 +155,7 @@ class PairViewModel(app: Application, private val target: PairTarget) : AndroidV
 				)
 				// Written to disk before the screen moves on.
 				withContext(Dispatchers.IO) { store.put(machine, resp.token, replacing = target.replaces) }
+				Settings.get(app).run { setTilesMachine(chosenOnceReplaced(target.replaces, machine.id, tilesMachine())) }
 				// A widget without a computer of its own shows the first paired.
 				machinesChanged(app)
 				// Paired again under a new id (its service was reset): nothing of the entry it replaced stays.

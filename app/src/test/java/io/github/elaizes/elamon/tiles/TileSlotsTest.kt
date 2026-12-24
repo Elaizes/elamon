@@ -94,6 +94,18 @@ class TileSlotsTest {
 	}
 
 	@Test
+	fun theTilesComputerPairedAgainUnderANewIdKeepsThem() {
+		val (a, b, c) = listOf("a", "b", "c").map { Machine(it.repeat(32), it, listOf("192.0.2.1"), 47823, "f") }
+		// Its service reset, [b] is [c] now, in its place in the list.
+		assertEquals(c, actsOn(chosenOnceReplaced(b.id, c.id, b.id), listOf(a, c)))
+		// Another's, or none chosen: as it was, and nothing replaced is no choice.
+		assertEquals(a, actsOn(chosenOnceReplaced(b.id, c.id, a.id), listOf(a, c)))
+		assertNull(chosenOnceReplaced(b.id, c.id, null))
+		assertNull(chosenOnceReplaced(null, c.id, null))
+		assertEquals(b.id, chosenOnceReplaced(null, c.id, b.id))
+	}
+
+	@Test
 	fun aComputerOutOfReachIsWaitedForOnce() = runTest {
 		var clock = 0L
 		var asks = 0
