@@ -25,9 +25,9 @@ class ThresholdsTest {
 		// Out of range is held to it.
 		assertEquals(Level(Band.WarnToHot, 1f), levelOf("warning", 3.0))
 		assertEquals(Level(Band.Good), levelOf("normal", -1.0))
-		// None, or one from a newer service: no colour of its own.
+		// None: no colour of its own. One from a newer service: as normal.
 		assertNull(levelOf(null, null))
-		assertNull(levelOf("alarming", 0.5))
+		assertEquals(levelOf("normal", 0.5), levelOf("alarming", 0.5))
 	}
 
 	@Test

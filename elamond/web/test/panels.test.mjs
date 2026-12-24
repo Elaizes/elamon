@@ -75,6 +75,23 @@ test('a choice that is typed in', () => {
 	assert.equal(typedChoice(cmd, { cmd: 'outlet.1.load.on' }), null);
 });
 
+test("words a newer service may send: a level is drawn as normal, a parameter's kind asked as text", async () => {
+	const { setLevel } = await import('../js/widgets/common.js');
+	const drawn = (level) => {
+		const classes = new Set();
+		setLevel({ classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) }, style: { setProperty() {}, removeProperty() {} } }, level, null);
+		return [...classes];
+	};
+	assert.deepEqual(drawn('critical'), ['lv-critical']);
+	assert.deepEqual(drawn('alarming'), ['lv-normal']);
+	assert.deepEqual(drawn(null), []);
+	const later = { id: 'x', kind: 'colour' };
+	assert.equal(initial(later), null);
+	assert.equal(valid(later, null), false);
+	assert.equal(valid(later, 'red'), true);
+	assert.equal(valueWords(later, 'red'), 'red');
+});
+
 test('refusals in words', () => {
 	const said = (status, body) => errorText(new ApiError(status, body.error, body.message ?? null, body));
 	const displays = fx('0.10/actions-displays.json');

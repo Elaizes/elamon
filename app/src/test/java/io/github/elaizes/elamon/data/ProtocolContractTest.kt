@@ -376,6 +376,14 @@ class ProtocolContractTest {
 	}
 
 	@Test
+	fun wordsFromNewerServicesAreRead() {
+		assertEquals("later", ProtocolJson.decodeFromString<ControlState>("""{"enabled":false,"off_reason":"later"}""").offReason)
+		val data = assertIs<DataLine>(decodeStreamLine("""{"type":"data","t":1,"dashboard":"home","widgets":{"a":{"v":1,"level":"alarming"},"b":{"segments":[{"from":1,"to":2,"state":"bypass"}]}}}"""))
+		assertEquals("alarming", data.widgets.getValue("a").level)
+		assertEquals("bypass", data.widgets.getValue("b").segments!!.single().state)
+	}
+
+	@Test
 	fun productionToleratesNewFields() {
 		for ((name, serializer) in shapes) ProtocolJson.decodeFromJsonElement(serializer, addField(fixture(name), name))
 	}

@@ -349,6 +349,11 @@ class DashboardsTest {
 		val player = ui.action("media.seek")!!.params.first { it.id == "player" }
 		assertTrue(Params.valid(player, JsonPrimitive("org.mpris.MediaPlayer2.some")))
 		assertFalse(Params.valid(player, JsonPrimitive(3)))
+		// A kind from a newer service: starts empty, and what is typed goes to the service to check.
+		val later = Param("tint", "colour")
+		assertNull(Params.initial(later))
+		assertFalse(Params.valid(later, null))
+		assertTrue(Params.valid(later, JsonPrimitive("red")))
 		// A parameter the action hasn't, or one missing, makes the whole incomplete.
 		val mode = ui.action("mode")!!
 		assertTrue(Params.complete(mode, JsonObject(mapOf("mode" to JsonPrimitive("server")))))

@@ -51,14 +51,19 @@ export function setAccent(el, name) {
 
 const LEVELS = ['normal', 'warning', 'critical'];
 
+/** A level as the page draws it: one it doesn't know as `normal`, null for none. @param {string | null | undefined} level */
+export function levelOf(level) {
+	return !level ? null : LEVELS.includes(level) ? level : 'normal';
+}
+
 /**
  * The service's level and blend on `el`: `lv-normal` (turning amber by `--blend`), `lv-warning`
- * (turning red), `lv-critical`; none for no level, or one the page doesn't know. What a normal
- * level looks like is the element's `--lv-good`.
+ * (turning red), `lv-critical`; none for no level. What a normal level
+ * looks like is the element's `--lv-good`.
  * @param {HTMLElement | SVGElement} el @param {string | null | undefined} level @param {number | null | undefined} [blend]
  */
 export function setLevel(el, level, blend) {
-	for (const l of LEVELS) el.classList.toggle(`lv-${l}`, l === level);
+	for (const l of LEVELS) el.classList.toggle(`lv-${l}`, l === levelOf(level));
 	const b = typeof blend === 'number' && blend > 0 ? Math.min(blend, 1) : null;
 	setStyle(el, { '--blend': level && b != null ? b : null });
 }

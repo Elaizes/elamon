@@ -31,6 +31,8 @@ test('legend in durations, shares or both', () => {
 		{ state: 'battery', seconds: null, share: 4 },
 		{ state: 'none', seconds: 1200, share: null },
 	]);
+	// A state of a newer service: no part of the legend, nor of the known time.
+	assert.deepEqual(legendEntries(new Map([...totals, ['bypass', 50 * MIN]]), 'both'), legendEntries(totals, 'both'));
 	assert.deepEqual(legendEntries(totals, 'both')[1], { state: 'battery', seconds: 240, share: 4 });
 });
 

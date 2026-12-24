@@ -58,6 +58,7 @@ test('levels, tones and filters', () => {
 	assert.deepEqual(L.levels('critical').at(-1), 'critical');
 	assert.equal(L.tone('critical'), 'error');
 	assert.equal(L.tone(undefined), 'normal');
+	assert.equal(L.tone('emergency'), 'normal');
 	assert.equal(L.filterFor('warning', 'warning', '  '), null);
 	assert.deepEqual(L.filterFor('warning', 'error', ''), { level: 'error' });
 	assert.deepEqual(L.filterFor('info', 'info', ' timeout '), { level: 'info', search: 'timeout' });

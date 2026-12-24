@@ -32,14 +32,14 @@ data class Level(val band: Band, val t: Float = 0f)
 /**
  * The service's [level] ("normal", "warning", "critical") and [blend] (how far it has turned
  * toward the next, 0 to 1) as a colour band: normal turning is green to amber, warning turning is
- * amber to red. Null for no level, or one this app doesn't know.
+ * amber to red. Null for no level; one this app doesn't know is as normal.
  */
 fun levelOf(level: String?, blend: Double?): Level? {
 	val b = (blend ?: 0.0).toFloat().coerceIn(0f, 1f)
 	return when (level) {
-		"normal" -> if (b > 0f) Level(Band.GoodToWarn, b) else Level(Band.Good)
+		null -> null
 		"warning" -> if (b > 0f) Level(Band.WarnToHot, b) else Level(Band.Warn)
 		"critical" -> Level(Band.Hot)
-		else -> null
+		else -> if (b > 0f) Level(Band.GoodToWarn, b) else Level(Band.Good)
 	}
 }

@@ -2,6 +2,7 @@
 // again when their size or the theme changes, in the theme's colours read from CSS variables.
 import { h } from '../dom.js';
 import { mix } from './chart.js';
+import { levelOf } from './common.js';
 
 /** @type {Set<() => void>} */
 const themeListeners = new Set();
@@ -87,9 +88,10 @@ export function sharpCanvas(cls, draw) {
  */
 export function levelColor(host, level, blend, good) {
 	const b = typeof blend === 'number' && blend > 0 ? blend : 0;
-	if (level === 'normal') return b > 0 ? mixCss(host, good, 'var(--warn)', b) : cssColor(host, good);
-	if (level === 'warning') return b > 0 ? mixCss(host, 'var(--warn)', 'var(--hot)', b) : cssColor(host, 'var(--warn)');
-	if (level === 'critical') return cssColor(host, 'var(--hot)');
+	const known = levelOf(level);
+	if (known === 'normal') return b > 0 ? mixCss(host, good, 'var(--warn)', b) : cssColor(host, good);
+	if (known === 'warning') return b > 0 ? mixCss(host, 'var(--warn)', 'var(--hot)', b) : cssColor(host, 'var(--warn)');
+	if (known === 'critical') return cssColor(host, 'var(--hot)');
 	return null;
 }
 
