@@ -813,6 +813,28 @@ def test_action(T):
 	backup.get_by_role('button', name='Backup: home', exact=True).click()
 	expect(toasts.get_by_text('Backup: home: Done', exact=True)).to_be_visible()
 
+	# Back with a question open, and with an output: neither stays over the page before, and nothing
+	# is run; the button there again.
+	ran = len(posts)
+	page.get_by_role('tab', name='Overview').click()
+	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+	page.get_by_role('tab', name='Control').click()
+	page.get_by_role('button', name='Greet', exact=True).click()
+	expect(question).to_be_visible()
+	page.go_back()
+	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+	expect(page.locator('dialog')).to_have_count(0)
+	page.go_forward()
+	page.get_by_role('button', name='Struck: Ended by a signal').click()
+	expect(struck).to_be_visible()
+	page.go_back()
+	expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+	expect(page.locator('dialog')).to_have_count(0)
+	page.go_forward()
+	expect(page.get_by_role('button', name='Greet', exact=True)).to_be_enabled()
+	expect(page.get_by_role('button', name='Greet', exact=True)).to_have_attribute('aria-busy', 'false')
+	check(len(posts) == ran, 'Back over a question ran something')
+
 	# The connection gone before the answer: the action may have run, rather than "can't reach".
 	page.route('**/api/v1/actions/quiet', lambda route: route.abort('connectionreset'))
 	quiet.click()
@@ -1930,6 +1952,15 @@ def test_drafts(T):
 		range_.fill('0')
 		expect(save).to_be_disabled()
 		page.keyboard.press('Escape')
+		expect(save).to_be_enabled()
+
+		# Another address with this not saved: asked, and stays until answered.
+		page.get_by_role('tab', name='Control').click()
+		leave = page.get_by_role('dialog', name='Leave without saving?')
+		expect(leave).to_be_visible()
+		page.wait_for_timeout(300)
+		leave.get_by_role('button', name='Cancel').click()
+		expect(leave).to_be_hidden()
 		expect(save).to_be_enabled()
 	finally:
 		editor = api(page, '/api/v1/admin/editor')

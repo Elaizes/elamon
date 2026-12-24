@@ -160,6 +160,13 @@ export function typedChoice(action, params) {
 
 // ---- dialogs -----------------------------------------------------------------------------------------
 
+/** Closes `dlg` once the page goes to another address: it isn't that page's (Back, with it open). @param {HTMLDialogElement} dlg */
+function closeOnLeaving(dlg) {
+	const close = () => dlg.close();
+	window.addEventListener('hashchange', close);
+	dlg.addEventListener('close', () => window.removeEventListener('hashchange', close));
+}
+
 /**
  * A modal `<dialog>`: `body` under a title, Cancel and the confirming button; resolves with what
  * `result()` gives on confirming, or null. `ready()` says whether the button may be pressed. A
@@ -205,6 +212,7 @@ function dialog(o) {
 		dlg.addEventListener('close', () => finish(null));
 	});
 	document.body.append(dlg);
+	closeOnLeaving(dlg);
 	o.keep?.(dlg);
 	update();
 	dlg.showModal();
@@ -312,6 +320,7 @@ export function showOutput(name, r) {
 	close.addEventListener('click', () => dlg.close());
 	dlg.addEventListener('close', () => dlg.remove());
 	document.body.append(dlg);
+	closeOnLeaving(dlg);
 	dlg.showModal();
 	close.focus();
 }
