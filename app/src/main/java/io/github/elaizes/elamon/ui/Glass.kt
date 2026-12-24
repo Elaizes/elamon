@@ -217,7 +217,8 @@ fun GlassTopBar(
 ) {
 	val animate = LocalPrefs.current.animations
 	val a by animateFloatAsState(if (collapsed) 1f else 0f, tween(if (animate) Motion.BAR_FADE else 0), label = "bar")
-	Box(Modifier.fillMaxWidth().glass(alpha = a, fadeDown = true)) {
+	// The glass reaches a little below the bar: it fades out there, not under the small title.
+	Box(Modifier.fillMaxWidth().glass(alpha = a, fadeDown = true).padding(bottom = Space.m)) {
 		Row(
 			Modifier.statusBarsPadding().fillMaxWidth().height(topBarHeight()).padding(horizontal = BarInset + sideInset()),
 			verticalAlignment = Alignment.CenterVertically,
