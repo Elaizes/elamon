@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use axum::extract::{Extension, Query, State};
+use axum::extract::{Extension, State};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
@@ -605,17 +605,12 @@ fn example(t: &str, config: &settings::Config, actions: &[crate::actions::Spec])
 	e
 }
 
-#[derive(Deserialize, Default)]
-pub struct DescribeQuery {
-	profile: Option<String>,
-}
-
 /// `GET /api/v1/admin/editor`: every settings file read and parsed, off the runtime's threads (G143).
-pub async fn describe(State(hub): State<Arc<Hub>>, Extension(who): Extension<Caller>, Query(q): Query<DescribeQuery>) -> Response {
-	tokio::task::spawn_blocking(move || describe_now(&hub, &who, q)).await.unwrap_or_else(|e| error_with(ErrorCode::Failed, e.to_string()))
+pub async fn describe(State(hub): State<Arc<Hub>>, Extension(who): Extension<Caller>) -> Response {
+	tokio::task::spawn_blocking(move || describe_now(&hub, &who)).await.unwrap_or_else(|e| error_with(ErrorCode::Failed, e.to_string()))
 }
 
-fn describe_now(hub: &Arc<Hub>, who: &Caller, q: DescribeQuery) -> Response {
+fn describe_now(hub: &Arc<Hub>, who: &Caller) -> Response {
 	if let Some(r) = editor_off(hub) {
 		return r;
 	}
@@ -708,7 +703,7 @@ fn describe_now(hub: &Arc<Hub>, who: &Caller, q: DescribeQuery) -> Response {
 			})
 		})
 		.collect();
-	let mine = q.profile.unwrap_or_else(|| config.profile(who.profile.as_deref().unwrap_or(&config.default_profile)).id);
+	let mine = config.profile(who.profile.as_deref().unwrap_or(&config.default_profile)).id;
 	let collections: Vec<Value> = crate::values::COLLECTIONS
 		.iter()
 		.filter(|c| c.role <= who.role)

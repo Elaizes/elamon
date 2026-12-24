@@ -1330,8 +1330,7 @@ own. The service writes what is sent to a drop-in of its own, `[web] editor_file
 
 ### `GET /api/v1/admin/editor`
 
-With `?profile=<id>`, the profile described as `profile` is that one rather than the asking client's
-own.
+`profile` is the asking client's own.
 
 ```json
 {
