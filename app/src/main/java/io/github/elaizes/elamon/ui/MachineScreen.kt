@@ -250,7 +250,7 @@ fun MachineScreen(
 						}
 						state.conn == Conn.CertificateChanged -> Centered {
 							Notice(Icons.Default.Warning, stringResource(R.string.machine_cert_title), stringResource(R.string.machine_cert_body)) {
-								// A reset service has a new certificate and a new id: pair with whatever answers, checked by eye, in this entry's place.
+								// Pair with whatever answers, checked by eye, in this entry's place: the service may have been reset since, with a new id too.
 								Button(onClick = { onPairAgain(machine.toTarget().copy(fingerprint = null, id = null)) }) { Text(stringResource(R.string.machine_pair_again)) }
 							}
 						}

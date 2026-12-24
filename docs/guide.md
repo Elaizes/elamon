@@ -675,7 +675,8 @@ service's own words are in `journalctl --user -u elamond -e`.
 | The service doesn't start again after you fixed its settings (*Start request repeated too quickly*) | systemd gives up for five minutes after ten failures: `systemctl --user reset-failed elamond && systemctl --user restart elamond`. `elamond setup` does it too. |
 | It works only while you're logged in | `sudo loginctl enable-linger YOUR_USER` |
 | Every phone is cut off after you changed `port` | Phones keep the port they were paired with. Set the old one back, or pair each phone again. |
-| *The computer's certificate changed* | The service's data was deleted or replaced. Restore a backup, or pair again. If you did neither that nor `elamond rotate-cert`, check the network first. |
+| *The computer's certificate changed* | After `elamond rotate-cert`: pair again. If you didn't run it, check the network first. |
+| *Can't reach* the computer after the service's data was deleted | To the phone it is another computer now. Restore a backup, or pair it as a new one and forget the old one. |
 | *Control is off* | Set `control = true`. If it is set, `elamond control status` says why: `elamond control off`, or a mistake in the settings. |
 | My button isn't there | `elamond check` names a mistake. Then: is control on, and is the phone's role `operate` or above (`elamond clients`)? |
 | My tab isn't there | Its id has to be in the `dashboards` of the profile that phone uses. If the phone's tabs were changed in the editor, the editor's list wins: change it there. |

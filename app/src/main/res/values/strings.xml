@@ -86,7 +86,7 @@
 	<!-- The same notice when the phone itself can no longer read the key it was given. -->
 	<string name="machine_key_lost_body">This phone can no longer read its key for the computer, as happens when the phone\'s key store was reset. Run elamond pair on the computer and pair again; elamond revoke there removes the old pairing.</string>
 	<string name="machine_cert_title">The computer\'s certificate changed</string>
-	<string name="machine_cert_body">This happens when the Elamon service\'s data was reset or reinstalled, but also when something else pretends to be the computer. If you didn\'t reset it, check your network before pairing again.</string>
+	<string name="machine_cert_body">This happens after elamond rotate-cert, but also when something else pretends to be the computer. If you didn\'t run it, check your network before pairing again.</string>
 	<string name="machine_pair_again">Pair again</string>
 	<string name="machine_unreachable_title">Can\'t reach %1$s</string>
 	<string name="machine_unreachable_body">The computer may be off or asleep, the Elamon service not running, or the phone on another network. Elamon keeps trying.</string>
@@ -203,7 +203,7 @@
 	<!-- An action was sent, and the connection was lost before the computer answered. -->
 	<string name="err_unanswered">The answer didn\'t arrive: the action may have run</string>
 	<string name="err_unauthorized">The computer no longer accepts this phone. Pair again.</string>
-	<string name="err_certificate_changed">The computer\'s certificate changed. Pair again if you reset it.</string>
+	<string name="err_certificate_changed">The computer\'s certificate changed. Pair again if you changed it.</string>
 	<string name="err_wrong_code">Wrong code</string>
 	<string name="err_no_pairing">The computer isn\'t waiting for a phone</string>
 	<string name="err_pair_declined">The computer didn\'t allow this phone</string>
