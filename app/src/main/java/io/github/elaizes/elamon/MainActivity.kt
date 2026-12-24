@@ -336,6 +336,7 @@ class MainActivity : FragmentActivity() {
 								is Screen.Help -> HelpScreen(onBack = { nav.pop() })
 								is Screen.Settings -> SettingsScreen(
 									screen.machine,
+									owner = nav.owner(screen),
 									onBack = { nav.pop() },
 									onHelp = { nav.push(Screen.Help) },
 									onTabs = { nav.push(Screen.Editor(it, tabs = true)) },

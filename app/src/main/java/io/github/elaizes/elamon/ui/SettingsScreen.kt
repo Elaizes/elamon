@@ -26,6 +26,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import io.github.elaizes.elamon.Guarded
@@ -66,6 +70,12 @@ import io.github.elaizes.elamon.data.withoutControls
 import io.github.elaizes.elamon.tiles.actsOn
 import io.github.elaizes.elamon.tiles.refreshTiles
 
+/** How far Settings was scrolled when Help or the editor opened over it: there again on the way back. */
+class SettingsPlace : ViewModel() {
+	var item = 0
+	var offset = 0
+}
+
 /**
  * How the app looks and feels on this phone, as it is now: as the computer's profile says, until it
  * is set here, for every computer ([Own]). Then what the computer alone decides, to read, and where
@@ -73,11 +83,18 @@ import io.github.elaizes.elamon.tiles.refreshTiles
  * editor of what a computer shows this phone.
  */
 @Composable
-fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit, onTabs: (String) -> Unit) {
+fun SettingsScreen(machine: String?, owner: ViewModelStoreOwner, onBack: () -> Unit, onHelp: () -> Unit, onTabs: (String) -> Unit) {
 	val ctx = LocalContext.current
 	val p = LocalPrefs.current
 	val haze = remember { HazeState() }
-	val list = rememberLazyListState()
+	val place: SettingsPlace = viewModel(viewModelStoreOwner = owner)
+	val list = rememberLazyListState(place.item, place.offset)
+	DisposableEffect(list) {
+		onDispose {
+			place.item = list.firstVisibleItemIndex
+			place.offset = list.firstVisibleItemScrollOffset
+		}
+	}
 	var license by rememberSaveable { mutableStateOf(false) }
 	val settings = remember { Settings.get(ctx) }
 	val look by settings.look.collectAsStateWithLifecycle()
