@@ -1,10 +1,16 @@
 # The UPS tab: run.sh gave the test service a source, "rack", on a simulated upsd (upst-core's demo)
-# and the tab to the phone's profile. Right after profile-back.yaml, the computer's screen is open.
+# and the tab to the phone's profile.
 # The tab is titled by the station's name; its status, the timeline, "Power now", a long range on
 # the watts graph, and the beeper switch under "Station", which asks first and then flips.
 # (The outlet switches' typed confirmation isn't tried: the simulated rack offers no outlet commands.)
 appId: io.github.elaizes.elamon.debug
 ---
+- runFlow: open.yaml
+# Past the edge where the tabs don't fit, and there once the source has been read.
+- scrollUntilVisible:
+    element: "Smart 1500.*"
+    direction: RIGHT
+    timeout: 20000
 - tapOn: "Smart 1500.*"
 - extendedWaitUntil:
     visible: "(On line|On battery).*"

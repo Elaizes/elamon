@@ -4,15 +4,11 @@
 # its output isn't open, and a tap on Done opens it. Slower hello takes nine: Android may cut an
 # app's connections some seconds after it goes home (an API 37 emulator once did, five seconds on,
 # and other times didn't), and then its answer is lost on the way, as a phone's with its screen off;
-# back, the app says either (the answer didn't arrive, or done), and run.sh sees it ran to its end. The app is started anew first, so that no
-# other action's Done is on screen; the drop-in's actions come first and last among Control's (by
-# their ids), so each is scrolled down to. Right after rotate.yaml; on Overview at the end.
+# back, the app says either (the answer didn't arrive, or done), and run.sh sees it ran to its end.
+# The drop-in's actions come first and last among Control's (by their ids): each is scrolled to.
 appId: io.github.elaizes.elamon.debug
 ---
-- launchApp
-- extendedWaitUntil:
-    visible: "Overview"
-    timeout: 20000
+- runFlow: open.yaml
 - tapOn: "Control"
 - extendedWaitUntil:
     visible: "Live.*"
@@ -119,4 +115,3 @@ appId: io.github.elaizes.elamon.debug
     visible: "(The answer didn.t arrive: the action may have run|Slower hello: done)"
     timeout: 10000
 - takeScreenshot: 56-action-away-unanswered
-- tapOn: "Overview"

@@ -1,0 +1,8 @@
+# The app started anew, on the computer opened last, its readings there: how the scenarios that need
+# no more of a start begin (run.sh's seed() has put both sides back as they were after pairing).
+appId: io.github.elaizes.elamon.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Overview"
+    timeout: 20000

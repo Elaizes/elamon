@@ -1,31 +1,36 @@
 # The service's events on a tab: run.sh made one with `elamond notify` before this flow (a
-# warning) and makes another while it runs (an info), which arrives with the tab open; a level
-# chip leaves the warning alone. Right after sources.yaml.
+# warning) and makes another (an info) once the screenshot 45-events-one says that the tab is open
+# and shows the first; a level chip leaves the warning alone.
 appId: io.github.elaizes.elamon.debug
 ---
+- runFlow: open.yaml
 - scrollUntilVisible:
     element: "Events"
     direction: RIGHT
     timeout: 10000
 - tapOn: "Events"
-# The page to the log's end: with the simulated UPS's events of a long run, the newest
-# lines are below the screen's edge (once the log has its lines). Swiped on the header, so the
-# page moves, not the log.
-- extendedWaitUntil:
-    visible: ".*ups-.*"
-    timeout: 20000
-- swipe:
-    start: 50%, 24%
-    end: 50%, 6%
-    duration: 800
+# The page to the log's end where the simulated UPS's events have put the newest lines below the
+# screen's edge. Swiped on the header, so the page moves, not the log.
+- repeat:
+    times: 3
+    while:
+      notVisible: ".*maestro event one"
+    commands:
+      - swipe:
+          start: 50%, 24%
+          end: 50%, 6%
+          duration: 800
+      - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: ".*maestro event one"
     timeout: 20000
 # The rule's place in a line is `elamond notify`'s name for its events.
 - assertVisible: ".*notify.*"
+- assertNotVisible: ".*maestro event two"
+- takeScreenshot: 45-events-one
 - extendedWaitUntil:
     visible: ".*maestro event two"
-    timeout: 60000
+    timeout: 30000
 - takeScreenshot: 45-events
 - tapOn: "Warning"
 - extendedWaitUntil:
@@ -34,16 +39,17 @@ appId: io.github.elaizes.elamon.debug
 - assertVisible: ".*maestro event one"
 - takeScreenshot: 46-events-warnings
 - tapOn: "Info"
-# Again: the warnings alone took the page back to its top.
-- swipe:
-    start: 50%, 24%
-    end: 50%, 6%
-    duration: 800
+# Again: the warnings alone may have taken the page back to its top.
+- repeat:
+    times: 3
+    while:
+      notVisible: ".*maestro event two"
+    commands:
+      - swipe:
+          start: 50%, 24%
+          end: 50%, 6%
+          duration: 800
+      - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: ".*maestro event two"
     timeout: 20000
-- scrollUntilVisible:
-    element: "Overview"
-    direction: LEFT
-    timeout: 10000
-- tapOn: "Overview"

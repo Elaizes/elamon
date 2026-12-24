@@ -1,5 +1,5 @@
 # The same phone pairs again with the computer it has, by address and code: the app proves it is the
-# same phone (previous), so the computer keeps its own profile, the one own-profile.yaml left: the
+# same phone (previous), so the computer keeps its own profile, with the two keys run.sh added: the
 # light theme and the tabs Overview and Test.
 appId: io.github.elaizes.elamon.debug
 ---

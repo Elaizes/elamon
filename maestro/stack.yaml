@@ -2,17 +2,7 @@
 # (A141). run.sh then sends the app home and kills its process, for stack-back.yaml.
 appId: io.github.elaizes.elamon.debug
 ---
-- launchApp
-- extendedWaitUntil:
-    visible: "Overview"
-    timeout: 20000
-- tapOn: "Overview"
-- waitForAnimationToEnd
-# scrollUntilVisible gives up on a screen that changes every second; swipe instead.
-- swipe:
-    direction: DOWN
-- swipe:
-    direction: DOWN
+- runFlow: open.yaml
 - tapOn: "CPU"
 - extendedWaitUntil:
     visible: "Cores"

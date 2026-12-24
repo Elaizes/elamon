@@ -1,11 +1,11 @@
 # The dashboard editor (elamond 0.11), with the role owner run.sh gave the phone (elamond clients
-# role all owner) after look.yaml, the computer's screen open: Edit dashboard on the Test tab draws
-# it as it looks, from the computer's preview; a gauge is added from its example, moved one place
+# role all owner) before the app was started: Edit dashboard on the Test tab draws it as it looks, from the computer's preview; a gauge is added from its example, moved one place
 # earlier (before Rack power) in its sheet, and saved, which asks first on an emulator without a
 # screen lock (a phone with one unlocks instead). The tab shows the gauge then; run.sh finds it in
 # the editor's file, elamond.d/zz-editor.toml, between Test load and Rack power.
 appId: io.github.elaizes.elamon.debug
 ---
+- runFlow: open.yaml
 - extendedWaitUntil:
     visible: "This phone's role: Owner.*"
     timeout: 30000

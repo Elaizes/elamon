@@ -1,11 +1,12 @@
 # What is open over the screen stays through a rotation (A52): a table row's sheet, an action's
 # confirmation, the form of an action's values with the value chosen, and the licences in Settings.
 # Each is turned to landscape and back while open, then carried on; run.sh then finds each action
-# confirmed here once more in the service's activity log, no more. Right after events.yaml, on
-# Overview. Actions confirm rather than unlock on an emulator, which has no screen lock (run.sh
-# leaves this flow out on a real phone); run.sh puts the rotation back as it was.
+# confirmed here once in the service's activity log, no more. Actions confirm rather than unlock on
+# an emulator, which has no screen lock (run.sh leaves this flow out on a real phone); run.sh puts
+# the rotation back as it was.
 appId: io.github.elaizes.elamon.debug
 ---
+- runFlow: open.yaml
 - tapOn: "Control"
 - extendedWaitUntil:
     visible: "Live.*"
@@ -146,4 +147,3 @@ appId: io.github.elaizes.elamon.debug
 - extendedWaitUntil:
     visible: "Overview"
     timeout: 10000
-- tapOn: "Overview"

@@ -1,4 +1,4 @@
-# And back to the profile "phone": its five tabs again, without reopening.
+# Right after profile.yaml, back to the profile "phone": its tabs again, without reopening.
 appId: io.github.elaizes.elamon.debug
 ---
 - extendedWaitUntil:

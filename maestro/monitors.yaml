@@ -1,9 +1,9 @@
 # Control's Monitors against run.sh's stand-in Hyprland: eDP-1 off, DP-1 the one screen showing a
 # picture, its brightness read over a stand-in DDC. Turning DP-1 off asks for its name typed; eDP-1
-# then comes on with a plain confirmation. run.sh checks what the stand-in was told. Right after
-# events.yaml, on Overview.
+# then comes on with a plain confirmation. run.sh checks what the stand-in was told.
 appId: io.github.elaizes.elamon.debug
 ---
+- runFlow: open.yaml
 - scrollUntilVisible:
     element: "Control"
     direction: RIGHT
@@ -54,14 +54,3 @@ appId: io.github.elaizes.elamon.debug
     rightOf: "Cancel"
 - waitForAnimationToEnd
 - takeScreenshot: 53-monitors-panel-on
-# Folded again and back at the top, as Control was: the flows after this one scroll down from there.
-- tapOn: "Monitors"
-- scrollUntilVisible:
-    element: "Local web"
-    direction: UP
-    timeout: 20000
-- scrollUntilVisible:
-    element: "Overview"
-    direction: LEFT
-    timeout: 10000
-- tapOn: "Overview"

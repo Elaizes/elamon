@@ -1,20 +1,37 @@
-# The long ranges the settings name (0.11.6), and the zoom. run.sh has just given the test service
-# [history] ranges in a drop-in, 12, 36 and 48 hours among the six. On CPU's page the Load graph
-# offers them, shortest first after its own 10 minutes; a double tap zooms the live graph (its
-# summary for a screen reader says which part it shows) and Reset zoom undoes it; "36 h" opens
-# without a word of what couldn't be loaded, a double tap zooms it, and another chip undoes that.
-# Then the same double tap and Reset zoom on the Test tab's timeline, and back to CPU's graph,
-# left on 36 hours and zoomed for ranges-gone.yaml. Two fingers maestro can't do: the pinch is
-# tried on a phone. Right after look.yaml, the computer's screen is open.
+# The long ranges the settings name (0.11.6), and the zoom. The app open (open.yaml), run.sh has just
+# given the test service [history] ranges in a drop-in, 12, 36 and 48 hours among the six. A double
+# tap zooms the Test tab's timeline, and Reset zoom undoes it. On CPU's page the Load graph offers
+# the ranges, shortest first after its own 10 minutes; a double tap zooms the live graph (its
+# summary for a screen reader says which part it shows) and Reset zoom undoes it; "36 h" opens with
+# the points the service has of it (run.sh put them there), a double tap zooms it, and another chip
+# undoes that. Left on 36 hours and zoomed for ranges-gone.yaml. Two fingers maestro can't do: the
+# pinch is tried on a phone.
 appId: io.github.elaizes.elamon.debug
 ---
+# The Test tab's timeline of the simulated UPS, its legend brought on screen, the bar above it.
+- tapOn: "Test"
+- scrollUntilVisible:
+    element: "Rack power"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "(On line|On battery|No data) · .*"
+    timeout: 30000
+- doubleTapOn:
+    text: "Last 24 h: .*"
+    delay: 250
+- extendedWaitUntil:
+    visible: "Reset zoom"
+    timeout: 10000
+- assertVisible: "[0-9]+ h of 24 h: .*"
+- takeScreenshot: 73-zoom-timeline
+- tapOn: "Reset zoom"
+- extendedWaitUntil:
+    notVisible: "Reset zoom"
+    timeout: 10000
+- assertVisible: "Last 24 h: .*"
+# CPU's graph.
 - tapOn: "Overview"
 - waitForAnimationToEnd
-# scrollUntilVisible gives up on a screen that changes every second; swipe instead.
-- swipe:
-    direction: DOWN
-- swipe:
-    direction: DOWN
 - tapOn: "CPU"
 - extendedWaitUntil:
     visible: "Cores"
@@ -68,7 +85,7 @@ appId: io.github.elaizes.elamon.debug
     timeout: 20000
 - assertNotVisible: "Couldn.t load.*"
 - extendedWaitUntil:
-    visible: "Last 36 h: CPU.*"
+    visible: "Last 36 h: CPU [0-9].*, peak .*"
     timeout: 10000
 - takeScreenshot: 71-range-36-h
 # Zoomed in over the long range, the time under it that of the part shown.
@@ -97,46 +114,7 @@ appId: io.github.elaizes.elamon.debug
     timeout: 10000
 - assertVisible: "Last 10 min: CPU.*"
 - assertNotVisible: "Couldn.t load.*"
-# The Test tab's timeline of the simulated UPS, its legend brought on screen, the bar above it.
-- back
-- tapOn: "Test"
-- scrollUntilVisible:
-    element: "Rack power"
-    timeout: 20000
-- scrollUntilVisible:
-    element: "(On line|On battery|No data) · .*"
-    timeout: 30000
-- doubleTapOn:
-    text: "Last 24 h: .*"
-    delay: 250
-- extendedWaitUntil:
-    visible: "Reset zoom"
-    timeout: 10000
-- assertVisible: "[0-9]+ h of 24 h: .*"
-- takeScreenshot: 73-zoom-timeline
-- tapOn: "Reset zoom"
-- extendedWaitUntil:
-    notVisible: "Reset zoom"
-    timeout: 10000
-- assertVisible: "Last 24 h: .*"
-# The tab at its top again, as it was found: a tab keeps where it was scrolled to, and
-# editor-admin.yaml later looks for the role under the computer's name here.
-- swipe:
-    direction: DOWN
-- extendedWaitUntil:
-    visible: "This phone's role: .*"
-    timeout: 10000
-# CPU's graph again, on 36 hours and zoomed, as ranges-gone.yaml finds it.
-- tapOn: "Overview"
-- waitForAnimationToEnd
-- swipe:
-    direction: DOWN
-- swipe:
-    direction: DOWN
-- tapOn: "CPU"
-- extendedWaitUntil:
-    visible: "12 h"
-    timeout: 10000
+# 36 hours again, zoomed, as ranges-gone.yaml finds it.
 - repeat:
     times: 3
     while:

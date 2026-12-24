@@ -2,7 +2,7 @@
 # the Test tab's timeline of the simulated UPS, whose settings say legend = "both", tells shares of
 # the time and durations, on its own range and a long one; the scale (Settings → Display) at its
 # largest and the app's own theme, light over the profile's dark, both kept across a restart; then
-# both put back, and the computer's screen left open for own-profile.yaml.
+# both put back.
 appId: io.github.elaizes.elamon.debug
 ---
 - launchApp:
@@ -94,7 +94,7 @@ appId: io.github.elaizes.elamon.debug
     element: "Set here, the same with every computer"
     timeout: 10000
 - takeScreenshot: 47-settings-kept
-# Put back: 100%, and the theme each profile says, which own-profile.yaml changes next.
+# Put back: 100%, and the theme each profile says.
 - tapOn: "Reset to 100%"
 - extendedWaitUntil:
     visible: "100% of the phone.s own size.*"

@@ -1,5 +1,5 @@
 # run.sh gave the phone the profile "lean" (elamond clients profile all lean) with the screen open:
-# its tabs are Overview and Test only. Then "phone" again: all five come back.
+# its tabs are Overview and Test only. Then "phone" again (profile-back.yaml): the others come back.
 appId: io.github.elaizes.elamon.debug
 ---
 - extendedWaitUntil:
