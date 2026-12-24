@@ -2871,10 +2871,14 @@ fn check_source(c: &Config, source: &str, w: &Widget, kind: &str, path: &str, pu
 
 // ---- the JSON Schema ------------------------------------------------------------------------
 
-/// A key's schema with its hint as its description.
-fn described(k: &Key) -> Value {
+/// The records `hint` is written for, beside the widgets themselves. Elsewhere a key of the same name
+/// is another thing (a rule's `when`, a source's `header`), and none is better than a wrong one.
+const HINTED: [&str; 8] = ["dashboard", "item", "column", "expand", "bar", "sort", "row_action", "android"];
+
+/// A key's schema, with its hint as its description when it is `hinted`.
+fn described(k: &Key, hinted: bool) -> Value {
 	let mut s = schema_of(&k.ty);
-	let hint = hint(k.name);
+	let hint = if hinted { hint(k.name) } else { "" };
 	if !hint.is_empty()
 		&& let Some(o) = s.as_object_mut()
 	{
@@ -2908,8 +2912,8 @@ fn schema_of(ty: &Ty) -> Value {
 	}
 }
 
-fn object_schema(keys: &[Key]) -> Value {
-	let props: Map<String, Value> = keys.iter().map(|k| (k.name.to_string(), described(k))).collect();
+fn object_schema(keys: &[Key], hinted: bool) -> Value {
+	let props: Map<String, Value> = keys.iter().map(|k| (k.name.to_string(), described(k, hinted))).collect();
 	serde_json::json!({ "type": "object", "properties": props, "additionalProperties": false })
 }
 
@@ -2919,17 +2923,16 @@ pub fn json_schema() -> Value {
 	use serde_json::json;
 	let mut defs = Map::new();
 	for name in RECORDS.iter().filter(|n| **n != "settings") {
-		defs.insert(name.to_string(), object_schema(&record(name)));
+		defs.insert(name.to_string(), object_schema(&record(name), HINTED.contains(name)));
 	}
-	// A hint goes by a key's name, and `ranges` is a widget's switch too: the list's own words here.
 	defs["history"]["properties"]["ranges"]["description"] = HISTORY_RANGES_HINT.into();
-	let mut widget = object_schema(&widget_keys(None));
+	let mut widget = object_schema(&widget_keys(None), true);
 	let per_type: Vec<Value> = WIDGET_TYPES
 		.iter()
 		.map(|t| {
 			let keys = widget_keys(Some(t));
 			let names: Vec<&str> = keys.iter().map(|k| k.name).collect();
-			let props: Map<String, Value> = keys.iter().map(|k| (k.name.to_string(), described(k))).collect();
+			let props: Map<String, Value> = keys.iter().map(|k| (k.name.to_string(), described(k, true))).collect();
 			json!({
 				"if": { "properties": { "type": { "const": t } }, "required": ["type"] },
 				"then": { "propertyNames": { "enum": names }, "properties": props }
@@ -2941,7 +2944,7 @@ pub fn json_schema() -> Value {
 	// A source is of one kind, with that kind's keys.
 	let kinds: Vec<Value> = SOURCE_KINDS.iter().map(|k| json!({ "$ref": format!("#/$defs/source_{k}") })).collect();
 	defs.insert("source".into(), json!({ "anyOf": kinds }));
-	let mut top = object_schema(&record("settings"));
+	let mut top = object_schema(&record("settings"), false);
 	top["$schema"] = "https://json-schema.org/draft/2020-12/schema".into();
 	top["title"] = format!("elamond settings (schema {SCHEMA})").into();
 	top["$defs"] = Value::Object(defs);
@@ -3812,6 +3815,14 @@ label = "{item.nmae}"
 		assert_eq!(said("/$defs/history/properties/ranges/description"), HISTORY_RANGES_HINT);
 		assert_eq!(said("/$defs/widget/properties/ranges/description"), hint("ranges"));
 		assert_eq!(schema.pointer("/$defs/history/properties/ranges/type"), Some(&Value::from("array")));
+		// The hints are the widgets' and dashboards': a key of another part of the settings that has
+		// the same name isn't described by one.
+		for (record, key) in [("source_http", "header"), ("rule", "when"), ("rule", "source"), ("link", "unit"), ("link", "scope"), ("param", "range"), ("action", "role"), ("web_service", "role"), ("target", "title"), ("profile", "use")] {
+			assert!(schema.pointer(&format!("/$defs/{record}/properties/{key}")).is_some(), "{record}.{key}");
+			assert_eq!(said(&format!("/$defs/{record}/properties/{key}/description")), "", "{record}.{key}");
+		}
+		assert_eq!(said("/properties/dashboards/description"), "");
+		assert_eq!((said("/$defs/dashboard/properties/title/description"), said("/$defs/column/properties/grow/description")), (hint("title").into(), hint("grow").into()));
 	}
 
 	/// docs/config.md names everything the settings take, so the reference can't fall behind them.
