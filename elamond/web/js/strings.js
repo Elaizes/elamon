@@ -435,7 +435,7 @@ export const S = {
 			withdrawn: 'The code was withdrawn.',
 			gone: 'The code is gone: used, withdrawn or expired.',
 			forApp: 'For the Elamon app',
-			forAppHint: "Scan it with the app's scanner (add a computer).",
+			forAppHint: "Scan it with the phone's camera and open the link: it pairs the app.",
 			forWeb: "For a phone's browser",
 			forWebHint: 'Scan it with the camera: it opens this page with the code.',
 			qrOf: 'QR code: {0}',

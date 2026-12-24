@@ -1,5 +1,5 @@
 // Pairing from the page (`admin/pairing`): a code for a role up to the asker's and a profile, shown
-// big with its expiry and two QR codes (the app's scanner, a phone's browser); asked again every
+// big with its expiry and two QR codes (for the app, for a phone's browser); asked again every
 // second or two while open and in sight, so whoever gave the code is let in or turned away here.
 import { h, append } from '../dom.js';
 import { S, fill } from '../strings.js';
