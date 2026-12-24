@@ -275,7 +275,7 @@ export function mountMachine(root, ctx, tab) {
 	/** The last line of the dashboard on screen, to draw it again at once when the settings change. @type {Data | null} */
 	let lastData = null;
 
-	const run = actionRunner({ ui: () => ui, toast: ctx.toast, unauthorized: () => toPairing(), offline: () => s.offline || navigator.onLine === false });
+	const run = actionRunner({ toast: ctx.toast, unauthorized: () => toPairing(), offline: () => s.offline || navigator.onLine === false });
 
 	/** @type {Session} */
 	const s = session && session.timer ? adopt(session) : start();

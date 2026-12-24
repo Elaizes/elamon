@@ -1,8 +1,8 @@
 // Running the computer's actions (`POST /api/v1/actions/{id}`): the values a widget leaves open
 // asked for in a form, then the question an action with `confirm` asks (the profile's
 // `confirm_actions` already in it), or the text typed in for one whose choice carries
-// `confirm_text`; then the request, and the service's refusals in words. The page has no unlock:
-// an action that unlocks a phone first is asked here as the app asks without a screen lock.
+// `confirm_text`; then the request, and the service's refusals in words. An action's
+// `unlock` is the app's alone: the page doesn't read it.
 import { api, ApiError } from './api.js';
 import { h, setText } from './dom.js';
 import { icon } from './icons.js';
@@ -348,7 +348,7 @@ export function isCommandResult(r) {
  * again where its button is drawn anew (G211). Resolves with the answer, or null when nothing ran
  * (cancelled, refused, failed) or its answer didn't come. `offline` is whether the page knows the
  * computer out of reach (its stream dropped, the browser offline).
- * @param {{ ui: () => import('./types.js').Ui | null, toast: (text: string, level?: 'normal' | 'warning' | 'critical') => void, unauthorized: () => void, offline?: () => boolean }} page
+ * @param {{ toast: (text: string, level?: 'normal' | 'warning' | 'critical') => void, unauthorized: () => void, offline?: () => boolean }} page
  */
 export function actionRunner(page) {
 	/**
@@ -369,15 +369,13 @@ export function actionRunner(page) {
 		const typed = typedChoice(action, params);
 		// What it is called without the values it sets: on the button that confirms it, before how it ended.
 		const button = nameIn(name, (w && w.label) || action.name);
-		const ui = page.ui();
-		const confirmOn = !ui || !ui.profile || ui.profile.confirm_actions !== false;
 		/** @type {string | null} */
 		let text = null;
 		if (typed) {
 			const t = await typedDialog(action, typed, button);
 			if (t == null) return null;
 			text = t;
-		} else if (action.confirm && confirmOn) {
+		} else if (action.confirm) {
 			const power = POWER[action.id];
 			const kill = params.signal === 'kill';
 			const body = power ? power.body : action.id === 'process.signal' ? (kill ? P.signalKillBody : P.signalQuitBody) : null;
