@@ -3075,6 +3075,26 @@ dashboards = ["overview", "control"]
 		remove_test_dir(&hub.dir);
 	}
 
+	#[tokio::test]
+	async fn a_header_changed_comes_with_its_history_as_the_dashboard_shown_does() {
+		let (hub, tx) = hub(true);
+		let config = |header: &str| {
+			let text = format!("control = true\n{SETTINGS}\n[dashboards.top]\ntitle = \"Top\"\n[[dashboards.top.widgets]]\n{header}\n[profiles.default]\nheader = \"top\"\n");
+			crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", text)]).unwrap()
+		};
+		hub.set_config(config("id = \"load\"\ntype = \"value\"\nvalue = \"cpu.usage\""));
+		let mut lines = Lines::open(&hub, "/api/v1/stream?dashboard=overview", "t-admin").await;
+		lines.next().await.unwrap();
+		let _ticks = ticking(&hub, tx);
+		assert!(lines.next_of("data").await.unwrap()["history"].is_object());
+		hub.set_config(config("id = \"load\"\ntype = \"graph\"\nvalues = [\"cpu.usage\"]"));
+		lines.next_of("ui").await.unwrap();
+		let after = lines.next_of("data").await.unwrap();
+		assert_eq!(after["dashboard"], "overview");
+		assert!(after["history"]["top/load"].is_object(), "{after}");
+		remove_test_dir(&hub.dir);
+	}
+
 	/// A phone's attempt at pairing from 192.0.2.7, answered on a task of its own: it may wait.
 	fn pair_from(hub: &Arc<Hub>, code: &str, device: &str) -> tokio::task::JoinHandle<(StatusCode, serde_json::Value)> {
 		pair_again(hub, code, device, None)

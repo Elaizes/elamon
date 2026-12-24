@@ -359,13 +359,15 @@ impl Run {
 	}
 
 	/// Takes a new `ui`: the dashboard on screen stays, or becomes the first tab when it is gone.
-	/// One that isn't as it was comes with its history again: a graph may be new, or reach further back.
+	/// One that isn't as it was, or whose header isn't, comes with its history again: a graph may be
+	/// new, or reach further back.
 	fn set_ui(&mut self, ui: Arc<Ui>) {
 		self.shared.lock().unwrap_or_else(|p| p.into_inner()).ui = ui.clone();
 		let had = std::mem::replace(&mut self.ui, ui);
 		let on = self.dashboard.as_deref();
 		let now = on.and_then(|d| self.ui.dashboard(d));
-		let same = now.is_some() && now == on.and_then(|d| had.dashboard(d));
+		let header = |ui: &Ui| ui.header.as_deref().and_then(|h| ui.dashboard(h)).cloned();
+		let same = now.is_some() && now == on.and_then(|d| had.dashboard(d)) && header(&self.ui) == header(&had);
 		if now.is_none() {
 			self.dashboard = dashboard_in(&self.ui, None).map(|d| d.id.clone());
 		}
