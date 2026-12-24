@@ -80,7 +80,7 @@ import io.github.elaizes.elamon.Prefs
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.Settings
 import io.github.elaizes.elamon.allWidgets
-import io.github.elaizes.elamon.forgetKept
+import io.github.elaizes.elamon.forgetMachine
 import io.github.elaizes.elamon.pairingScope
 import io.github.elaizes.elamon.readingsLive
 import io.github.elaizes.elamon.data.Machine
@@ -400,8 +400,7 @@ fun MachineScreen(
 					val store = MachineStore.get(ctx)
 					val token = withContext(Dispatchers.Default) { store.token(machine) }
 					val told = token != null && unpair(machine, token)
-					store.remove(machine.id)
-					forgetKept(ctx, machine.id)
+					forgetMachine(ctx, machine.id)
 					onForgotten(machine.name.takeUnless { told })
 				}
 			},

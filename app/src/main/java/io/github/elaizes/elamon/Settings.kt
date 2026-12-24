@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import io.github.elaizes.elamon.data.MachineStore
 import io.github.elaizes.elamon.data.Profile
 import io.github.elaizes.elamon.data.UiCache
+import io.github.elaizes.elamon.tiles.chosenAfter
 import io.github.elaizes.elamon.widget.WidgetStore
 import io.github.elaizes.elamon.widget.machinesChanged
 
@@ -243,10 +245,10 @@ class Settings private constructor(context: Context) {
 	/** Widgets taken off the home screen: what they were set to goes with them. */
 	fun forgetWidgets(appWidgetIds: IntArray) = state.edit { for (id in appWidgetIds) remove("$WIDGET$id") }
 
-	/** The computer the Quick Settings tiles act on, as chosen in the settings; null for none ever chosen. One forgotten since stays here, for the tiles to act on no other in its place. */
+	/** The computer the Quick Settings tiles act on, as chosen in the settings or left by a computer forgotten ([chosenAfter]); null for none. One forgotten since stays here, for the tiles to act on no other in its place. */
 	fun tilesMachine(): String? = state.getString(TILES, null)
 
-	fun setTilesMachine(machine: String) {
+	fun setTilesMachine(machine: String?) {
 		state.edit { putString(TILES, machine) }
 		_tiles.value = machine
 	}
@@ -275,6 +277,18 @@ class Settings private constructor(context: Context) {
 		fun get(context: Context): Settings =
 			instance ?: synchronized(this) { instance ?: Settings(context.applicationContext).also { instance = it } }
 	}
+}
+
+/**
+ * Forgets the computer [id]: its pairing and all the phone kept of it. What the tiles act on after
+ * it is settled first, so none of them acts on another computer in between.
+ */
+fun forgetMachine(context: Context, id: String) {
+	val store = MachineStore.get(context)
+	val settings = Settings.get(context)
+	settings.setTilesMachine(chosenAfter(id, settings.tilesMachine(), store.machines.value))
+	store.remove(id)
+	forgetKept(context, id)
 }
 
 /**

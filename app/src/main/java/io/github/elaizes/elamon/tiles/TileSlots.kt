@@ -67,12 +67,28 @@ fun tilesMachine(context: Context): Machine? = actsOn(Settings.get(context).tile
 
 /**
  * The computer the tiles act on among the [paired]: the one [chosen] for them, the only one there
- * is, or, none ever chosen, the first. The chosen one forgotten and several left, none until
- * another is chosen: a tile that shut one computer down never does it to another by itself (the
- * widget, which only shows, takes the first: [io.github.elaizes.elamon.widget.shownMachine]).
+ * is, or, none ever chosen, the first. The one they acted on forgotten and several left
+ * ([chosenAfter]), none until another is chosen: a tile that shut one computer down never does it
+ * to another by itself (the widget, which only shows, takes the first:
+ * [io.github.elaizes.elamon.widget.shownMachine]).
  */
 fun actsOn(chosen: String?, paired: List<Machine>): Machine? =
 	paired.find { it.id == chosen } ?: paired.firstOrNull()?.takeIf { chosen == null || paired.size == 1 }
+
+/**
+ * The computer kept as [chosen] for the tiles as [forgotten], one of the [paired], is forgotten:
+ * the one left alone, from then on the tiles' own; with several left, the forgotten one if the
+ * tiles acted on it, chosen or only the first ([actsOn] then gives none), else [chosen] as it was.
+ * None left, none chosen, as before the first was paired.
+ */
+fun chosenAfter(forgotten: String, chosen: String?, paired: List<Machine>): String? {
+	val left = paired.filter { it.id != forgotten }
+	return when {
+		left.size < 2 -> left.firstOrNull()?.id
+		actsOn(chosen, paired)?.id == forgotten -> forgotten
+		else -> chosen
+	}
+}
 
 /** What a tile shows of what it ran last, for a while. */
 data class TileNote(val text: Message, val at: Long)

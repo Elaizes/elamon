@@ -67,6 +67,33 @@ class TileSlotsTest {
 	}
 
 	@Test
+	fun forgettingTheTilesComputerNeverHandsThemToAnother() {
+		val (a, b, c) = listOf("a", "b", "c").map { Machine(it.repeat(32), it, listOf("192.0.2.1"), 47823, "f") }
+		val all = listOf(a, b, c)
+		// What the tiles act on once [gone] are forgotten one by one, and then [added] paired.
+		fun after(chosen: String?, vararg gone: Machine, added: List<Machine> = emptyList()): Machine? {
+			var kept = chosen
+			var paired = all
+			for (m in gone) {
+				kept = chosenAfter(m.id, kept, paired)
+				paired = paired - m
+			}
+			return actsOn(kept, paired + added)
+		}
+		// The one they acted on, chosen or only the first: none of the several left.
+		assertNull(after(b.id, b))
+		assertNull(after(null, a))
+		// Another one: as it was.
+		assertEquals(b, after(b.id, a))
+		assertEquals(a, after(null, b))
+		// One left: the tiles are its, and stay so as another is paired.
+		assertEquals(c, after(null, a, b))
+		assertEquals(c, after(b.id, b, a, added = listOf(a)))
+		// None left: as before the first was paired.
+		assertEquals(b, after(null, a, b, c, added = listOf(b, a)))
+	}
+
+	@Test
 	fun aComputerOutOfReachIsWaitedForOnce() = runTest {
 		var clock = 0L
 		var asks = 0
