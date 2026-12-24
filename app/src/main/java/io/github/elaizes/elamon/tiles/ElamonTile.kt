@@ -31,7 +31,6 @@ import io.github.elaizes.elamon.readDashboard
 import io.github.elaizes.elamon.ui.iconRes
 import io.github.elaizes.elamon.ui.tapOf
 import io.github.elaizes.elamon.ui.text
-import io.github.elaizes.elamon.ui.toggledOn
 import io.github.elaizes.elamon.uiOf
 
 /**
@@ -130,7 +129,7 @@ abstract class ElamonTile : TileService() {
 			open(TileActionActivity.intent(this, machine.id, slot.widget.id, on))
 			return
 		}
-		runForTile(this, machine, slot.widget.id, slot.action, tap.params, null, turnsTo = if (slot.toggle) !on else null)
+		runForTile(this, machine, slot.widget.id, slot.action, tap.params, null, turnsTo = !on)
 	}
 
 	/** What asks before the action, over whatever is on screen, the panel closed. */
@@ -257,7 +256,7 @@ object TileReading {
 				val state = states[s.widget.id] ?: continue
 				// Not what a reading from before an action of its own says.
 				if (!TileMemory.readable(key, now)) continue
-				if (s.toggle) TileMemory.on[key] = toggledOn(s.widget, state)
+				if (s.toggle) TileMemory.read(key, s.widget, state)
 				if (state.enabled == false) TileMemory.disabled += key else TileMemory.disabled -= key
 			}
 		}

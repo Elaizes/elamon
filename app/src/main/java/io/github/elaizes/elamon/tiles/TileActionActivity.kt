@@ -100,7 +100,7 @@ class TileActionActivity : FragmentActivity() {
 	 */
 	private fun launcher(guard: Guard, machine: Machine, ui: UiDoc, slot: TileSlot, on: Boolean) = ActionLauncher(
 		guard,
-		run = { action, params, _, typed -> runForTile(applicationContext, machine, slot.widget.id, action, params, typed, turnsTo = if (slot.toggle) !on else null) },
+		run = { action, params, _, typed -> runForTile(applicationContext, machine, slot.widget.id, action, params, typed, turnsTo = !on) },
 		ui = ui,
 		computer = machine.name,
 		res = resources,

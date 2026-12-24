@@ -16,6 +16,7 @@ import io.github.elaizes.elamon.data.Machine
 import io.github.elaizes.elamon.data.ProtocolJson
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.Widget
+import io.github.elaizes.elamon.data.WidgetState
 import io.github.elaizes.elamon.ui.tapOf
 
 /** The Quick Settings tiles: what each of the four runs, from the profile's `tiles` dashboard (fixtures/0.10). */
@@ -141,6 +142,30 @@ class TileSlotsTest {
 		assertFalse(TileMemory.readable(key, 150))
 		assertTrue(TileMemory.readable(key, 250))
 		TileMemory.notes.remove(key)
+	}
+
+	@Test
+	fun aToggleWithoutAValueIsTurnedOnByEveryTap() {
+		val panel = tileSlots(ui)[3]
+		val key = tileKey("a".repeat(32), panel.widget.id)
+		// What a tap sends, run and done.
+		fun tap(): String {
+			val on = TileMemory.on[key] == true
+			return tapOf(panel.widget, panel.action, on).params.getValue(panel.widget.param!!).toString().also { TileMemory.turned(key, !on) }
+		}
+		val (turnOn, turnOff) = listOf(false, true).map { tapOf(panel.widget, panel.action, it).params.getValue(panel.widget.param!!).toString() }
+		try {
+			TileMemory.read(key, panel.widget, WidgetState())
+			assertEquals(listOf(turnOn, turnOn, turnOn), List(3) { tap() })
+			// One with a value goes from one to the other, read again meanwhile or not.
+			TileMemory.read(key, panel.widget, WidgetState(v = panel.widget.on ?: JsonPrimitive(true)))
+			assertEquals(listOf(turnOff, turnOn, turnOff), List(3) { tap() })
+			// Its value taken out of the settings since.
+			TileMemory.read(key, panel.widget, WidgetState())
+			assertEquals(listOf(turnOn, turnOn), List(2) { tap() })
+		} finally {
+			TileMemory.on.remove(key)
+		}
 	}
 
 	@Test

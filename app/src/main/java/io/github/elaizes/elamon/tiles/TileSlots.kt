@@ -21,8 +21,10 @@ import io.github.elaizes.elamon.data.Params
 import io.github.elaizes.elamon.data.UiCache
 import io.github.elaizes.elamon.data.UiDoc
 import io.github.elaizes.elamon.data.Widget
+import io.github.elaizes.elamon.data.WidgetState
 import io.github.elaizes.elamon.messageFor
 import io.github.elaizes.elamon.runAction
+import io.github.elaizes.elamon.ui.toggledOn
 
 /** How many Quick Settings tiles the app offers: as many as the manifest declares. */
 const val TILES = 4
@@ -103,8 +105,18 @@ data class TileNote(val text: Message, val at: Long)
  * run of its action ended. For as long as the app runs; read again when a tile starts listening.
  */
 object TileMemory {
-	/** A toggle's state. */
+	/** A toggle's state; none of one the computer gives no value of, which every tap turns on. */
 	val on = ConcurrentHashMap<String, Boolean>()
+
+	/** Takes the state [s], as just read, of the toggle [w]. */
+	fun read(key: String, w: Widget, s: WidgetState) {
+		if (s.v == null) on.remove(key) else on[key] = toggledOn(w, s)
+	}
+
+	/** An action of the tile's was done: a toggle whose state is known is turned [to] on or off. */
+	fun turned(key: String, to: Boolean) {
+		on.computeIfPresent(key) { _, _ -> to }
+	}
 
 	/** Widgets the computer says are disabled now (a monitor's picture, the monitor being off). */
 	val disabled: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -152,7 +164,7 @@ fun refreshTiles(context: Context) {
  * outside any screen, so it goes on after the panel closes. How it ended is the tile's to show; a
  * toggle's, done, [turnsTo] on or off. Refused as the `ui` changed, the next reading reads it anew.
  */
-fun runForTile(context: Context, machine: Machine, widget: String, action: Action, params: JsonObject, typed: String?, turnsTo: Boolean? = null) {
+fun runForTile(context: Context, machine: Machine, widget: String, action: Action, params: JsonObject, typed: String?, turnsTo: Boolean) {
 	val ctx = context.applicationContext
 	val key = tileKey(machine.id, widget)
 	if (!TileMemory.running.add(key)) return
@@ -160,7 +172,7 @@ fun runForTile(context: Context, machine: Machine, widget: String, action: Actio
 	Outside.scope.launch {
 		val note = try {
 			val r = runAction(machine, MachineStore.get(ctx), UiCache.get(ctx), action, params, typed)
-			turnsTo?.let { TileMemory.on[key] = it }
+			TileMemory.turned(key, turnsTo)
 			TileNote(afterRun(action, params, r) ?: Message.Res(io.github.elaizes.elamon.R.string.control_done), System.currentTimeMillis())
 		} catch (e: CancellationException) {
 			throw e
