@@ -48,13 +48,24 @@ function acts(w) {
 	return !!w.action || rows || w.type === 'media' || (Array.isArray(w.widgets) && w.widgets.some(acts));
 }
 
+/**
+ * What is said of control being off for `reason`: the text, what to run or set, and where. A reason
+ * a later service has is only named: how to turn control on then isn't known here.
+ * @param {string | null | undefined} reason @returns {[string, string | null, string | null]}
+ */
+export function controlOffWords(reason) {
+	if (reason === 'held_off') return [P.controlHeldOff, P.controlHeldOffRun, null];
+	if (reason === 'settings_unreadable') return [P.controlUnreadable, P.controlUnreadableRun, null];
+	if (!reason || reason === 'settings') return [P.controlOffBody, P.controlOffSetting, P.controlOffWhere];
+	return [P.controlOffOther(reason), null, null];
+}
+
 /** Control is off on the computer: why, and how to turn it on there. @param {string | null | undefined} reason */
 function controlOff(reason) {
-	const [text, code, where] =
-		reason === 'held_off' ? [P.controlHeldOff, P.controlHeldOffRun, null] : reason === 'settings_unreadable' ? [P.controlUnreadable, P.controlUnreadableRun, null] : [P.controlOffBody, P.controlOffSetting, P.controlOffWhere];
+	const [text, code, where] = controlOffWords(reason);
 	return h('section', { class: 'card w control-off', role: 'note' },
 		h('div', { class: 'w-head' }, icon('lock', 'w-icon'), h('h3', { class: 'w-title' }, P.controlOff)),
-		h('p', null, text), h('pre', { class: 'mono code' }, code), where ? h('p', { class: 'muted' }, where) : null);
+		h('p', null, text), code ? h('pre', { class: 'mono code' }, code) : null, where ? h('p', { class: 'muted' }, where) : null);
 }
 
 /**

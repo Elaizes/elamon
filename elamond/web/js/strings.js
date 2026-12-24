@@ -163,6 +163,8 @@ export const S = {
 		controlOffBody: 'This computer only lets clients watch. To also act on it from here, turn control on in the service’s settings:',
 		controlOffWhere: 'in ~/.config/elamon/elamond.toml, or services.elamond.settings.control = true on NixOS.',
 		controlOffSetting: 'control = true',
+		/** @param {string} reason */
+		controlOffOther: (reason) => `The service on the computer keeps it off (${reason}).`,
 		controlHeldOff: 'Someone at the computer held control off for every client. To let them act again, run there:',
 		controlHeldOffRun: 'elamond control on',
 		controlUnreadable: 'The service’s settings files stopped parsing, so it keeps control off until they read again. To see what is wrong, run on the computer:',

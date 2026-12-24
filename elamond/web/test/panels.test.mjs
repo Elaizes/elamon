@@ -174,3 +174,11 @@ test('a role in words, one of a newer service by its id', async () => {
 	// Every role the service lists has words.
 	for (const r of fx('0.11/admin-clients.json').roles) assert.notEqual(roleChoice(r), roleName(r), r);
 });
+
+test('control off for a reason of a later service is named, with no advice that may be wrong', async () => {
+	const { controlOffWords } = await import('../js/panels.js');
+	assert.deepEqual(controlOffWords('later'), ['The service on the computer keeps it off (later).', null, null]);
+	for (const known of ['settings', null, undefined]) assert.equal(controlOffWords(known)[1], S.panels.controlOffSetting);
+	assert.equal(controlOffWords('held_off')[1], S.panels.controlHeldOffRun);
+	assert.equal(controlOffWords('settings_unreadable')[1], S.panels.controlUnreadableRun);
+});

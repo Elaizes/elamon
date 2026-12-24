@@ -1,6 +1,7 @@
 package io.github.elaizes.elamon.ui
 
 import java.io.File
+import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.data.Action
 import io.github.elaizes.elamon.data.ActionResult
 import io.github.elaizes.elamon.data.Params
@@ -121,5 +122,13 @@ class ActionWidgetsTest {
 		assertEquals("Power saver", togglePhrase("Power saver", profile, JsonPrimitive("power-saver")))
 		assertEquals("Power saver: Balanced", togglePhrase("Power saver", profile, JsonPrimitive("balanced")))
 		assertEquals("Mute", togglePhrase("Mute", null, JsonPrimitive(true)))
+	}
+
+	@Test
+	fun controlOffForAReasonOfALaterServiceIsOnlyNamed() {
+		assertEquals(R.string.control_off_other to null, controlOffWords("later"))
+		for (known in listOf(null, "settings")) assertEquals(R.string.control_off_body to "control = true", controlOffWords(known))
+		assertEquals("elamond control on", controlOffWords("held_off").second)
+		assertEquals("elamond check", controlOffWords("settings_unreadable").second)
 	}
 }

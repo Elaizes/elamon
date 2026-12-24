@@ -629,17 +629,25 @@ private fun RangeField(p: Param, name: String, value: Double?, onChange: (Double
 	}
 }
 
+/**
+ * What is said of control being off for [reason], and what to run or set on the computer. A reason a
+ * later service has is only named (the text takes it): how to turn control on then isn't known here.
+ */
+internal fun controlOffWords(reason: String?): Pair<Int, String?> = when (reason) {
+	"held_off" -> R.string.control_held_off_body to "elamond control on"
+	"settings_unreadable" -> R.string.control_unreadable_body to "elamond check"
+	null, "settings" -> R.string.control_off_body to "control = true"
+	else -> R.string.control_off_other to null
+}
+
 /** Control is off on the computer: why, and how to turn it on there. Action widgets stay, disabled. */
 @Composable
 fun ControlOff(reason: String?) {
-	val (body, code) = when (reason) {
-		"held_off" -> R.string.control_held_off_body to "elamond control on"
-		"settings_unreadable" -> R.string.control_unreadable_body to "elamond check"
-		else -> R.string.control_off_body to "control = true"
-	}
-	Banner(ElIcons.Lock, MaterialTheme.colorScheme.secondary, stringResource(body), title = stringResource(R.string.control_off)) {
-		CodeBlock(code)
-		if (reason != "held_off" && reason != "settings_unreadable") {
+	val (body, code) = controlOffWords(reason)
+	val text = if (code == null) stringResource(body, reason.orEmpty()) else stringResource(body)
+	Banner(ElIcons.Lock, MaterialTheme.colorScheme.secondary, text, title = stringResource(R.string.control_off)) {
+		if (code != null) CodeBlock(code)
+		if (body == R.string.control_off_body) {
 			Text(stringResource(R.string.control_off_where), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 		}
 	}
