@@ -1968,6 +1968,44 @@ def test_drawn(T):
 	noted('.adm-pv-stage')
 
 
+FRESH = 'elamond.d/fresh-test.toml'
+
+
+def test_fresh(T):
+	"""A new `ui` that changes nothing on screen (another dashboard, a tab for it) leaves it as it is:
+	the focus and what is typed in a table's and a log's search, the row opened; the new tab is there,
+	and gone again with its dashboard."""
+	page = T.page(allow=[(404, r'^/api/v1/admin/file$')])
+	other = page.context.new_page()
+	other.goto(BASE + '/#/admin')
+	expect(other.get_by_role('heading', name='Overview')).to_be_visible()
+	tab = page.get_by_role('tab', name='Fresh', exact=True)
+	text = f'[dashboards.fresh]\ntitle = "Fresh"\n\n[[dashboards.fresh.widgets]]\nid = "up"\ntype = "value"\nvalue = "system.uptime"\n\n[profiles.{T.profile}]\ndashboards = ["overview", "processes", "sensors", "control", "fresh"]\n'
+	try:
+		for where, typed in [('processes', 'elamond'), ('events', 'nothing like it')]:
+			page.goto(BASE + f'/#/tab/{where}')
+			field = page.get_by_role('main').get_by_role('searchbox')
+			expect(field).to_be_visible()
+			if where == 'processes':
+				row = page.locator('li.t-row', has_text='elamond').first
+				row.locator('button.t-main, button.t-details').first.click()
+				expect(page.locator('.t-sheet')).to_have_count(1)
+			field.click()
+			field.press_sequentially(typed)
+			field.press('ArrowLeft')
+			kept = field.element_handle()
+			for there in (True, False):
+				with page.expect_response(lambda r: urlsplit(r.url).path == '/api/v1/ui'):
+					save_file(other, FRESH, text) if there else delete_file(other, FRESH)
+				expect(tab).to_have_count(1 if there else 0)
+				check(kept.evaluate('(e) => e.isConnected && document.activeElement === e'), f'{where}: a new ui drew the search anew, or took its focus')
+				check(kept.evaluate('(e) => [e.value, e.selectionStart]') == [typed, len(typed) - 1], f'{where}: a new ui changed what was typed')
+				if where == 'processes':
+					expect(page.locator('.t-sheet')).to_have_count(1)
+	finally:
+		delete_file(other, FRESH)
+
+
 def test_back(T):
 	"""The computer's page left for the admin panel and come back to at once: the lines its log missed
 	meanwhile are there, and the level picked for it still is."""
@@ -2092,7 +2130,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_back, test_drafts, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drawn, test_fresh, test_back, test_drafts, test_forget]
 
 
 def main():

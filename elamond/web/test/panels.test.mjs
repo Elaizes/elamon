@@ -111,6 +111,33 @@ test('how a command ended, in words: as it ends, the pill under its button', () 
 	assert.ok(!isCommandResult({ ok: true }) && !isCommandResult({ ok: true, output: 'done' }));
 });
 
+test('a new ui draws the dashboard on screen anew only where what it is drawn from changed', async () => {
+	const { drawnFrom } = await import('../js/panels.js');
+	const now = fx('ui-default.json');
+	const other = (change) => {
+		const u = structuredClone(now);
+		change(u, (id) => u.dashboards.find((d) => d.id === id));
+		return drawnFrom(u, 'overview') === drawnFrom(now, 'overview');
+	};
+	assert.ok(other(() => {}));
+	// Another dashboard it doesn't open, the tabs, the version, the addresses: the same.
+	assert.ok(other((u) => {
+		u.version = 'later';
+		u.service.endpoints = [];
+		u.dashboards.push({ id: 'mine', title: 'Mine', widgets: [] });
+		u.tabs.push('mine');
+	}));
+	// Itself, the header, an action, control, the interval, the title of a dashboard it opens, the role.
+	const opens = now.dashboards.find((d) => d.id === 'overview').widgets.find((w) => w.open).open;
+	assert.ok(!other((u, d) => (d('overview').widgets[0].label = 'Else')));
+	assert.ok(!other((u, d) => d(u.header).widgets.pop()));
+	assert.ok(!other((u) => u.actions.pop()));
+	assert.ok(!other((u) => (u.control.enabled = !u.control.enabled)));
+	assert.ok(!other((u) => (u.profile.interval_ms += 500)));
+	assert.ok(!other((u, d) => (d(opens).title = 'Else')));
+	assert.ok(!other((u) => (u.role = 'later')));
+});
+
 test("every type the fixtures' ui documents use is drawn", async () => {
 	const { TYPES } = await import('../js/widgets/index.js');
 	const used = new Set();

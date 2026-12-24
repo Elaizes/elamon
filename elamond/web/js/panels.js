@@ -130,6 +130,27 @@ export function dashboardView(ui, dashboard, hooks = {}) {
 	};
 }
 
+/** The dashboards `widgets` may open: their own `open`, their rows' (a prefix of the ids). @param {Widget[]} widgets @returns {string[]} */
+function opened(widgets) {
+	return allWidgets(widgets).flatMap((w) => [w.open, ...(Array.isArray(w.row_actions) ? w.row_actions.map((/** @type {any} */ ra) => ra && ra.open) : [])]).filter(Boolean);
+}
+
+/**
+ * What of `ui` the dashboard `id` is drawn from, as text to compare: it, the header's, the actions,
+ * control, the times, whether each dashboard it opens is there and its title, and what the frame
+ * around it says of this browser. The same in a new `ui`, and nothing on screen is drawn anew (the
+ * tabs aside): the focus, a search half typed, a row opened stay.
+ * @param {Ui} ui @param {string | null} id
+ */
+export function drawnFrom(ui, id) {
+	const all = ui.dashboards || [];
+	const dash = all.find((d) => d.id === id);
+	const opens = opened((dash && dash.widgets) || []);
+	const targets = all.filter((d) => opens.some((o) => d.id === o || d.id.startsWith(`${o}.`))).map((d) => [d.id, d.title]);
+	return JSON.stringify([dash, all.find((d) => d.id === ui.header), ui.actions, ui.control, intervalOf(ui), historyMsOf(ui), targets,
+		tabsOf(ui).includes(id || ''), ui.role, ['admin', 'editor'].map((f) => ui.service.features.includes(f))]);
+}
+
 /** The header dashboard's widgets as chips under the computer's name, each its text in its level's colour. @param {Ui} ui */
 function headerChips(ui) {
 	const dash = ui.header ? (ui.dashboards || []).find((d) => d.id === ui.header) : null;
@@ -405,8 +426,17 @@ export function mountMachine(root, ctx, tab) {
 		}
 		if (gone) return;
 		if (!u) return toPairing();
+		const same = known(current) && drawnFrom(ui, current) === drawnFrom(u, current);
 		ui = u;
 		pruneAsked();
+		if (same) {
+			// The tab it was opened from may have gone.
+			if (parent && !known(parent)) parent = tabsNow()[0] || null;
+			frame?.retab();
+			nameView();
+			follow();
+			return;
+		}
 		// Drawn anew, the page is empty for a moment, and the browser scrolls it to its top: the same
 		// dashboard is left where it was scrolled to (G199), one that went for the first tab isn't.
 		const y = window.scrollY;
@@ -452,6 +482,15 @@ export function mountMachine(root, ctx, tab) {
 		frame.body.append(pageHead, main);
 	}
 
+	/** The dashboard on screen named: in the window's title, in the frame's bar, and marked among its tabs. */
+	function nameView() {
+		const d = (ui.dashboards || []).find((x) => x.id === current);
+		const name = (ctx.hello && ctx.hello.name) || S.core.title;
+		document.title = d && d.title ? `${d.title} · ${name}` : name;
+		frame?.select(parent || current, current);
+		frame?.title(((parent && (ui.dashboards || []).find((x) => x.id === parent)) || d || { title: current }).title || current || '');
+	}
+
 	function drawView() {
 		view?.destroy();
 		view = null;
@@ -460,11 +499,8 @@ export function mountMachine(root, ctx, tab) {
 			main.replaceChildren(h('p', { class: 'note' }, P.noTabs));
 			return;
 		}
+		nameView();
 		const d = (ui.dashboards || []).find((x) => x.id === current);
-		const name = (ctx.hello && ctx.hello.name) || S.core.title;
-		document.title = d && d.title ? `${d.title} · ${name}` : name;
-		frame?.select(parent || current, current);
-		frame?.title(((parent && (ui.dashboards || []).find((x) => x.id === parent)) || d || { title: current }).title || current);
 		if (parent || !tabsNow().includes(current)) {
 			const back = h('button', { type: 'button', class: 'quiet back' }, icon('back', 'w-icon'), ` ${S.core.back}`);
 			back.addEventListener('click', () => {

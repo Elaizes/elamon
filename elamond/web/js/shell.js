@@ -40,8 +40,9 @@ const ADMIN_SECTIONS = [
  * @typedef {{ at: 'tab' | 'admin' | 'edit', section?: string, pick?: (id: string) => void, forgotten?: () => void }} Where
  *
  * What a page gets of the frame: its title's place, the chips' and the state's places in the bar,
- * where its content goes, and the dashboard on screen to mark.
- * @typedef {{ title: (text: string) => void, chips: HTMLElement, status: HTMLElement, body: HTMLElement,
+ * where its content goes, the dashboard on screen to mark, and the dashboards listed again for a new
+ * `ui` (none marked until `select`), the page's content left alone.
+ * @typedef {{ title: (text: string) => void, chips: HTMLElement, status: HTMLElement, body: HTMLElement, retab: () => void,
  *   select: (id: string | null, edit?: string | null) => void, destroy: () => void }} Frame
  */
 
@@ -69,7 +70,7 @@ export function roomOf(px) {
  */
 export function mountFrame(root, ctx, where) {
 	const ui = /** @type {import('./types.js').Ui} */ (ctx.ui());
-	const tabs = tabsOf(ui);
+	let tabs = tabsOf(ui);
 	const name = (ctx.hello && ctx.hello.name) || (ui.service && ui.service.name) || S.core.title;
 	const wideQuery = matchMedia(`(min-width: ${SIDE_PX}px)`);
 	/** The dashboard marked: the one on screen, or none (the admin panel, the editor). */
@@ -83,13 +84,14 @@ export function mountFrame(root, ctx, where) {
 	const sideName = h('span', { class: 'side-name' }, name);
 
 	/** @type {HTMLAnchorElement[]} */
-	const links = [];
+	let links = [];
 	const tablist = h('div', { class: 'tabs', role: 'tablist', 'aria-label': P.tabs });
-	tabs.forEach((id, i) => {
-		const d = (ui.dashboards || []).find((x) => x.id === id);
-		const title = (d && d.title) || id;
+	/** The tab of a dashboard, the `i`th. @param {import('./types.js').Dashboard} d @param {number} i */
+	const tabLink = (d, i) => {
+		const { id } = d;
+		const title = d.title || id;
 		const a = /** @type {HTMLAnchorElement} */ (h('a', { href: `#/tab/${encodeURIComponent(id)}`, role: 'tab', class: 'tab', 'aria-selected': 'false', 'aria-controls': 'page-body', tabindex: '-1', title, 'data-tab': id },
-			icon(d && d.icon, 'w-icon'), h('span', { class: 'nav-label', 'data-label': title }, title)));
+			icon(d.icon, 'w-icon'), h('span', { class: 'nav-label', 'data-label': title }, title)));
 		a.addEventListener('click', (e) => {
 			if (!where.pick || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
@@ -106,9 +108,23 @@ export function mountFrame(root, ctx, where) {
 			links[to].focus();
 			if (where.pick) links[to].click();
 		});
-		links.push(a);
-		tablist.append(a);
-	});
+		return a;
+	};
+	let listed = '';
+	/** The tabs of the `ui` there is now, where they aren't those listed; the one with the focus keeps it. */
+	const listTabs = () => {
+		const now = /** @type {import('./types.js').Ui} */ (ctx.ui());
+		const dashboards = tabsOf(now).map((id) => /** @type {import('./types.js').Dashboard} */ (now.dashboards.find((x) => x.id === id)));
+		const key = JSON.stringify(dashboards.map((d) => [d.id, d.title, d.icon]));
+		if (key === listed) return;
+		listed = key;
+		const focused = links.find((a) => a === document.activeElement)?.dataset.tab;
+		tabs = dashboards.map((d) => d.id);
+		links = dashboards.map(tabLink);
+		tablist.replaceChildren(...links);
+		if (focused) links.find((a) => a.dataset.tab === focused)?.focus({ preventScroll: true });
+	};
+	listTabs();
 
 	const admin = ctx.has('admin');
 	const adminNav = admin
@@ -151,6 +167,11 @@ export function mountFrame(root, ctx, where) {
 	const showTitle = () => {
 		title.textContent = wide ? placeTitle || name : where.at !== 'tab' && placeTitle ? fill(S.core.placeOf, placeTitle, name) : name;
 	};
+	/** The rows under a narrow window's bar: the tabs, a way back from the admin panel and the editor; on the dashboards, when there is a choice. */
+	const placeRows = () => {
+		const tabRow = tabs.length > 1 || (tabs.length && where.at !== 'tab') ? tablist : null;
+		rows.replaceChildren(...[tabRow, where.at === 'admin' ? adminNav : null].filter((x) => x !== null));
+	};
 	const place = () => {
 		wide = wideQuery.matches;
 		if (wide) {
@@ -164,9 +185,7 @@ export function mountFrame(root, ctx, where) {
 			sideScroll.replaceChildren();
 			sideFoot.replaceChildren();
 			tools.replaceChildren(...[role, theme.el, layout.el, where.at === 'tab' ? editLink : null, adminLink, more].filter((x) => x !== null));
-			// The tabs: a way back from the admin panel and the editor; on the dashboards, when there is a choice.
-			const tabRow = tabs.length > 1 || (tabs.length && where.at !== 'tab') ? tablist : null;
-			rows.replaceChildren(...[tabRow, where.at === 'admin' ? adminNav : null].filter((x) => x !== null));
+			placeRows();
 			if (where.at === 'admin') adminNav?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 		}
 		tablist.setAttribute('aria-orientation', wide ? 'vertical' : 'horizontal');
@@ -256,6 +275,10 @@ export function mountFrame(root, ctx, where) {
 		status,
 		body,
 		select,
+		retab() {
+			listTabs();
+			if (!wide) placeRows();
+		},
 		destroy() {
 			kept.scroll = sideScroll.scrollTop;
 			const at = document.activeElement;
