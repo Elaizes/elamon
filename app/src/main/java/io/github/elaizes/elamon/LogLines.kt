@@ -145,12 +145,17 @@ private val LOG_CHIPS = listOf("debug", "info", "notice", "warning", "error")
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 /**
- * A line's time of day on the phone's clock, [t] in Unix ms: 24 hours with seconds whatever the
- * phone's 12- or 24-hour setting, as journalctl writes it, so lines line up and copy as they are
- * read there (A154: so meant).
+ * A line's time on the phone's clock, [t] in Unix ms: 24 hours with seconds whatever the phone's
+ * 12- or 24-hour setting, as journalctl writes it, so lines line up and copy as they are read
+ * there (A154: so meant); before it, on any day but the one [now] is, the [day] and the short month
+ * as a chart's axis has them ("17 Dec 14:02:01").
  */
-fun logClock(t: Long, zone: ZoneId = ZoneId.systemDefault()): String = CLOCK.format(Instant.ofEpochMilli(t).atZone(zone))
+fun logTime(t: Long, now: Long, day: DateTimeFormatter, zone: ZoneId = ZoneId.systemDefault()): String {
+	val at = Instant.ofEpochMilli(t).atZone(zone)
+	val clock = CLOCK.format(at)
+	return if (at.toLocalDate() == Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) clock else day.format(at) + " " + clock
+}
 
-/** A line as it is copied: "14:02:01 warning sshd: Connection closed", its unit where it has no program's name. */
-fun logCopy(line: LogLine, zone: ZoneId = ZoneId.systemDefault()): String =
-	listOfNotNull(logClock(line.t, zone), line.level, line.id ?: line.unit).joinToString(" ") + ": " + line.text
+/** A line as it is copied, its [time] as it is shown: "14:02:01 warning sshd: Connection closed", its unit where it has no program's name. */
+fun logCopy(line: LogLine, time: String): String =
+	listOfNotNull(time, line.level, line.id ?: line.unit).joinToString(" ") + ": " + line.text

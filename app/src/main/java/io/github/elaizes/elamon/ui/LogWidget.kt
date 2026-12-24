@@ -1,5 +1,6 @@
 package io.github.elaizes.elamon.ui
 
+import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -56,6 +58,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import io.github.elaizes.elamon.LogItem
 import io.github.elaizes.elamon.LogLines
@@ -66,8 +70,8 @@ import io.github.elaizes.elamon.data.Limits
 import io.github.elaizes.elamon.data.LogLine
 import io.github.elaizes.elamon.data.Widget
 import io.github.elaizes.elamon.data.takeCodePoints
-import io.github.elaizes.elamon.logClock
 import io.github.elaizes.elamon.logCopy
+import io.github.elaizes.elamon.logTime
 import io.github.elaizes.elamon.logLevels
 import io.github.elaizes.elamon.logTone
 
@@ -127,6 +131,10 @@ private fun LogList(scope: DashScope, w: Widget, log: LogLines) {
 	val haptics = LocalHapticFeedback.current
 	val prefs = LocalPrefs.current
 	val list = rememberLazyListState()
+	val locale = LocalConfiguration.current.locales[0]
+	val day = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale) }
+	// Any moment of today: another only once the day changes, the lines drawn no more often than they come.
+	val now = remember(LocalDate.now()) { System.currentTimeMillis() }
 	var follow by remember { mutableStateOf(true) }
 	// A finger moved the list since it last followed: where it comes to rest says whether it follows again.
 	var moved by remember { mutableStateOf(false) }
@@ -184,11 +192,12 @@ private fun LogList(scope: DashScope, w: Widget, log: LogLines) {
 					)
 					is LogItem.Line -> LogLineRow(
 						item.line,
+						logTime(item.line.t, now, day),
 						expanded = open[item.key] == true,
 						onTap = { if (open.remove(item.key) == null) open[item.key] = true },
 						onLongPress = {
 							if (prefs.haptics) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-							copy(ctx, logCopy(item.line))
+							copy(ctx, logCopy(item.line, logTime(item.line.t, now, day)))
 						},
 					)
 				}
@@ -221,10 +230,10 @@ private fun OlderRow(log: LogLines, onLoad: () -> Unit) {
 	}
 }
 
-/** A line on one line: its level's mark, its time, where it came from, and its text; [expanded], all of it. */
+/** A line on one line: its level's mark, its [time], where it came from, and its text; [expanded], all of it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LogLineRow(line: LogLine, expanded: Boolean, onTap: () -> Unit, onLongPress: () -> Unit) {
+private fun LogLineRow(line: LogLine, time: String, expanded: Boolean, onTap: () -> Unit, onLongPress: () -> Unit) {
 	val tone = logTone(line.level)
 	val style = MaterialTheme.typography.bodySmall
 	val variant = MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,7 +258,7 @@ private fun LogLineRow(line: LogLine, expanded: Boolean, onTap: () -> Unit, onLo
 			Box(Modifier.size(Sizes.pillDot).clip(CircleShape).background(toneColor(tone)).semantics { contentDescription = level })
 		}
 		Spacer(Modifier.width(Space.s))
-		Text(logClock(line.t), style = style, fontFamily = FontFamily.Monospace, color = variant)
+		Text(time, style = style, fontFamily = FontFamily.Monospace, color = variant)
 		Spacer(Modifier.width(Space.s))
 		Text(
 			text,
