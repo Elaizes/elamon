@@ -293,8 +293,8 @@ object Blur {
 	val glass = 26.dp
 	const val NOISE = 0.04f
 
-	/** How much blur is left where a bar meets the content: it fades out toward it. */
-	const val EDGE = 0.35f
+	/** The share of a bar's glass, on its side toward the content, over which blur and tint fade out together. */
+	const val FADE = 0.2f
 
 	/** Behind dialogs, in pixels as the window takes it, and how much it dims. */
 	const val BEHIND_PX = 48

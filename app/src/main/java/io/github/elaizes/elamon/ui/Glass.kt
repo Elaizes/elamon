@@ -93,7 +93,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -166,10 +165,10 @@ fun Modifier.glass(alpha: Float = 1f, fadeDown: Boolean = false, fadeUp: Boolean
 	)
 	return this.hazeEffect(haze, style) {
 		this.alpha = alpha
-		// Bars at the screen's edges fade their blur out toward the content.
-		progressive = when {
-			fadeDown -> HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = Blur.EDGE)
-			fadeUp -> HazeProgressive.verticalGradient(startIntensity = Blur.EDGE, endIntensity = 1f)
+		// Bars at the screen's edges fade out toward the content, blur and tint by one mask: no hard edge.
+		mask = when {
+			fadeDown -> Brush.verticalGradient(0f to Color.Black, 1f - Blur.FADE to Color.Black, 1f to Color.Transparent)
+			fadeUp -> Brush.verticalGradient(0f to Color.Transparent, Blur.FADE to Color.Black, 1f to Color.Black)
 			else -> null
 		}
 	}
