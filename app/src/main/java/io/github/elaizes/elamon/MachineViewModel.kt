@@ -83,7 +83,10 @@ data class MachineState(
 	val ranges: Map<String, RangeView> = emptyMap(),
 	/** The lines of the logs of the dashboard the stream is on, by widget id; none for one before its first state. */
 	val logs: Map<String, LogLines> = emptyMap(),
-)
+) {
+	/** The address the stream is live on; null while it isn't: [host] may be of a network the phone has left. */
+	val liveHost: String? get() = host.takeIf { conn == Conn.Live }
+}
 
 /** A graph or timeline shown over a long range: which one, and how asking the computer for it went. */
 data class RangeView(
@@ -375,7 +378,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 		logFetches.remove(w.id)?.cancel()
 		logFetches[w.id] = viewModelScope.launch {
 			try {
-				val c = client() ?: throw ElamondException(ElamondException.Kind.Unreachable)
+				val c = client()
 				val page = c.log(w.id, had.before, filter?.level, filter?.search)
 				changeLog(w.id, generation) { it.older(page) }
 			} catch (e: CancellationException) {
@@ -428,7 +431,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 			withTimeoutOrNull(Limits.REQUEST_TIMEOUT_MS.toLong()) { _state.first { it.conn == Conn.Live } }
 			val w = _state.value.ui?.let { findWidget(it, id) }
 			try {
-				val c = client() ?: throw ElamondException(ElamondException.Kind.Unreachable)
+				val c = client()
 				when (w?.type) {
 					"graph" -> {
 						val a = c.graphHistory(id, range.key)
@@ -758,12 +761,10 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 
 	// ---- actions --------------------------------------------------------------------
 
-	/** A client for one-off requests, on the address the stream found; the token read off the main thread (the key store may be asked again, A159). */
-	private suspend fun client(): ElamondClient? {
-		val machine = store.get(machineId) ?: return null
-		val host = _state.value.host ?: workingHost ?: return null
-		val token = withContext(Dispatchers.Default) { store.token(machine) } ?: return null
-		return ElamondClient(host, machine.port, machine.fingerprint, token)
+	/** A client for one-off requests ([clientFor]); thrown when there is none. */
+	private suspend fun client(): ElamondClient {
+		val machine = store.get(machineId) ?: throw ElamondException(ElamondException.Kind.Unreachable)
+		return clientFor(machine, store, _state.value.liveHost)
 	}
 
 	private fun say(m: Message, output: String? = null) {
@@ -773,9 +774,8 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	/** Reads the `ui` again: the role, control or the actions changed on the computer since it was read. */
 	private fun refreshUi() {
 		viewModelScope.launch {
-			val c = client() ?: return@launch
 			try {
-				freshUi(c)
+				freshUi(client())
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -793,7 +793,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 		_actions.update { it.copy(running = it.running + key) }
 		viewModelScope.launch {
 			try {
-				val c = client() ?: throw ElamondException(ElamondException.Kind.Unreachable)
+				val c = client()
 				val r = c.action(action.id, params, confirmText)
 				// Said as the tiles say it. A command of the settings' own also shows how it ended under
 				// its button, its output a tap away there or on the snackbar, open at once where it failed
@@ -821,9 +821,8 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 
 	/** A player's cover, decoded off the main thread at about [sizePx] square; null when there's none to show. */
 	suspend fun art(player: String, sizePx: Int): Bitmap? {
-		val c = client() ?: return null
 		val bytes = try {
-			c.bytes("$ART_PATH?player=" + ElamondClient.query(player))
+			client().bytes("$ART_PATH?player=" + ElamondClient.query(player))
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {

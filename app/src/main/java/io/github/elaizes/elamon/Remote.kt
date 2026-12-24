@@ -65,6 +65,17 @@ suspend fun reach(machine: Machine, store: MachineStore): Reach {
 }
 
 /**
+ * A client for one request of [machine]'s own screen: on [live], the address its stream is live on,
+ * or, without one, on whichever answers now (the phone may be on another network than the last
+ * reading came over). What keeps it from being reached is thrown.
+ */
+suspend fun clientFor(machine: Machine, store: MachineStore, live: String?): ElamondClient {
+	if (live == null) return reach(machine, store).client()
+	val token = withContext(Dispatchers.Default) { store.token(machine) } ?: throw ElamondException(ElamondException.Kind.Unauthorized)
+	return ElamondClient(live, machine.port, machine.fingerprint, token)
+}
+
+/**
  * The `ui` of [machine]: the one kept on the phone, or with [fresh] (or none kept) the computer's
  * own, then kept. Where the computer says it is goes with it, as the home screen takes it.
  * [ticket], taken before asking: forgotten meanwhile, the computer's answer isn't kept.

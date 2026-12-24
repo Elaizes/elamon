@@ -28,6 +28,9 @@ internal class ServiceStandIn(val id: String, address: InetAddress, port: Int = 
 	/** Its answer to an action, as [unpair]'s; null hangs up once it has read the request, as a connection lost on the way does. */
 	@Volatile var action: Pair<String, String>? = null
 
+	/** The API it says it speaks. */
+	@Volatile var api = 1
+
 	/** Paths it hangs up on once it has read the request, as [action] when null. */
 	@Volatile var silent: Set<String> = emptySet()
 
@@ -71,7 +74,7 @@ internal class ServiceStandIn(val id: String, address: InetAddress, port: Int = 
 							val path = request.getOrNull(1).orEmpty()
 							val (status, body) = when {
 								path in silent -> return@use
-								path == "/api/v1/hello" -> "200 OK" to """{"app":"elamon","api":1,"id":"$id","name":"Computer $id","version":"0.5.0","min_app":"0.5.0"}"""
+								path == "/api/v1/hello" -> "200 OK" to """{"app":"elamon","api":$api,"id":"$id","name":"Computer $id","version":"0.5.0","min_app":"0.5.0"}"""
 								path.startsWith("/api/v1/actions/") -> action ?: return@use
 								else -> unpair?.takeIf { path == "/api/v1/unpair" } ?: ("404 Not Found" to """{"error":"not_found"}""")
 							}
