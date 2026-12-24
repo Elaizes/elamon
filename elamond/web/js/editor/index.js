@@ -11,7 +11,7 @@ import {
 	sortMistakes, isId, addTab, changes, writeInTurn, WIDGETS,
 } from './draft.js';
 import { normalise, isGroup, spanRange, nameOf, exampleOf, origins, fromWords, keysFromBelow } from './describe.js';
-import { keyFields, otherField, markField } from './form.js';
+import { keyFields, otherField, markField, keepFocus } from './form.js';
 import { Canvas } from './canvas.js';
 import { Previewer } from './preview.js';
 import { profileCard } from './profile.js';
@@ -836,12 +836,14 @@ class Editor {
 		}
 		for (const [id, d] of [...this.profiles]) if (reset || !isDirty(d)) this.profiles.delete(id);
 		if (reset) this.clearMistakes();
+		const refocus = keepFocus([this.keysEl, this.side, this.profileCard && this.profileCard.el]);
 		this.renderTitle();
 		this.renderOrigin();
 		this.renderKeys();
 		this.canvas.render();
 		this.renderSide();
 		this.profileCard && this.profileCard.render();
+		refocus();
 		this.renderDirty();
 		this.previewer.soon(0);
 	}

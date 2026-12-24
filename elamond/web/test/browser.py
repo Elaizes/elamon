@@ -2249,6 +2249,30 @@ def test_drafts(T):
 		until(page, lambda: drafts()['title'] == 'Second', 'the change made meanwhile, saved')
 		expect(save).to_be_disabled()
 
+		# Typed on while the save is on its way: the forms are drawn anew, the focus and the caret stay
+		# (a digit typed next would open a dashboard), in the dashboard's own keys and in a widget's.
+		page.get_by_role('listitem', name=re.compile(r'^Load, ')).click()
+		for field, caret in [(title, 2), (page.get_by_role('complementary').get_by_role('textbox', name=re.compile(r'^Label')), 1)]:
+			held.clear()
+			page.route('**/api/v1/admin/editor/dashboard', lambda r: held.append(r))
+			field.fill('Typing')
+			save.click()
+			until(page, lambda: held, 'the save on its way')
+			field.focus()
+			field.evaluate('(e, at) => e.setSelectionRange(at, at)', caret)
+			with page.expect_response(lambda r: urlsplit(r.url).path == '/api/v1/admin/editor'):
+				held[0].continue_()
+			page.unroute('**/api/v1/admin/editor/dashboard')
+			expect(save).to_be_disabled()
+			page.wait_for_timeout(300)
+			page.keyboard.type('1')
+			expect(field).to_have_value('Typing'[:caret] + '1' + 'Typing'[caret:])
+			expect(page).to_have_url(re.compile(r'#/edit/drafts$'))
+			field.fill('Load')
+			with page.expect_response(lambda r: urlsplit(r.url).path == '/api/v1/admin/editor'):
+				save.click()
+			expect(save).to_be_disabled()
+
 		# A number past its most, typed over one that was right on the way: not saved as that one.
 		page.get_by_role('listitem', name=re.compile(r'^Load, ')).click()
 		range_ = page.get_by_role('spinbutton', name=re.compile(r'^Range'))

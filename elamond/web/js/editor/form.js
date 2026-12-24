@@ -114,6 +114,37 @@ export function markField(el, mistakes) {
 	for (const m of mistakes) el.append(h('p', { class: 'ed-mistake', role: 'alert' }, m));
 }
 
+const FIELDS = '.ed-field, .ed-record';
+/** Where a form's control is, by the keys of the fields around it. @param {Element} el @param {Element} form */
+function placeIn(el, form) {
+	const at = [];
+	for (let f = el.closest(FIELDS); f && form.contains(f); f = f.parentElement && f.parentElement.closest(FIELDS)) at.push(/** @type {HTMLElement} */ (f).dataset.key || '');
+	return at.join('\n');
+}
+
+/**
+ * What puts the focus back, with the caret, in the same field of `forms` once they are drawn anew:
+ * by its key, and which of its controls it was.
+ * @param {(Element | null | undefined)[]} forms @returns {() => void}
+ */
+export function keepFocus(forms) {
+	const was = document.activeElement;
+	const form = was && forms.find((f) => f && f.contains(was));
+	if (!was || !form) return () => {};
+	const place = placeIn(was, form);
+	const same = () => [...form.querySelectorAll(was.tagName)].filter((el) => placeIn(el, form) === place);
+	const nth = same().indexOf(was);
+	// Null for a number's, which tells no caret.
+	const caret = was instanceof HTMLInputElement || was instanceof HTMLTextAreaElement ? [was.selectionStart, was.selectionEnd] : [];
+	return () => {
+		if (was.isConnected) return;
+		const now = same()[nth];
+		if (!(now instanceof HTMLElement)) return;
+		now.focus({ preventScroll: true });
+		if (caret[0] != null && (now instanceof HTMLInputElement || now instanceof HTMLTextAreaElement)) now.setSelectionRange(caret[0], caret[1]);
+	};
+}
+
 /**
  * A field for a key no description names: its name, its value as JSON, and taking it out.
  * @param {FormCtx} fc @param {string} name @param {Record<string, any>} obj
