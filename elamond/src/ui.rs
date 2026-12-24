@@ -73,7 +73,7 @@ pub struct Input<'a> {
 	pub role: Role,
 	/// The client's profile; one the settings don't have is `default_profile`.
 	pub profile: &'a str,
-	/// `android`, later `web`: which part of the profile it gets.
+	/// `android` or `web`: a page gets no `android` part of the profile.
 	pub kind: &'a str,
 	/// The widget types it draws; `None` for all of them.
 	pub draws: Option<&'a BTreeSet<String>>,
@@ -946,7 +946,7 @@ fn service_json(s: &Service) -> Obj {
 	o
 }
 
-/// The profile's part every client reads, and the part for `kind`.
+/// The profile's part every client reads, and the app's own unless the client is a page (`kind`).
 fn profile_json(p: &Profile, kind: &str, tick_ms: u64) -> Obj {
 	let mut o = Obj::new();
 	o.put("id", p.id.as_str());
@@ -962,23 +962,19 @@ fn profile_json(p: &Profile, kind: &str, tick_ms: u64) -> Obj {
 	unlock.put("for", Value::Array(p.unlock_for.iter().cloned().map(Value::from).collect()));
 	unlock.put("grace", p.unlock_grace.as_str());
 	o.put("unlock", unlock);
-	match kind {
-		// No keys yet: `[profiles.<id>.web]` takes none.
-		"web" => o.put("web", Obj::new()),
-		_ => {
-			let mut a = Obj::new();
-			// Every switch, the settings' own or as it starts: they take no others.
-			for (k, _) in settings::ANDROID {
-				a.opt(k, p.android.get(k).copied());
-			}
-			for (k, d) in [("widget", &p.widget), ("tiles", &p.tiles), ("card", &p.card)] {
-				a.opt(k, Some(d.as_str()).filter(|d| !d.is_empty()));
-			}
-			if !p.widget.is_empty() {
-				a.put("widget_minutes", p.widget_minutes);
-			}
-			o.put("android", a);
+	if kind != "web" {
+		let mut a = Obj::new();
+		// Every switch, the settings' own or as it starts: they take no others.
+		for (k, _) in settings::ANDROID {
+			a.opt(k, p.android.get(k).copied());
 		}
+		for (k, d) in [("widget", &p.widget), ("tiles", &p.tiles), ("card", &p.card)] {
+			a.opt(k, Some(d.as_str()).filter(|d| !d.is_empty()));
+		}
+		if !p.widget.is_empty() {
+			a.put("widget_minutes", p.widget_minutes);
+		}
+		o.put("android", a);
 	}
 	o
 }

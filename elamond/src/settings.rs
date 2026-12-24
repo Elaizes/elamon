@@ -492,7 +492,6 @@ pub struct ProfileDef {
 	pub dashboards: Option<Vec<String>>,
 	pub header: Option<String>,
 	pub android: Option<AndroidDef>,
-	pub web: Option<Map<String, Value>>,
 }
 
 /// `[profiles.<id>.android]`: the app's switches, and the dashboards its home-screen widget, its
@@ -1306,8 +1305,8 @@ fn role() -> Ty {
 }
 
 /// The records the settings are made of, by name.
-pub const RECORDS: [&str; 29] = [
-	"settings", "history", "displays", "web_service", "events", "events_notify", "rule", "also", "target", "target_defaults", "source_nut", "source_command", "source_http", "source_file", "outlet", "link", "action", "param", "profile", "unlock", "android", "web",
+pub const RECORDS: [&str; 28] = [
+	"settings", "history", "displays", "web_service", "events", "events_notify", "rule", "also", "target", "target_defaults", "source_nut", "source_command", "source_http", "source_file", "outlet", "link", "action", "param", "profile", "unlock", "android",
 	"dashboard", "item", "column", "expand", "bar", "sort", "row_action",
 ];
 
@@ -1539,7 +1538,6 @@ pub fn record(name: &str) -> Vec<Key> {
 			k("dashboards", list(Ty::Ref("dashboard"))),
 			k("header", Ty::Ref("dashboard")),
 			k("android", Ty::Rec("android")),
-			k("web", Ty::Rec("web")),
 		],
 		"unlock" => vec![k("for", list(Ty::Enum("action kind", &actions::KINDS))), k("grace", Ty::Enum("grace", &GRACES))],
 		"android" => ANDROID
@@ -1547,7 +1545,6 @@ pub fn record(name: &str) -> Vec<Key> {
 			.map(|(n, _)| k(n, Ty::Bool))
 			.chain([k("widget", Ty::Ref("dashboard")), k("widget_minutes", Ty::Int(15, 1440)), k("tiles", Ty::Ref("dashboard")), k("card", Ty::Ref("dashboard"))])
 			.collect(),
-		"web" => vec![],
 		"dashboard" => {
 			vec![req("title", Ty::Text), k("icon", icon()), k("role", role()), k("for_each", Ty::Ref("collection")), k("widgets", list(Ty::Widget))]
 		}
@@ -3422,8 +3419,8 @@ path = "sys/temp"
 		assert!(e.contains("a.toml:1: port: should be an integer from 1 to 65535, not \"x\""), "{e}");
 		assert!(e.contains("a.toml:5: links.web.lable: no key \"lable\" here"), "{e}");
 		// Keys schema 3 had before 1.0, which nothing read.
-		let e = mistakes(&[("a.toml", "[links.web]\nname = \"Web\"\nurl = \"http://{host}\"\nicon = \"globe\"\n")]);
-		assert_eq!(e, "a.toml:4: links.web.icon: no key \"icon\" here");
+		let e = mistakes(&[("a.toml", "[links.web]\nname = \"Web\"\nurl = \"http://{host}\"\nicon = \"globe\"\n[profiles.default.web]\n")]);
+		assert_eq!(e, "a.toml:4: links.web.icon: no key \"icon\" here\na.toml:5: profiles.default.web: no key \"web\" here");
 		let e = mistakes(&[("a.toml", "[[dashboards.overview.widgets]]\ntype = \"gauge\"\nvalue = \"cpu.usgae\"\nlable = \"CPU\"\nspan = 6\n")]);
 		assert!(e.contains("a.toml:3: dashboards.overview.widgets[0].value: no value \"cpu.usgae\"; did you mean cpu.usage?"), "{e}");
 		assert!(e.contains("a.toml:4: dashboards.overview.widgets[0].lable: no key \"lable\" in a gauge widget; did you mean label?"), "{e}");

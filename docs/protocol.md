@@ -597,8 +597,7 @@ goes. Query: `widgets`, the widget types the client draws, comma-separated
   alone `admin` (the [admin API](#admin-api) is open to it) and `editor`
   ([the dashboard editor](#the-dashboard-editor) too). A client ignores those it doesn't know.
 - `service.endpoints`: where the computer is now ([pairing](#where-the-computer-is-endpoints)).
-- `profile` holds the part every client reads, and the part for this client's kind (`android` or
-  `web`) only. For an `admin` and an `owner`, `source` says where the profile's table is, for the
+- `profile` holds the part every client reads, and for an `android` client its `android` part. For an `admin` and an `owner`, `source` says where the profile's table is, for the
   person to change it: the file that set it last (relative to the settings' folder,
   `~/.config/elamon`, when it is in it; `elamond.toml`, `elamond.d/phones.toml`) and the line of its
   `[profiles.<id>]` there; for other roles it is left out.

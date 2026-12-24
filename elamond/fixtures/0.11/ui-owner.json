@@ -1,5 +1,5 @@
 {
-  "version": "5ab8dffb8056c96a",
+  "version": "8c897141ac69a998",
   "service": {
     "id": "id",
     "name": "test",
@@ -39,7 +39,6 @@
       ],
       "grace": "every_time"
     },
-    "web": {},
     "source": {
       "file": "built-in defaults",
       "line": 57

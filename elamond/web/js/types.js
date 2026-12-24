@@ -6,7 +6,7 @@
  * @typedef {{ id: string, name: string, version: string, interval_ms: number, history_seconds: number, features: string[], endpoints: string[] }} Service
  *
  * @typedef {{ id: string, name: string, theme: 'system' | 'light' | 'dark', pure_black: boolean, animations: boolean, interval_ms: number,
- *   fahrenheit: boolean, network_bits: boolean, confirm_actions: boolean, web?: Record<string, unknown>,
+ *   fahrenheit: boolean, network_bits: boolean, confirm_actions: boolean,
  *   source?: { file: string, line: number } }} Profile
  *
  * @typedef {{ id: string, type: string, span: number, label?: string, icon?: string, color?: string, open?: string, caption?: string | boolean,

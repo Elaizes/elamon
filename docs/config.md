@@ -811,15 +811,15 @@ The part every client reads:
 | `tiles` | dashboard id | `""` | the app's four Quick Settings tiles: the dashboard's first four `button`s and `toggle`s, in order, each named and drawn as the widget or its action; a tile with none says so |
 | `card` | dashboard id | `""` | what the computer's card on the app's home screen shows: its values, gauges and meters (a `value` with `spark`, as a small graph) and its buttons and toggles as quick actions; `""`, the first figures of the first tab |
 
-`[profiles.<id>.web]` is for the web page and takes no keys: the page takes `theme`, `pure_black`,
-`animations` and `confirm_actions` from the part every client reads, and its size from the browser.
+The web page takes `theme`, `pure_black`, `animations` and `confirm_actions` from the profile, and
+its size from the browser.
 A theme picked in the page (Light, Dark or Black) goes over `theme` and `pure_black` in that browser
 alone; until one is picked, the page follows the profile. The page's layout (its width, the
 dashboards' columns, the density, the space at the window's edges) is picked in the browser too, in
 its Layout menu, and is nothing of the settings.
 
-A `use` chain is followed to its end (a loop is a mistake); `android` and `web` are inherited key by
-key as well. A profile that names a dashboard that doesn't exist is a mistake.
+A `use` chain is followed to its end (a loop is a mistake); `android` is inherited key by key
+as well. A profile that names a dashboard that doesn't exist is a mistake.
 
 ## The web page and the admin API
 

@@ -146,14 +146,6 @@ class ProtocolContractTest {
 	)
 
 	/**
-	 * What a fixture has that only another kind of client gets, as "fixture.path", to the reason: left
-	 * out before the app reads it.
-	 */
-	private val otherClients = mapOf(
-		"0.11/ui-owner.profile.web" to "the profile's part for a web client; the app, an android client, gets android instead",
-	)
-
-	/**
 	 * Fixtures of 0.7 whose fields count as sent in a fixture of the same shape from before, which
 	 * lacks them until the service writes it again at 0.7: a timeline's keys and state, `ranges`,
 	 * a choice's and a request's `confirm_text`; and so of 0.8: a log's keys and state, a row action's
@@ -232,7 +224,7 @@ class ProtocolContractTest {
 	}
 
 	private fun <T> roundTrip(name: String, serializer: KSerializer<T>): List<String> {
-		val raw = otherClients.keys.filter { it.startsWith("$name.") }.fold(fixture(name)) { e, path -> drop(e, path.removePrefix("$name.")) }
+		val raw = fixture(name)
 		val decoded = try {
 			strict.decodeFromJsonElement(serializer, raw)
 		} catch (e: SerializationException) {
@@ -761,7 +753,7 @@ class ProtocolContractTest {
 	@Test
 	fun anOwnersUiAsDescribed() {
 		// A ui for the role owner reads as any other: the role as it comes, and the admin panel's and the editor's features.
-		val ui = strict.decodeFromJsonElement(UiDoc.serializer(), drop(fixture("0.11/ui-owner"), "profile.web"))
+		val ui = strict.decodeFromJsonElement(UiDoc.serializer(), fixture("0.11/ui-owner"))
 		assertEquals("owner", ui.role)
 		assertTrue(ui.service.features.containsAll(listOf("admin", "editor")))
 		val types = ui.dashboards.flatMap { allWidgets(it.widgets) }.map { it.type }.toSet()
