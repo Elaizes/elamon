@@ -492,10 +492,6 @@ impl Bus {
 			"play_pause" => p.call::<_, _, ()>("PlayPause", &()).await.map_err(failed),
 			"next" => p.call::<_, _, ()>("Next", &()).await.map_err(failed),
 			"previous" => p.call::<_, _, ()>("Previous", &()).await.map_err(failed),
-			"volume" => {
-				let v = value.ok_or(reason::NO_VALUE)?.clamp(0.0, 1.0);
-				p.set_property("Volume", v).await.map_err(|e| failed(e.into()))
-			}
 			"seek" => {
 				// SetPosition wants the current track's id; seconds come in, microseconds go out.
 				let target = (value.ok_or(reason::NO_VALUE)?.max(0.0) * 1e6) as i64;
