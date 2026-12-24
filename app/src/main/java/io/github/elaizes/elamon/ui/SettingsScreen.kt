@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -127,18 +127,13 @@ fun SettingsScreen(machine: String?, onBack: () -> Unit, onHelp: () -> Unit) {
 					item { GroupLabel(stringResource(R.string.settings_tiles)) }
 					item {
 						val chosen = actsOn(tilesChosen, machines)
-						ListGroup {
+						ListGroup(Modifier.selectableGroup()) {
 							machines.forEachIndexed { i, m ->
 								if (i > 0) GroupDivider()
-								ListRow(
-									m.name,
-									icon = ElIcons.Laptop,
-									onClick = {
-										settings.setTilesMachine(m.id)
-										refreshTiles(ctx)
-									},
-									trailing = { RadioButton(selected = m.id == chosen?.id, onClick = null) },
-								)
+								ChoiceRow(m.name, ElIcons.Laptop, selected = m.id == chosen?.id) {
+									settings.setTilesMachine(m.id)
+									refreshTiles(ctx)
+								}
 							}
 						}
 					}

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -97,7 +99,7 @@ fun Section(
 	CardSurface(modifier) {
 		Column(
 			Modifier
-				.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+				.then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
 				.padding(padding),
 			verticalArrangement = Arrangement.spacedBy(Space.m),
 		) {
@@ -112,7 +114,7 @@ fun Section(
 private fun SectionTitle(title: String, icon: ImageVector, accent: Color, inner: Boolean, trailing: (@Composable () -> Unit)?, onClick: (() -> Unit)?) {
 	Row(
 		// As tall with a figure at its end as without: the titles of a row stand on one line.
-		Modifier.heightIn(min = Sizes.icon).then(if (onClick != null) Modifier.clip(InnerShape).clickable(onClick = onClick) else Modifier),
+		Modifier.heightIn(min = Sizes.icon).then(if (onClick != null) Modifier.clip(InnerShape).clickable(role = Role.Button, onClick = onClick) else Modifier),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		if (inner) Icon(icon, null, tint = accent, modifier = Modifier.size(Sizes.iconM)) else IconBadge(icon, accent)
@@ -171,7 +173,7 @@ fun WidgetTile(scope: DashScope, w: Widget, accent: Color, modifier: Modifier, c
 			Modifier
 				.fillMaxWidth()
 				.background(Brush.verticalGradient(listOf(accent.copy(alpha = Alpha.TILE_FROM), accent.copy(alpha = Alpha.TILE_TO))))
-				.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+				.then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
 				.padding(padding),
 			gap = Space.s,
 			main = {
@@ -477,7 +479,7 @@ fun ListRow(
 ) {
 	RowLayout(
 		title, summary, icon, accent, enabled,
-		modifier = if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier,
+		modifier = if (onClick != null && enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
 		trailing = trailing,
 		chevron = onClick != null,
 		busy = busy,
@@ -497,6 +499,20 @@ fun SwitchRow(title: String, summary: String? = null, checked: Boolean, enabled:
 		busy = false,
 		below = null,
 		inset = inset,
+	)
+}
+
+/** One of several to choose from ([Modifier.selectableGroup] on what holds them): the whole row is its radio button, one control to a screen reader. */
+@Composable
+fun ChoiceRow(title: String, icon: ImageVector, selected: Boolean, onSelect: () -> Unit) {
+	RowLayout(
+		title, null, icon, MaterialTheme.colorScheme.primary, enabled = true,
+		modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+		trailing = { RadioButton(selected = selected, onClick = null) },
+		chevron = false,
+		busy = false,
+		below = null,
+		inset = Space.none,
 	)
 }
 

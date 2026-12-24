@@ -251,7 +251,7 @@ private fun LogLineRow(line: LogLine, time: String, expanded: Boolean, onTap: ()
 	}
 	Row(
 		Modifier.fillMaxWidth()
-			.combinedClickable(onLongClickLabel = stringResource(R.string.copy), onLongClick = onLongPress, onClick = onTap)
+			.combinedClickable(onClickLabel = stringResource(if (expanded) R.string.widget_fold else R.string.widget_unfold), onLongClickLabel = stringResource(R.string.copy), onLongClick = onLongPress, onClick = onTap)
 			.padding(vertical = Space.xxs),
 	) {
 		Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {

@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -444,7 +445,7 @@ private fun ComputerCard(s: Machine, live: Live, running: Set<String>, onClick: 
 		Column(
 			Modifier
 				.background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = if (online) Alpha.CARD_ONLINE else Alpha.CARD_OFFLINE), Color.Transparent)))
-				.clickable(onClick = onClick)
+				.clickable(role = Role.Button, onClick = onClick)
 				.padding(Space.card),
 			verticalArrangement = Arrangement.spacedBy(Space.m),
 		) {
@@ -518,7 +519,7 @@ private fun sparkWindowMs(entry: HistoryEntry): Long = (entry.t.lastOrNull() ?: 
 @Composable
 private fun FoundCard(f: Found, onClick: () -> Unit) {
 	CardSurface {
-		Row(Modifier.clickable(onClick = onClick).padding(Space.card), verticalAlignment = Alignment.CenterVertically) {
+		Row(Modifier.clickable(role = Role.Button, onClick = onClick).padding(Space.card), verticalAlignment = Alignment.CenterVertically) {
 			IconBadge(ElIcons.Monitor, MaterialTheme.colorScheme.tertiary, Sizes.badgeL)
 			Spacer(Modifier.width(Space.m))
 			Column(Modifier.weight(1f)) {

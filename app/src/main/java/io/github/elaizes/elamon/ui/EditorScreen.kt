@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -911,7 +912,7 @@ private fun NewDashboardDialog(desc: EditorDescription, onDismiss: () -> Unit, o
 				PickerField(copy?.let { c -> desc.dashboard(c)?.title?.ifBlank { null } ?: c } ?: stringResource(R.string.editor_new_empty)) { picking = true }
 				if (desc.profile != null) {
 					Row(
-						Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { toTabs = !toTabs },
+						Modifier.fillMaxWidth().toggleable(value = toTabs, role = Role.Checkbox) { toTabs = it },
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						Checkbox(checked = toTabs, onCheckedChange = null)
