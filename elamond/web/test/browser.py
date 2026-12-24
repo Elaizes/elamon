@@ -912,7 +912,7 @@ def tall(profile, title):
 
 def test_scroll(T):
 	"""A new `ui` (the settings taken up again) leaves the dashboard where it was scrolled to, and the
-	side bar where it was (G199); a dashboard that went shows the first tab from its top. A window as
+	side bar where it was (G199); another tab opens from its top; a dashboard that went shows the first tab from its top. A window as
 	wide as a dashboard detached has 8 columns and one beside the side bar 4: the page drawn anew is
 	laid out at its width at once, not taller only once it is seen."""
 	page = T.page(viewport={'width': 1600, 'height': 480}, allow=[(404, r'^/api/v1/admin/file$')])
@@ -936,6 +936,18 @@ def test_scroll(T):
 		page.wait_for_timeout(1500)
 		check(page.evaluate('scrollY') == y, f'the page scrolled from {y} to {page.evaluate("scrollY")} px after a new ui')
 		check(side.evaluate('(e) => e.scrollTop') == 40, f'a new ui scrolled the side bar to {side.evaluate("(e) => e.scrollTop")} px')
+
+		# Its own tab pressed: it stays there. Another's: from its top, and back again too.
+		page.get_by_role('tab', name='Tall again').click()
+		page.wait_for_timeout(300)
+		check(page.evaluate('scrollY') == y, f'the tab on screen pressed scrolled the page from {y} to {page.evaluate("scrollY")} px')
+		page.get_by_role('tab', name='Overview').click()
+		expect(page.get_by_role('meter', name='CPU')).to_be_visible()
+		check(page.evaluate('scrollY') == 0, f'another tab opened scrolled {page.evaluate("scrollY")} px down')
+		page.get_by_role('tab', name='Tall again').click()
+		expect(page.get_by_role('region', name='Row 15', exact=True)).to_contain_text(re.compile(r'\d\s*%'))
+		check(page.evaluate('scrollY') == 0, f'a tab come back to is scrolled {page.evaluate("scrollY")} px down')
+		page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
 
 		# Gone: the first tab, from its top.
 		delete_file(page, TALL)

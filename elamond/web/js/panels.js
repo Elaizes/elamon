@@ -573,6 +573,10 @@ export function mountMachine(root, ctx, tab) {
 	function show(id, from, how) {
 		if (!known(id)) return;
 		const isTab = tabsNow().includes(id) && !from;
+		// The tab on screen pressed: nothing to draw, and it stays where it is scrolled to.
+		if (id === current && parent === (isTab ? null : from)) return main.focus({ preventScroll: true });
+		// Another opens from its top.
+		if (id !== current) window.scrollTo({ top: 0, behavior: 'instant' });
 		current = id;
 		parent = isTab ? null : from;
 		lastData = null;
