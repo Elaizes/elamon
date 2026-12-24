@@ -8,6 +8,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -202,31 +203,54 @@ class Tile4 : ElamonTile() {
 }
 
 /**
+ * One answer for all who ask within [SHARED_MS] of it coming, asked for by one of them while the
+ * others wait: from when it came, not from when it was asked for, as a computer out of reach takes
+ * longer than that to give up on, and each tile would wait for it anew. [now] is the phone's clock.
+ */
+internal class Shared<T>(private val now: () -> Long = System::currentTimeMillis) {
+	private val lock = Mutex()
+
+	/** An answer: of which computer, asked for after how many [forget]s, when it came, and what it was (null: none). */
+	private class Kept<T>(val id: String, val after: Int, val at: Long, val answer: T?)
+
+	private var last: Kept<T>? = null
+	private val forgotten = AtomicInteger()
+
+	/** The next one asks again: what is asked for already is from before. */
+	fun forget() {
+		forgotten.incrementAndGet()
+	}
+
+	suspend fun read(id: String, ask: suspend () -> T?): T? = lock.withLock {
+		val after = forgotten.get()
+		last?.takeIf { it.id == id && it.after == after && now() - it.at in 0 until SHARED_MS }?.let { return it.answer }
+		ask().also { last = Kept(id, after, now(), it) }
+	}
+
+	private companion object {
+		/** An answer as fresh as this is shared rather than asked for again. */
+		const val SHARED_MS = 5_000L
+	}
+}
+
+/**
  * One short reading for the tiles as the panel opens: the computer's own `ui` (a snapshot doesn't
  * say whether the one kept is out of date) and a snapshot of the tiles' dashboard, for the
  * toggles' states and whether each widget is enabled. The four tiles share it, and that it failed.
  */
 object TileReading {
-	private val lock = Mutex()
-
-	/** The last reading: of which computer, when (the phone's clock), and what it gave (null: none). */
-	private var last: Triple<String, Long, Reading?>? = null
-
-	/** A reading as fresh as this is shared rather than asked for again. */
-	private const val SHARED_MS = 5_000L
+	private val shared = Shared<Reading>()
 
 	/** Why the last reading gave none, when it didn't. */
 	var failure: ElamondException? = null
 		private set
 
 	/** The next tile asks again: an action ran, which may change what the computer says. */
-	fun forget() {
-		last = null
-	}
+	fun forget() = shared.forget()
 
-	suspend fun read(context: Context, machine: Machine): Reading? = lock.withLock {
+	suspend fun read(context: Context, machine: Machine): Reading? = shared.read(machine.id) {
+		// Asked at, for what an action ended since says (TileMemory.readable).
 		val now = System.currentTimeMillis()
-		last?.takeIf { (id, at, _) -> id == machine.id && now - at in 0 until SHARED_MS }?.let { return it.third }
 		val r = ask(context, machine)
 		r?.line?.widgets?.let { states ->
 			for (s in tileSlots(r.ui)) {
@@ -238,7 +262,6 @@ object TileReading {
 				if (!usable(s.widget, state)) TileMemory.disabled += key else TileMemory.disabled -= key
 			}
 		}
-		last = Triple(machine.id, now, r)
 		r
 	}
 

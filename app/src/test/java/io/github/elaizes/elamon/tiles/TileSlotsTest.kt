@@ -7,6 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import io.github.elaizes.elamon.Message
@@ -63,6 +64,27 @@ class TileSlotsTest {
 		assertEquals(a, actsOn(c.id, listOf(a)))
 		assertEquals(a, actsOn(null, listOf(a)))
 		assertNull(actsOn(a.id, emptyList()))
+	}
+
+	@Test
+	fun aComputerOutOfReachIsWaitedForOnce() = runTest {
+		var clock = 0L
+		var asks = 0
+		val shared = Shared<String> { clock }
+		// The panel opens on four tiles; the computer is given up on after eight seconds.
+		suspend fun tile(of: String = "a", answer: String? = null) = shared.read(of) { asks++; clock += 8_000; answer }
+		repeat(4) { assertNull(tile()) }
+		assertEquals(1, asks)
+		// Another computer, or one that long ago: asked again.
+		assertEquals("b", tile("b", "b"))
+		clock += 5_000
+		assertEquals("later", tile("b", "later"))
+		assertEquals(3, asks)
+		// An action ended, before or while the answer was on its way: asked again.
+		shared.forget()
+		shared.read("b") { asks++; shared.forget(); "from before" }
+		assertEquals("after", tile("b", "after"))
+		assertEquals(5, asks)
 	}
 
 	@Test
