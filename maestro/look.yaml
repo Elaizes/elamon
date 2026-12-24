@@ -95,10 +95,12 @@ appId: io.github.elaizes.elamon.debug
     centerElement: true
 - takeScreenshot: 48-settings-kept
 # Put back: 100%, which the computer's settings don't touch, and then those.
+# The list gets shorter at it, so the row is above by then.
 - tapOn: "Reset to 100%"
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element: "Use the computer.s settings"
+    direction: UP
     timeout: 10000
     centerElement: true
 - assertVisible: "100% of the phone.s own size.*"

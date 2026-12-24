@@ -56,7 +56,7 @@ appId: io.github.elaizes.elamon.debug
     timeout: 10000
 - tapOn:
     text: "Killed on purpose"
-    rightOf: "Cancel"
+    above: "Cancel"
 - extendedWaitUntil:
     visible: ".*as far as it got.*"
     timeout: 15000
