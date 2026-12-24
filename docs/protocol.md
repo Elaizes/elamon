@@ -1225,8 +1225,8 @@ with its file and line.
 ```
 
 `kind` is `web` for a browser, `android` for any other; `from` is the entry whose key this one was
-added with, `added` the entries added with its key; `seen` the Unix time of its last request, as
-written down (at most once every 5 minutes); `you` marks the client asking. `can_give` are the
+added with, `added` the entries added with its key; `seen` the Unix time of its last request, or
+of a stream it still read, as written down (at most once every 5 minutes); `you` marks the client asking. `can_give` are the
 roles it may give: up to its own.
 
 - `POST /api/v1/admin/clients/{id}/role` `{ "role": "operate", "with_added": false }`

@@ -411,6 +411,19 @@ impl Hub {
 		}
 	}
 
+	/// Notes that the client `who` reads a stream still, at most once every `app_note`: seen now, as
+	/// what its last request said it is and from where.
+	pub(crate) fn still_here(&self, who: &Caller) {
+		{
+			let mut apps = self.apps.lock().unwrap_or_else(|p| p.into_inner());
+			let Some(note) = apps.get_mut(&who.id) else { return };
+			if note.pending || note.written.is_none_or(|t| t.elapsed() < self.app_note) {
+				return;
+			}
+		}
+		self.write_app(who.id.clone(), who.name.clone());
+	}
+
 	/// Writes down what the client `id` said it is last and where it came from, off the runtime.
 	fn write_app(&self, id: String, name: String) -> Option<tokio::task::JoinHandle<()>> {
 		let (label, address) = {
@@ -1825,6 +1838,23 @@ dashboards = ["overview", "control"]
 		assert!(!hub.apps.lock().unwrap()["id-glance"].pending);
 		tokio::time::sleep(Duration::from_millis(300)).await;
 		assert_eq!(store::clients_stamp_in(&hub.dir), stamp);
+		remove_test_dir(&hub.dir);
+	}
+
+	#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+	async fn a_client_with_a_stream_open_is_seen_as_long_as_it_reads() {
+		let (hub, tx) = hub_with(true, |h| h.app_note = Duration::from_secs(1));
+		let glance = || store::load_clients_in(&hub.dir).unwrap().into_iter().find(|c| c.name == "glance").unwrap();
+		let mut lines = Lines::open(&hub, "/api/v1/stream?interval=250", "t-glance").await;
+		let _ticks = ticking(&hub, tx);
+		let opened = store::now();
+		let t0 = Instant::now();
+		while glance().seen.is_none_or(|s| s < opened + 2) {
+			assert!(t0.elapsed() < Duration::from_secs(8), "last seen {:?}, the stream opened at {opened}", glance().seen);
+			lines.next_of("data").await.unwrap();
+		}
+		// Where it came from and what it is stay as its last request said.
+		assert_eq!((glance().app.as_deref(), glance().address.as_deref()), (Some("android/0.6.0"), Some("192.0.2.1")));
 		remove_test_dir(&hub.dir);
 	}
 

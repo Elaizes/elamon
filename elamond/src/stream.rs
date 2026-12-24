@@ -343,6 +343,7 @@ impl Run {
 			if !send(&tx, &mut end, line(data)).await {
 				break;
 			}
+			self.hub.still_here(&who);
 			let now = Instant::now();
 			self.last = Some(now);
 			self.partial = !complete;

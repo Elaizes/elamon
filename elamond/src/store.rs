@@ -307,7 +307,8 @@ pub struct Client {
 	/// The address its requests came from last, "192.0.2.7": where the phone was, for `elamond clients`.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub address: Option<String>,
-	/// Unix time of its last request, as written down (at most once every few minutes).
+	/// Unix time of its last request, or of a stream it still read, as written down (at most once
+	/// every few minutes).
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub seen: Option<u64>,
 	/// A browser, paired from the web page: its token is a cookie the page's script never sees, and
