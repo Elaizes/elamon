@@ -18,46 +18,68 @@ new kind of widget.
 
 Every shape below, with each optional field filled in, is in
 [`elamond/fixtures`](../elamond/fixtures): the service's tests write those files and the app's
-tests read them, so the two can't drift apart. What each version added is in a folder of its own,
-`elamond/fixtures/<version>`, listed under that version below: [0.7](#what-came-with-elamond-07),
-[0.8](#what-came-with-elamond-08), [0.8.1](#what-came-with-elamond-081),
-[0.9](#what-came-with-elamond-09), [0.10](#what-came-with-elamond-010),
-[0.11](#what-came-with-elamond-011) and [0.11.6](#what-came-with-elamond-0116).
+tests read them, so the two can't drift apart. The folders named after versions there only say when a
+message was added; all of them are current.
 
 ## Versions and what each side can do
 
-- `api` (in `hello`) changes only if something incompatible has to. API 2 came with elamond 0.6;
-  nothing of API 1 is served any more, and a client that sees another `api` than its own asks for
-  the app or the service to be updated.
-- `widgets` (in `hello`) is the version of the dictionary of widget types and their keys. It grows:
-  a type or a key is added, never changed. 1 came with elamond 0.6; 2 with 0.7, which added the
-  type `timeline` and the key `ranges` of `graph` and `timeline` (with
-  [`/history`](#get-apiv1history) behind it); 3 with 0.8, which added the type `log` (with
-  [`/log`](#get-apiv1log) behind it) and row actions that open a dashboard (`open`). A client
-  needs it for nothing it draws, as the service describes only the types the client lists and a
-  client ignores keys it doesn't know; it says which dictionary the service speaks, so a client
-  can tell why it never sees a type. A key that changes only how a client words what it draws
-  comes without a new number: elamond 0.8.1 added `legend` of `timeline` to 3, and 0.11.6 let
-  `ranges` hold any [range name](#range-names) where it held six.
-- `min_app` is the oldest app version that understands this service.
-- `version` is the service's own.
+- `api` (in `hello`) changes only if something incompatible has to. A client that sees another `api`
+  than its own asks for the app or the service to be updated.
+- `widgets` (in `hello`), for information: the version of the dictionary of widget types and their
+  keys, 3 now. It goes up when a type is added. The service describes only the types the client lists,
+  so a client needs the number for nothing it draws.
+- `min_app` (in `hello`) is the oldest version of Elamon's own app that understands this service. It
+  says nothing to another client.
+- `version` is the service's own, to show to a person.
+
+What a service can do a client learns from what it is given: `service.features`, a widget, an action or
+a field that is there or not. It never needs to compare versions.
+
+### What is frozen with 1.0
+
+From elamond 1.0 on, for as long as `api` is 2:
+
+- **Frozen**: everything under `/api/v1/` described here, the mDNS records and the pairing link. A route,
+  a field, a code or a widget's key keeps its name and its meaning, and none is taken away. The
+  [settings schema](config.md), 3, is frozen the same way.
+- **May be added**: fields, routes, widget types, features, kinds of action, error codes, all optional.
+  Clients ignore the ones they don't know.
+- **Not frozen**: the [admin API](#admin-api), but for [the dashboard editor](#the-dashboard-editor). Its
+  only client is the page, which comes in the same binary, so both change together. The editor's routes,
+  `/api/v1/admin/editor…`, are frozen, as the app uses them.
+- **Not part of the protocol**: the page's files, the wording of any `message` or text meant for a
+  person, and the output of `elamond`'s commands.
+
+### Another client
+
+A client of your own pairs with `elamond pair` as the app does, pins the certificate, and lists the
+widget types it draws. Three things to know:
+
+- Its kind in `Elamon-Client` may be any word. The service knows `android` and `web`, and takes any
+  other as `android` of an unknown version: such a client gets the profile's `android` part too, and
+  `elamond clients` shows it so. It may ignore that part.
+- `fahrenheit` and `network_bits` in the profile say in which units the values already come. Read them,
+  or a value in °F is labelled °C.
+- A stream sends a `data` line with `history` not only first and after a change of dashboard, but also
+  after a `ui` line whose document changed the graphs of the dashboard shown. Take it whenever it comes,
+  in place of the points kept.
 
 ### `GET /api/v1/hello` (no token)
 
 ```json
-{ "app": "elamon", "api": 2, "widgets": 3, "id": "…", "name": "…", "version": "0.11.0", "min_app": "0.6.0", "fingerprint": "…64 hex…" }
+{ "app": "elamon", "api": 2, "widgets": 3, "id": "…", "name": "…", "version": "1.0.0", "min_app": "0.6.0", "fingerprint": "…64 hex…" }
 ```
 
 Anyone on the network may ask, so it says which service this is and which versions it speaks, and
 nothing of what the computer can do: that a paired client reads in `ui` (`service.features`).
-`fingerprint` (since 0.11) is the SHA-256 of the certificate it presents, which anyone connecting
+`fingerprint` is the SHA-256 of the certificate it presents, which anyone connecting
 sees anyway: the page shows it beside what to compare it with
 ([a browser's session](#a-browsers-session)).
 
 ### The client says what it is
 
-Every request with a token carries `Elamon-Client: <kind>/<version>`: `android/0.11.0`,
-`web/0.11.0`. The service shows it in `elamond clients`, with the address the client's requests came
+Every request with a token carries `Elamon-Client: <kind>/<version>`: `android/1.0.0`,
+`web/1.0.0`. The service shows it in `elamond clients`, with the address the client's requests came
 from last, and gives each client the profile's part for its kind. The kinds are `android` and
 `web`; a request without the header, with one that isn't `<kind>/<version>` (a version of letters,
 digits and `.+-_`), or with a kind the service doesn't know, is taken as `android` of an unknown
@@ -68,223 +90,6 @@ What widget types a client draws it says in `GET /api/v1/ui?widgets=…`; the se
 dashboards with those alone ([below](#what-a-client-cant-draw)), in that `ui` and in what the
 client's streams and snapshots send from then on. A type the service doesn't know is left out, as
 if the client hadn't listed it.
-
-### What came with elamond 0.7
-
-UPSes and power stations ([sources](config.md#sources)), the long history behind graphs, and
-running a station's commands. The API stays 2: all of it is fields a client may ignore, a widget
-type a client that doesn't list it never gets, and a request it needn't make.
-
-| new | where |
-|---|---|
-| `ups` in `service.features` | [`ui`](#get-apiv1ui) |
-| `ranges` of `graph` and `timeline`; [`GET /api/v1/history`](#get-apiv1history) | [widgets in `ui`](#widgets-in-ui) |
-| the widget type `timeline`, its state `segments` | [`ui`](#widgets-in-ui), [the stream](#get-apiv1stream) |
-| the `level` of a source's own value (`eco.status`) in a widget's state | [the stream](#get-apiv1stream) |
-| a toggle's `v` read through its `map` | [the stream](#get-apiv1stream) |
-| actions of kind `nut`; `confirm_text` in a choice and in the request; 403 `confirm_required` | [station actions](#station-actions-kind-nut) |
-| 404 `no_such_widget` | [`/history`](#get-apiv1history), [errors](#errors) |
-
-What an app of 0.6.2 or before sees of a 0.7 service: what it saw before, and the source's
-dashboards drawn with the types it knows. A `timeline` reaches it as a `text` (it doesn't list the
-type); `ranges`, `ups`, a choice's `confirm_text` and `segments` it ignores; it unlocks for a `nut`
-action as for `actions`, as for any kind it doesn't know, and the toggles, sliders and selects of a
-station work as any other. A command that needs typing it can't send: the service
-answers 403 `confirm_required`, which it shows by its code.
-
-An app of 0.7 with an older service: no `ranges` come, so it offers no long ranges; there is no
-`timeline` to draw, nor `confirm_text` to ask for.
-
-The fixtures 0.7 adds are in `elamond/fixtures/0.7/`: `ui-ups-source.toml` (the settings), with the
-station they are read with in its comments; `ui-ups.json` (its `ui` for an admin `android` client);
-`stream-ups.json` (a `data` line of its dashboard); `history.json` and `history-timeline.json`
-(`/history` of its graph and of its timeline); `action-request-typed.json` (a command typed in).
-They move up beside the others once the service writes them and the app reads them. Then, with the
-service at 0.7.0, these change as well: `hello.json` (`version` 0.7.0, `widgets` 2), `errors.json`
-(`no_such_widget` and `confirm_required` added), `ui.json` (its medium graph gains `ranges`, and so
-its `version`, which `stream-open.json` and `stream-ui.json` carry), and `ui-default.json` (each
-graph but the small ones gains `ranges`; the default profile's `unlock.for` gains `nut`).
-
-### What came with elamond 0.8
-
-Values from commands, web services and files ([sources](config.md#sources)), the systemd journal
-in a widget, and row actions that open a dashboard. The API stays 2: all of it is a widget type a
-client that doesn't list it never gets, fields a client may ignore, and a request it needn't make.
-
-| new | where |
-|---|---|
-| `widgets` 3 | [`hello`](#get-apiv1hello-no-token) |
-| the widget type `log` (`scope`, `unit`, `level`, `lines`, `search`) and its state | [`ui`](#widgets-in-ui), [the stream](#a-logs-state) |
-| `log` in a stream's change | [`POST /api/v1/stream/{id}`](#post-apiv1streamid) |
-| [`GET /api/v1/log`](#get-apiv1log) | new |
-| row actions with `open` | [`ui`](#row-actions-that-open-a-dashboard) (`table`) |
-| sources of kind `command`, `http` and `file` | [config.md](config.md#sources) only: their values reach a client as any others do |
-
-No error code is new: `/log` answers `bad_param`, `no_such_widget` and `failed` as `/history` and
-the actions do.
-
-What an app of 0.7 sees of a 0.8 service: what it saw before, and the sources' values in the
-widgets it knows. A `log` reaches it as a `text` of level `warning`, `Update the app to read the
-journal.` (it doesn't list the type), so Control's *Journal* button opens a page that says so; it
-gets no row action with `open`, nor the dashboards only those open (`unit_log.<link>`); `widgets` 3
-it ignores.
-
-An app of 0.8 with an older service: there is no `log` to draw nor row action with `open`, and
-`/log` answers 404 `not_found`.
-
-The fixtures 0.8 adds are in `elamond/fixtures/0.8/`: `ui-sources.toml` (the settings), with the
-sources' reads and the journal they are read with in its comments; `ui-sources.json` (its `ui` for
-an admin `android` client); `stream-sources.json` (a `data` line of its `sources` dashboard,
-without `history`: the sources' values, and its two logs' first states on the stream);
-`stream-log-next.json` (a later line of its `journal` dashboard: new lines and `more`);
-`subscribe-log.json` (a stream's change of two logs' filters); `log.json` (`/log` of the
-journal's widget); `hello.json` (`widgets` 3). They move up beside the others once the service
-writes them and the app reads them. Then, with the service at 0.8.0, these change as well:
-`hello.json` (`version` 0.8.0, `widgets` 3) and `ui-default.json` (Control's *Journal* button,
-the Links table's row action `{ open, label }`, and the `journal` dashboard).
-
-### What came with elamond 0.8.1
-
-A timeline's legend in shares of the time. The API stays 2 and `widgets` 3: it is one key a client
-may ignore.
-
-| new | where |
-|---|---|
-| `legend` of `timeline` (`duration`, `percent` or `both`) | [widgets in `ui`](#widgets-in-ui) |
-
-What an app of 0.7 or 0.8 sees of a 0.8.1 service: what it saw before; it ignores `legend` and
-words the legend in durations. An app of 0.6.2 or before gets a `timeline` as a `text`, as before.
-An app of 0.8.1 with an older service gets no `legend`, and words it in durations as well.
-
-The fixtures 0.8.1 adds are in `elamond/fixtures/0.8.1/`: `ui-legend.toml` (the settings: four
-timelines of the 0.7 fixture station, without `legend` and with each of its values), with what an
-app shows under each in its comments; `ui-legend.json` (its `ui` for an admin `android` client).
-They move up beside the others once the service writes them there and the app reads them.
-
-### What came with elamond 0.9
-
-Events: what the rules of the settings and `elamond notify` tell, kept by the service, sent on by
-it to ntfy topics, and shown by a `log`. The API stays 2 and `widgets` 3: a `log` of the service's
-events is a `log`, its lines and its state those of a journal's, so an app of 0.8 shows it as it
-is. Nothing a client may ask makes an event, a rule or a target: they are the settings' and the
-computer's own.
-
-| new | where |
-|---|---|
-| `scope` `events` of `log` | [widgets in `ui`](#widgets-in-ui), [its state](#a-logs-state), [`GET /api/v1/log`](#get-apiv1log) |
-
-What an older app sees of a 0.9 service: an app of 0.8 or 0.8.1 shows the events as any `log`
-(the standard `events` dashboard, behind Control's Events button); an app of 0.7 or before gets
-the `log` as a `text` saying to update, as it does a journal's. An app of 0.9 with an older
-service finds no such `log` in its `ui`.
-
-The fixtures 0.9 adds are in `elamond/fixtures/0.9/`: `ui-events.toml` (the settings: the rules
-elamond starts with, a rule of the settings' own and a target, and a dashboard of the events) with
-the readings and what each rule made of them in its comments; `ui-events.json` (its `ui` for an
-admin `android` client); `stream-events.json` (the dashboard's first `data` line); `log-events.json`
-(`GET /api/v1/log` of it, before its oldest line); `events.jsonl` (the file the events are kept
-in); `ntfy.json` (what the target and one with names are sent for each event: the bodies of the
-requests to ntfy, the topic in them a placeholder).
-
-### What came with elamond 0.10
-
-Monitors turned on and off, their pictures and their brightness, under Hyprland; and dashboards an
-Android profile shows outside the app. The API stays 2 and `widgets` 3: the monitors are acted on
-with the `toggle`s and `slider`s there are, typing a monitor's name is a choice's `confirm_text` as
-a station's command has had since 0.7, and the profile's new keys are ones a client may ignore.
-
-| new | where |
-|---|---|
-| `display_control` in `service.features` | [`ui`](#get-apiv1ui) |
-| actions of kind `display` (`display.output.<name>`, `display.dpms.<name>`, `display.brightness.<name>`); `failed` with `not_applied` or `waiting_for_a_screen` | [monitors](#monitors-kind-display) |
-| the fields `enabled`, `headless`, `scale` and `brightness` of the `displays` collection; the values `display.<key>.output`, `.dpms` and `.brightness` | [config.md](config.md#collections) |
-| `widget`, `widget_minutes`, `tiles` and `card` in the profile's `android`; the dashboards they name in `dashboards` | [profiles](#profiles), [`ui`](#get-apiv1ui) |
-
-What an app of 0.9 or before (back to 0.7) sees of a 0.10 service: the Displays table as before,
-with each monitor's state as Hyprland has it, and the Monitors group of Control: a switch for each
-monitor and one for its picture, and a brightness slider, which it runs as any other; turning off
-the last monitor that shows a picture asks it to type the monitor's name, as it does a station's
-command. It unlocks for a `display` action as for `actions`, as for any kind it doesn't know. The
-profile's dashboards for the app's widget, tiles and card are in its `ui` among the others, and it
-shows none of them. An app of 0.10 with an older service: no `display_control`, so no Monitors
-group; the profile names no dashboards, so its home-screen widget says where to name one, its tiles
-have no action, and the computer's card shows what it did before.
-
-The fixtures 0.10 adds are in `elamond/fixtures/0.10/`: `ui-displays.toml` (the settings: a
-Control with the Displays table and the Monitors group, and a profile whose `android` names a
-widget's, the tiles' and a card's dashboard), with what Hyprland says in its comments;
-`ui-displays.json` (its `ui` for an admin `android` client); `stream-displays.json` (Control's data
-line); `snapshot-widget.json` (`GET /api/v1/snapshot?dashboard=phone&history=0`, the widget's
-dashboard); `action-display-typed.json` (the last screen turned off, its name typed);
-`actions-displays.json` (the answers to a monitor's action, by case).
-
-### What came with elamond 0.11
-
-A web page the service serves itself, and an admin API behind a role above `admin`. The API stays 2,
-`widgets` 3 and the settings schema 3: the page is a client of kind `web` that reads `ui` and the
-stream as the app does; the rest is new routes, a new role and new optional fields.
-
-| new | where |
-|---|---|
-| `GET /` and `GET /web/<file>`: the page, without a token | [the page](#the-page) |
-| pairing a client of kind `web`: a cookie instead of `token` in the answer; the cookie as the token | [pairing a browser](#pairing-a-browser) |
-| `fingerprint` in `hello` | [`hello`](#get-apiv1hello-no-token) |
-| the role `owner`, above `admin` | [roles](#roles) |
-| `admin` and `editor` in `service.features`, for the roles the admin API is open to | [`ui`](#get-apiv1ui) |
-| `/api/v1/admin/…`: the service's state, the settings, the clients, pairing from the page, `control off`, the settings files, a preview from a draft | [admin API](#admin-api) |
-| `/api/v1/admin/editor…`: dashboards, their widgets and the profiles' tabs, written by the service from forms | [the dashboard editor](#the-dashboard-editor) |
-| the errors `bad_origin`, `admin_off`, `writes_off`, `read_only`, `at_computer`, `bad_name`, `changed_on_disk`, `bad_settings` | [errors](#errors) |
-| `[web]` in the settings | [config.md](config.md#the-web-page-and-the-admin-api) |
-
-What an app of 0.10.1 or before sees of a 0.11 service: what it saw of 0.10, `fingerprint` in
-`hello` and the new `features` among those it ignores; a phone given the role `owner` shows it by
-its name, as a role it doesn't know, and works as an `admin`. An app of 0.11 with an older service:
-no `editor` in `features`, so no editor.
-
-The fixtures 0.11 adds are in `elamond/fixtures/0.11/`: `pair-web.json` (pairing a browser: the
-request's headers, the answer's `Set-Cookie` and body), `hello.json`, `admin-state.json`,
-`admin-settings.json` (with `admin-settings.toml`, the settings it is made from),
-`admin-clients.json`, `admin-pairing.json`, `admin-file.json`, `admin-check.json` (a draft with a
-mistake, and a sound one with its difference), `admin-save.json` (the answers to saving, by case),
-`admin-preview.json`, `editor.json` (the description the editor builds its forms from),
-`editor-dashboard.json` (a dashboard written from the editor: the request, and the file it makes),
-`editor-profile.json`, `ui-owner.json` (`ui` for an `owner` of kind `web`).
-
-### What came with elamond 0.11.6
-
-The long ranges of graphs and timelines are the settings' to name
-([`[history] ranges`](config.md#the-long-history)), where there were six. The API stays 2,
-`widgets` 3 and the settings schema 3: nothing is added but what a name may be.
-
-| new | where |
-|---|---|
-| `ranges` of `graph` and `timeline` holds any [range names](#range-names), as the settings list them; without the key in the settings, the six there were | [widgets in `ui`](#widgets-in-ui) |
-| `range` of `/history` is any range name, whether `ranges` lists it or not | [`GET /api/v1/history`](#get-apiv1history) |
-
-What an app of 0.11.5 or before sees of a 0.11.6 service whose settings name ranges of their own:
-the chips of the names it knows (`1h`, `24h`, `7d`, `30d`, `1y`, `all`) and none for the others,
-which it leaves out as it does any name it can't read. Any client must: a name of another shape
-is skipped, never an error. An app or a page of 0.11.6 with an older service gets the six names in
-`ranges`; were it to ask that service for another, the answer would be 400 `bad_param`.
-
-Zooming a graph or a timeline, which the app and the page of 0.11.6 do, is the client's alone: it
-shows closer the points it already has of the range, and asks the service for nothing new.
-
-The fixtures 0.11.6 adds: `range-names.json` (names with the seconds they span and how a chip says
-them, what is no name, and the chips a list makes), which the service's, the page's and the app's
-tests all read; `0.11.6/ui-ranges.toml` and `ui-ranges.json` (settings that name nine ranges, and
-their `ui`); and `zoom.json`, not of the protocol: the arithmetic of a zoomed chart the page and
-the app share. `0.11/editor.json` changes in one hint, that of a widget's `ranges`.
-
-### What came with elamond 0.11.7
-
-Nothing is added or changed in the API, `ui` or the settings. One thing behaves otherwise: an
-[action](#post-apiv1actionsid), once begun, is no longer ended when its request goes away. It runs on
-to its end or its `timeout`, the [activity log](#activity-log) says how it ended, and it is still
-running (a second run answers `failed`, the action is running already) until then. A client that
-closes the connection before the answer, or loses it, can't learn from the service how the action
-ended; the apps of 0.11.7 say that the answer didn't arrive and the action may have run. With a
-service before 0.11.7, closing the connection ends the action.
 
 ## Discovery
 
@@ -403,10 +208,9 @@ the service answers 401 `{ "error": "unauthorized" }`. A phone removed with `ela
 The token is all the service knows a phone by: whatever the app asks before using it (unlocking
 the phone, say) only the app enforces, so a token copied off a phone works without it. That is
 what `elamond revoke` is for, and what a phone that forgets the computer asks itself
-([`unpair`](#post-apiv1unpair)). A phone that holds another's token (the app before 0.6.2 carried
-one over with Export pairings) is the phone it was given to, until it pairs itself. Before 1.0 it
-could ask for a key of its own instead: such an entry is *added with the key of* the old one, and
-stays so. The two are a family: they share one share of the activity log. `elamond revoke
+([`unpair`](#post-apiv1unpair)). Phones paired by the oldest
+apps may be *added with the key of* another. The two are a family: they share one share of the activity
+log. `elamond revoke
 ID` of the old one leaves the new one paired and names it loudly; `elamond revoke ID --with-added`
 unpairs the whole family (by the old one's id even once it is gone), and `elamond clients role ID
 ROLE --with-added` changes all their roles. `elamond backup` and `elamond restore` carry the
@@ -429,18 +233,15 @@ so that `elamond pair` offers it to the phone when it pairs again. The service's
 500 `storage` when the list of phones can't be written, or no longer parses (it is never written
 over).
 
-A service before 0.6.2 answers 404 `not_found`; a client then forgets the computer all the same and
-says to run `elamond revoke` there, as it does when it can't reach the computer.
+A client that can't reach the computer forgets it all the same, and says to run `elamond revoke`
+there.
 
 ## A new certificate
 
 `elamond rotate-cert` gives the service a new key and certificate, deleting the old key; its id
 stays the same. The service presents the new certificate within seconds (from the next connection;
 those open keep theirs). Nothing leads a phone from the certificate it pinned to the new one: every
-phone sees the certificate changed, and is unpaired (`elamond revoke`) and paired again. Services
-before 0.6.2 also signed a new certificate over with the old one, served at
-`GET /api/v1/identity/rotations`; that route is gone (404 `not_found`), and an app that asks it
-reports the certificate changed.
+phone sees the certificate changed, and is unpaired (`elamond revoke`) and paired again.
 
 ## The page
 
@@ -502,7 +303,7 @@ page sends the cookie at all; a page on another port of the same host is the sam
 and `Sec-Fetch-Site` is what tells it apart.
 
 [`POST /api/v1/unpair`](#post-apiv1unpair) by the cookie (*Forget this browser*) unpairs the
-browser and clears the cookie. `elamond clients` shows a browser as `web 0.11.0`, by its name.
+browser and clears the cookie. `elamond clients` shows a browser as `web 1.0.0`, by its name.
 A browser has a profile of its own in [phones.toml](config.md#phones), as a phone has.
 
 The page shows the certificate's fingerprint (from `hello`) beside what to compare it with: the one
@@ -559,12 +360,12 @@ client whose profile the settings no longer have gets `default_profile`.
 
 What the client shows: its profile, its tabs, the dashboards and the actions, all as far as its role
 goes. Query: `widgets`, the widget types the client draws, comma-separated
-(`widgets=value,gauge,meter,status,graph,list,table,button,toggle,select,slider,text,group,media,timeline,log`).
+(`widgets=value,gauge,meter,status,graph,list,bars,table,button,toggle,select,slider,text,group,media,timeline,log`).
 
 ```json
 {
   "version": "5c1f0e2a9d3b7a41",
-  "service": { "id": "…", "name": "…", "version": "0.11.0", "interval_ms": 1000, "history_seconds": 600,
+  "service": { "id": "…", "name": "…", "version": "1.0.0", "interval_ms": 1000, "history_seconds": 600,
                "features": ["control", "media", "power", "power_profiles", "processes", "units", "ups"],
                "endpoints": ["192.0.2.10", "100.64.0.7", "desk.example.net"] },
   "role": "admin",
@@ -648,10 +449,10 @@ reads, beside `id`, `type`, `span`, `label`, `icon`, `color` and `open`:
 | `group` | `widgets`, `collapsed` |
 | every type | `caption` (`true` when it holds values: its text comes in the state), `collapsed` (`table`) |
 | `media` | |
-| `log` | `scope` (`system`, `user` or `unit`), `unit` (with `scope` `unit`), `level`, `lines`, `search` (bool) |
+| `log` | `scope` (`system`, `user`, `unit` or `events`), `unit` (with `scope` `unit`), `level`, `lines`, `search` (bool) |
 
 `ranges` is a list of [range names](#range-names), `["1h", "24h", "7d", "30d", "1y", "all"]` unless
-the settings' `[history] ranges` names others (since 0.11.6), on a `graph` (not a `small` one) and
+the settings' `[history] ranges` names others, on a `graph` (not a `small` one) and
 on a `timeline`, unless the widget's settings say `ranges = false` or the settings' list is empty:
 the long ranges the widget offers, which [`/history`](#get-apiv1history) answers for it. A client
 offers them beside the widget's own `range`, which the stream fills as before: say chips `10 min`
@@ -694,7 +495,7 @@ station's command it doesn't offer, or `commands` doesn't allow) leaves the togg
 
 A `log` shows lines of the systemd journal ([config.md](config.md#the-journal-log)): `scope` is
 `system` (as far as the service's user may read it), `user` (that user's own), `unit` (the journal
-of `unit`, a link's unit) or, from 0.9, `events` (no journal: the service's own
+of `unit`, a link's unit) or `events` (no journal: the service's own
 [events](config.md#events-and-notifications)); `level` the least level it shows at first, of
 `debug`, `info`, `notice`, `warning`, `error` and `critical`; `lines` how many a client keeps on
 screen (10–1000); `search` whether it offers a search field. Its lines come in the stream
@@ -704,12 +505,11 @@ role the settings give the events (`[events]`'s `role`).
 
 ### Row actions that open a dashboard
 
-A table's row action is `{ action, label, params }` or, from widgets 3, `{ open, label }`: `open`
+A table's row action is `{ action, label, params }` or `{ open, label }`: `open`
 names a dashboard made `for_each` over the table's `source`, and the action on a row opens
 `<open>.<the row's key>` (`unit_log` on the row of the link `example`: `unit_log.example`). A
 client shows it only on the rows whose dashboard is in its `ui`, where each of those dashboards
-is. A client that doesn't list `log` gets no row action with `open` (an app before 0.8 reads
-`action` as required), nor the dashboards only those open.
+is. A client that doesn't list `log` gets no row action with `open`, nor the dashboards only those open.
 
 ### What a client can't draw
 
@@ -855,7 +655,7 @@ Each key is optional. `sort` asks a table, by its widget id, for another of its 
 (descending); `null` in place of a field (`{ "processes/table": null }`) returns the table to its own
 `sort`, field and direction.
 
-`log` (from elamond 0.8) asks a `log`, by its widget id, for another filter:
+`log` asks a `log`, by its widget id, for another filter:
 
 ```json
 { "log": { "sources/app_log": { "level": "error", "search": "timeout" }, "sources/journal": null } }
@@ -895,7 +695,7 @@ every hour from then on. Query:
 | name | |
 |---|---|
 | `widget` | the id of a `graph` or a `timeline` in the client's `ui`: the one it has now, for its role, profile and the widget types it last said it draws |
-| `range` | a [range name](#range-names): `1h`, `24h`, `7d`, `30d`, `1y`, `all`, and since 0.11.6 any other, `36h` or `90d` |
+| `range` | a [range name](#range-names): `1h`, `24h`, `7d`, `30d`, `1y`, `all`, or any other, `36h` or `90d` |
 
 A graph's:
 
@@ -942,12 +742,11 @@ A timeline's:
 change the service has kept); `segments` cover that, by the rules of a timeline's state in the
 [stream](#get-apiv1stream).
 
-Any range name is answered, whatever `ranges` lists (before 0.11.6, any of the six there were, and
-400 for another). 404 `no_such_widget` for an id that
+Any range name is answered, whatever `ranges` lists. 404 `no_such_widget` for an id that
 isn't a `graph` or a `timeline` in the client's `ui`: as everywhere, a client gets the history only
 of what its role sees. 400 `bad_param`, with `widget` or `range` in `message`, for one missing or
 not one of those (a `range` that is no name); 500 `storage` when the history can't be read at all
-(a file that can't be read is taken as empty). A service before 0.7 answers 404 `not_found`; its `ui` has no `ranges` either.
+(a file that can't be read is taken as empty).
 
 ## `GET /api/v1/log`
 
@@ -976,7 +775,7 @@ runs `journalctl`, for 5 seconds at most, two such requests at a time (others wa
 `widget`, `before`, `level` or `search` in `message`, for one missing where it is needed or not as
 above. For a `log` of `scope` `events` the service answers from the events it keeps, at once,
 100 lines a page. 502 `failed` when `journalctl` can't be run (its error in `message`) or takes longer
-(`timed_out`). A service before 0.8 answers 404 `not_found`.
+(`timed_out`).
 
 ## `POST /api/v1/actions/{id}`
 
@@ -997,13 +796,13 @@ for one it can that the client's role may not run (so not in its `ui`), `control
 `not_permitted`, `confirm_required`; 409 `process_changed`; 502 `failed` with a `message`.
 They are checked in this order: the role, control, then the parameters. The body is
 `{ "params": … }`, and `confirm_text` for a command that is typed in; a client leaves
-`confirm_text` out otherwise, and a service before 0.7 ignores it. An action that has begun runs on
-when its request goes away (with 0.11.7): the answer is the only word on how it ended a client gets.
+`confirm_text` out otherwise. An action that has begun runs on
+when its request goes away: the answer is the only word on how it ended a client gets.
 
 `process.signal` with `start` signals only the process that started then: if the pid now belongs to
 another, 409 `process_changed`; a negative `start` is 400 `bad_param`. `unit.*` act on the unit of
 the link given, only one the settings name; system units also need polkit's leave
-([the guide](guide.md#power-the-profile-and-system-units-polkit)).
+([the guide](guide.md#power-and-system-units)).
 
 ### Station actions (kind `nut`)
 
@@ -1138,6 +937,9 @@ journal (`journalctl --user -u elamond`).
 
 ## Admin API
 
+The page's own, and [not frozen](#what-is-frozen-with-10), but for
+[the dashboard editor](#the-dashboard-editor).
+
 For the role `[web] role` names (`owner` unless the settings say) and above, whether by the cookie
 of a browser or the `Bearer` token of a phone; any other role gets 403 `not_allowed`, and with
 `[web] admin = false` every role gets 403 `admin_off` (the editor's routes too with
@@ -1163,13 +965,13 @@ doesn't (400 `bad_param`). Only the person at the computer lets go of `elamond c
 
 ```json
 {
-  "service": { "id": "…", "name": "desk", "version": "0.11.0", "started": 1763550000, "features": ["control", "processes"],
+  "service": { "id": "…", "name": "desk", "version": "1.0.0", "started": 1763550000, "features": ["control", "processes"],
                "fingerprint": "…64 hex…", "listening": ["192.0.2.7:47823"], "endpoints": ["192.0.2.7", "desk.example.net"] },
   "control": { "enabled": true, "off_reason": null, "held_off_since": null },
   "web": { "page": true, "admin": true, "write": true, "editor": true, "role": "owner", "editor_file": "elamond.d/zz-editor.toml",
            "certificate": { "name": "desk.example.net", "ok": true, "until": 1771000000, "message": "valid until 2026-02-13" } },
   "settings": { "sound": true, "message": null, "generation": 3 },
-  "setup": [{ "ok": true, "text": "The unit elamond.service runs elamond 0.11.0" }],
+  "setup": [{ "ok": true, "text": "The unit elamond.service runs elamond 1.0.0" }],
   "files": [{ "name": "elamond.toml", "kind": "main", "writable": false, "why": "set in Nix: change it in your NixOS or Home Manager configuration",
               "hash": "…", "size": 1200, "modified": 1763540000 }, …],
   "you": { "id": "…", "role": "owner" }
@@ -1217,7 +1019,7 @@ with its file and line.
 ```json
 {
   "clients": [{ "id": "…", "name": "Pixel 9", "role": "admin", "profile": "pixel-9", "own_profile": "pixel-9", "kind": "android",
-                "app": "android/0.11.0", "address": "192.0.2.20", "seen": 1763550000, "created": 1763000000,
+                "app": "android/1.0.0", "address": "192.0.2.20", "seen": 1763550000, "created": 1763000000,
                 "from": null, "added": [], "you": false }, …],
   "roles": ["glance", "monitor", "operate", "admin", "owner"],
   "can_give": ["glance", "monitor", "operate", "admin", "owner"],
@@ -1255,7 +1057,7 @@ Revoking itself, a browser's answer clears its cookie.
 ```
 
 or `{ "code": null }`. `qr.modules` is the QR code's modules row by row, `1` dark, `size` to a row;
-`app` is the link the app's scanner takes, `web` the page's address with the code. `ask` is the
+`app` is the link the phone's camera opens in the app, `web` the page's address with the code. `ask` is the
 client that gave the right code and waits to be let in (with `replaces`, the entry it proved it was,
 and `offer`, a profile left by an unpaired client of its name), else `null`. A code made from the
 page takes the place of any pending one (an `elamond pair` waiting with that one stops) and always
@@ -1324,7 +1126,7 @@ is the admin panel's, which that doesn't close.
 ## The dashboard editor
 
 Forms for dashboards and the profiles' tabs, for those the admin API is open to with `[web] editor`
-on: the page and the app 0.11 have it. What the forms offer the service describes, from the same
+on: the page and the app have it. What the forms offer the service describes, from the same
 tables that make `elamond schema`; the client keeps no list of widget types, keys or values of its
 own. The service writes what is sent to a drop-in of its own, `[web] editor_file`
 (`elamond.d/zz-editor.toml` unless the settings say), in TOML it makes itself.
@@ -1436,8 +1238,3 @@ screen to wake to turn one on). A request whose JSON or query the service can't 
 plain-text 400, 415 or 422, and a body over its limit (4 KiB for `pair`, `actions`,
 `stream` and the admin API's, 1 MiB for those that carry a settings file) a plain-text 413; JSON is
 the answer's type with a code, plain text without.
-
-In [`errors.json`](../elamond/fixtures/errors.json) the codes come in this table's order:
-`confirm_required` after `not_allowed`, `no_such_widget` after `no_such_dashboard`; those elamond
-0.11 added after the others of their status (`bad_name` after `unknown_signal`, `bad_origin` …
-`at_computer` after `confirm_required`, `changed_on_disk` after `process_changed`).

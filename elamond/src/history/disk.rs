@@ -2,7 +2,8 @@
 //! (`10s`, `5m`, `1h`) a file of 8-byte records, a `u32` LE slot (Unix seconds over the tier's
 //! step) and an `f32` LE mean of the readings in it. Points are made in memory as readings come,
 //! and appended every `cadence::HISTORY_FLUSH` and as the service stops, never synced: a crash
-//! loses those minutes at most. A partial record at a file's end is taken as not there, a slot
+//! loses those minutes, and the hour's point in the making; a restart leaves the slot it falls in with
+//! the mean of what came after it. A partial record at a file's end is taken as not there, a slot
 //! written twice as its later record, a file that can't be read as empty; a 10-second or 5-minute
 //! file is rewritten with its window alone once it holds twice as much.
 

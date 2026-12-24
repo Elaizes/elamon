@@ -10,6 +10,8 @@ mod commands;
 mod consts;
 mod control;
 mod displays;
+#[cfg(test)]
+mod docs;
 mod errors;
 mod events;
 mod feeds;

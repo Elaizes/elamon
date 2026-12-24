@@ -1,201 +1,184 @@
-# Elamon settings reference (settings schema 3)
+# Elamon settings reference
 
-Everything the app and the web page show, and everything a phone may run, is set on the computer, in
-elamond's settings: the dashboards and their widgets, the actions, how each phone looks and behaves
-(its *profile*). The app keeps nothing of it but its own scale and, if you turn it on, a theme of
-its own; it draws what the service describes. These settings are TOML on every distribution; on
-NixOS the module's `settings` mirror them one to one.
+Every key of the settings, schema 3. For a first button or panel, start with [the guide](guide.md); this
+page is for looking things up.
 
-The files are all there is. The service reads these, in this order, a later one adding to and
-overriding an earlier one, and nothing under them:
-
-1. `~/.config/elamon/elamond.toml` (or the file `ELAMON_CONFIG` names): the whole of the settings,
-   as `elamond setup` or the service's first start writes it ([the starter file](#the-starter-file))
-   and you change it;
-2. `~/.config/elamon/elamond.d/*.toml`, by name: drop-ins, among them [`phones.toml`](#phones),
-   where each paired phone has a profile of its own.
-
-What isn't in them the service doesn't have: a dashboard taken out of elamond.toml is gone, not
-put back from somewhere. Only the built-in actions (`power.*`, `profile.set`, `unit.*`…) come
-with elamond itself, being what it can do rather than settings.
-
-A table with an id (`[dashboards.power]`, `[actions.mode]`, `[links.jellyfin]`, `[profiles.owner]`,
-`[templates.history]`, `[sources.eco]`) merges with the one of the same id before it, key by key, as
-`[history]` does; a list (`widgets`, `listen`, `dashboards` in a profile, `commands` or `command` of
-a source) replaces the one before it whole. So a drop-in can add a dashboard, change one key of one
-in elamond.toml, or replace its widgets.
-
-`elamond check [FILE]` reads the settings as the service would and names the file and line of each
-mistake; `elamond edit [FILE]` opens the file in `$VISUAL` or `$EDITOR` and doesn't keep a broken
-one; `elamond schema` prints the JSON Schema of these settings, for editors that check TOML against
-one (taplo, Even Better TOML: `#:schema` at the top of the file, as the starter files have it);
-`elamond defaults` prints the settings elamond starts with
-([below](#the-defaults-beside-defaultstoml)); `elamond values` lists the values this computer has
-now, and `elamond values <source>` those of a [source](#sources), read there and then.
-
-## The starter file
-
-Where there is no elamond.toml, `elamond setup` and the service's first start write the settings
-elamond starts with, in three files:
-
-- `elamond.toml`, short: `schema = 3` and the top-level keys (control, where it listens, names, the
-  role and profile new phones get), each with a line on what it does, commented-out examples of a
-  link and an action, the `default` profile, and the [`[displays]`](#monitors) and
-  [`[web]`](#the-web-page-and-the-admin-api) tables;
-- `elamond.d/dashboards.toml` (unless one is there already): every standard dashboard (`header`,
-  `overview`, `ups`, `processes`, `sensors`, `control`, and the pages their tiles open) and the
-  templates they use;
-- `elamond.d/events.toml` (unless one is there already): `[events]` and the standard rules
-  ([Events and notifications](#events-and-notifications)).
-
-Together they are the whole of the settings, as one file would be: nothing is built in under
-them (but the keys of `[events]`, which are those of events.toml where the settings leave them
-out). All are yours from then on: elamond never writes them again. Each begins with a line for
-editors, `#:schema elamond-schema.json` (`../elamond-schema.json` in elamond.d/), naming the JSON
-Schema of the settings that the service keeps beside them, as it keeps defaults.toml; editors that
-read it (taplo, Even Better TOML) then suggest keys and mark mistakes.
-
-```toml
-#:schema elamond-schema.json
-…
-schema = 3
-
-# Let paired phones act on this computer (power, the power profile, units, media, the actions
-# below), each as far as its role allows.
-control = false
-…
-[profiles.default]
-name = "Default"
-theme = "system"
-…
-```
-
-dashboards.toml is read after elamond.toml and before the drop-ins whose names come after its own,
-phones.toml among them; a drop-in that changes a standard dashboard is named so it comes after it
-(`elamond.d/mine.toml`), or the change is made in dashboards.toml itself. An elamond.toml of 0.6.1,
-the whole of the settings in one file, stays as it is and as good: the two files are only how a new
-start is laid out.
-
-An empty elamond.toml is sound settings too, of no dashboards and no profiles: phones paired with
-it see nothing. `elamond check` says so: it warns of settings without dashboards, and of a
-`default_profile` that isn't among the profiles. Where there is no elamond.toml at all, the service
-writes the starter files at its next start ([above](#the-starter-file)); until then the drop-ins are
-all there is.
-
-`schema` says which settings these are. `3` is a whole file, as this page describes; another number
-is a mistake (a file written for a newer elamond). A drop-in may say `schema = 3` too, and nothing
-else.
-
-### The defaults beside: defaults.toml
-
-The service keeps `~/.config/elamon/defaults.toml` beside your settings: the settings each version
-of elamond starts with, read-only, for you to compare and copy from. It isn't read as settings
-(only elamond.toml and elamond.d/ are). Its first line names the version that wrote it; when another
-version starts, it writes its own and keeps the one before as `defaults.toml.old`.
-
-| command | |
+| | |
 |---|---|
-| `elamond defaults` | prints the settings elamond starts with: the three starter files (`elamond.toml`, `elamond.d/dashboards.toml`, `elamond.d/events.toml`) as one, from `schema` on |
-| `elamond defaults --diff` | what in your settings is other than in those, and what changed in them between defaults.toml.old and this version: by table, `added`, `changed` (and which keys) or `removed` |
-| `elamond defaults TABLE` | one table of them, as TOML to copy into your settings: `dashboards.sensors`, `profiles.default`, `templates.sensor_table`, or a whole part: `rules`, `events`, `displays`, `web` |
+| [How the settings work](#how-the-settings-work) | files, order, commands, when changes apply |
+| [Top level](#top-level) | where the service listens, its names, new phones' role and profile |
+| [Phones](#phones), [Profiles](#profiles) | each phone's own profile, and what a profile holds |
+| [Dashboards](#dashboards), [Widgets](#widgets), [Values](#values) | what the screens show |
+| [Links](#links), [Actions](#actions), [Monitors](#monitors) | what phones may do |
+| [Sources](#sources) | UPSes, and readings of your own |
+| [The long history](#the-long-history), [Events and notifications](#events-and-notifications) | what is kept, and what is told |
+| [The web page and the admin API](#the-web-page-and-the-admin-api) | the page, its certificate, the editor |
+
+## How the settings work
+
+Everything the app and the web page show, and everything a phone may run, is in TOML files on the
+computer. Under Nix, [the module's `settings`](nixos.md#settings) mirror them one to one.
+
+| File in `~/.config/elamon` | Holds | Written by |
+|---|---|---|
+| `elamond.toml` | the top-level keys, links, actions, the `default` profile, [`[displays]`](#monitors), [`[web]`](#the-web-page-and-the-admin-api) | the service, once; then you |
+| `elamond.d/dashboards.toml` | the standard dashboards and their templates | the service, once; then you |
+| `elamond.d/events.toml` | `[events]` and the standard rules | the service, once; then you |
+| `elamond.d/phones.toml` | a small profile for each paired phone ([Phones](#phones)) | the service, as phones pair; you add keys |
+| `elamond.d/zz-editor.toml` | what the dashboard editor saved | the service |
+| `elamond.d/*.toml` | your own additions, such as `mine.toml` | you |
+| `defaults.toml`, `elamond-schema.json` | the settings this version starts with, and their JSON Schema; **not read as settings** | the service, at each new version |
+| `backups/` | files as they were before the page or the editor wrote them; **not read as settings** | the service |
+
+**The files are all there is.** Nothing is built in under them: take out the `sensors` dashboard or the
+`disk` rule, and it is gone. Two exceptions: the [built-in actions](#built-in-actions), which are what
+elamond can do rather than settings, and the keys of `[events]`, which are those of the starting
+events.toml wherever yours leave them out. A `[displays]` or `[web]` key left out has its default.
+
+**Order.** `elamond.toml` is read first, then `elamond.d/*.toml` by name. A later file wins:
+
+- a table with an id (`[dashboards.mine]`, `[rules.disk]`, `[profiles.default]`) is merged with the same
+  one before it, key by key;
+- a list (`widgets`, a profile's `dashboards`, `listen`, `names`, a `command`) replaces the whole list
+  before it.
+
+So a drop-in that changes something standard has to sort after `dashboards.toml` or `events.toml`:
+`mine.toml` does. The same key in elamond.toml is overridden without a word.
+
+**Commands:**
+
+| | |
+|---|---|
+| `elamond check [FILE]` | read the settings as the service would and name the file and line of each mistake |
+| `elamond edit [FILE]` | open `elamond.toml`, or a drop-in, in `$VISUAL`, `$EDITOR` or `vi`. An edit with a mistake doesn't replace the file; it is kept beside it as `FILE.broken` |
+| `elamond values [SOURCE]` | every value this computer has now, or those of one [source](#sources) |
+| `elamond defaults` | the settings elamond starts with ([below](#the-defaults)) |
+| `elamond schema` | the JSON Schema, for an editor that suggests keys (taplo, Even Better TOML). The starting files name it in their first line |
+
+**When a change applies.** Within seconds; an open phone gets its new tabs by itself.
+`systemctl --user reload elamond` makes it at once. Only `port`, `listen`, `name`, `mdns`,
+`interval_ms` and `history_minutes` need a restart: `systemctl --user restart elamond`.
+
+**A mistake** doesn't stop a running service. It goes on with the settings it had, but control is off
+until the files read again. At its start, the service stops at a mistake.
+
+**Secrets** go in a file only you can read (`chmod 600`), which a key names: `password_file`,
+`token_file`, `topic_file`. Where there is no such key, put the secret in the script an action runs.
+`elamond backup` copies the settings files as they are.
+
+**The service's own state** is in `~/.local/share/elamon`: its certificate, the paired phones, the
+activity log, the events, the long history. Without it, every phone has to pair again.
+
+**Variables.** The folders follow `XDG_CONFIG_HOME` and `XDG_DATA_HOME`.
+
+| Variable | Names |
+|---|---|
+| `ELAMON_CONFIG_DIR` | the settings folder |
+| `ELAMON_DATA_DIR` | the state folder |
+| `ELAMON_CONFIG` | the file read in place of `elamond.toml` (the NixOS module sets it) |
+| `ELAMON_PCI_IDS` | the PCI database graphics cards' names come from |
+| `ELAMON_NVML_LIB` | NVIDIA's management library, when it isn't found by itself |
+
+**How time is written.** A key's name says its unit; without one, it is in seconds.
+
+| Keys | In |
+|---|---|
+| `interval_ms`, `background_ms` | milliseconds |
+| `interval`, `timeout`, `for`, `clear_for`, `again`, `background`, `every`, `wait`, `ddc_every`, `retry`, `retry_max`, `expire`, `per`, a widget's `range` | seconds |
+| `history_minutes`, `widget_minutes` | minutes |
+| `keep_days`, `cookie_days`, `[history] keep` | days |
+| `[history] ranges` | names: `"12h"`, `"7d"`, `"1y"`, `"all"` |
+| `unlock.grace` | `"every_time"`, `"1m"`, `"5m"` |
+
+**Ids** of dashboards, actions, links, profiles, templates, widgets, parameters and sources are 1 to 32
+characters of `a-z`, `0-9`, `_` and `-`, and start with a letter or a digit. Ids with a dot are the
+service's own.
+
+**`schema = 3`** at the top of elamond.toml says which settings these are. A drop-in may leave it out.
+Another number is a mistake.
+
+**What the settings can't do.** They belong to one computer: a phone paired with three has a profile on
+each. One widget of a standard dashboard can't be changed alone, as `widgets` is one list. A profile
+doesn't switch by itself, by time or by network.
+
+### The defaults
+
+The service never rewrites your settings, so a new version's new dashboards and rules don't appear by
+themselves. To see and take them:
+
+| | |
+|---|---|
+| `elamond defaults` | the settings elamond starts with, as one file |
+| `elamond defaults TABLE` | one table to copy: `dashboards.sensors`, `profiles.default`, or a whole part: `rules`, `events`, `displays`, `web` |
+| `elamond defaults --diff` | where yours differ, and what the last update changed in the defaults |
 
 ```
 $ elamond defaults --diff
-Your settings beside the defaults of elamond 0.6.1:
+Your settings beside the defaults of elamond 1.0.0:
   changed  (top level)          control, listen
-  changed  profiles.default     theme
-  added    profiles.owner
   added    dashboards.desk
-  added    actions.mode
-  removed  dashboards.battery
-
-What changed in the defaults since elamond 0.6.0 (defaults.toml.old):
-  changed  dashboards.sensors   widgets
-
-Copy a table to start from: elamond defaults dashboards.sensors
+  added    actions.backup
+…
 ```
 
-A table the version before didn't have, or changed, is one your settings may want: the new version
-doesn't add it to them by itself.
+`defaults.toml` holds the same as `elamond defaults`; the one of the version before is kept as
+`defaults.toml.old`. Under Nix, the defaults follow the version by themselves.
 
-### Nix
-
-On NixOS and with Home Manager, `services.elamond.settings` holds the defaults with `mkDefault`, and
-`schema = 3`: what you set there overrides them key by key, a list (a dashboard's `widgets`)
-replacing theirs whole, and a table of your own (`dashboards.desk`, `profiles.owner`) adds to them.
-`services.elamond.defaults` holds them as they are, read-only. The settings are written into the Nix
-store and `ELAMON_CONFIG` names them (Home Manager links elamond.toml to them); the drop-ins in
-~/.config/elamon/elamond.d/, phones.toml among them, are still your own to write. Under the NixOS
-module, an elamond.toml of your own in ~/.config/elamon is read right after the module's, as a
-drop-in would be, so nothing it held is lost; the journal and `elamond check` say so.
+If there is no elamond.toml, the service writes those starting files that are missing at its next start. An empty one is sound,
+and phones then see nothing: `elamond check` warns of it.
 
 ## Phones
 
-Each paired phone, and each paired browser, has a profile of its own, in
-`~/.config/elamon/elamond.d/phones.toml`: a drop-in the service writes when a phone pairs, which is
-yours to edit like any other. A key you add to a
-phone's table changes how that phone looks, at once; `use` names the profile it starts from.
+Each paired phone and browser has a profile of its own in `elamond.d/phones.toml`. The service adds its
+table as it pairs:
 
 ```toml
-# Profiles of the paired phones, one each: elamond pair adds them (docs/config.md#phones).
-# Change how a phone looks here, key by key; `use` is the profile it starts from.
-
 # Pixel 9, paired 2026-11-12 (0123abcd)
 [profiles.pixel-9]
 name = "Pixel 9"
-use = "owner"
-theme = "dark"
-
-# Pixel 8, paired 2026-11-12 (4567cdef)
-[profiles.pixel-8]
-name = "Pixel 8"
 use = "default"
 ```
 
-| when | phones.toml |
-|---|---|
-| `elamond pair` | a table for the phone, its id from the phone's name (`Pixel 9` → `pixel-9`; one taken already gets `-2`, `-3`…; a name without a letter or digit of `a-z`, `0-9` → `phone`), with `name` (the phone's) and `use`: the profile `--profile` names, or `default_profile`; a comment above says which phone it is. The phone's entry among the paired ones (`elamond clients`) has it as its profile. |
-| `elamond pair --profile ID`, ID a phone's table that no paired phone has | the phone takes that table as its own, as it is, instead of a new one |
-| the same phone pairs again, with its key still good | the new entry takes the table the old one had, and the old entry is unpaired: the app shows its key to the service ([protocol](protocol.md#post-apiv1pair-no-token)) |
-| a phone pairs whose key is gone (the phone was reset, or its entry unpaired), and an unpaired phone of the same name had a table | `elamond pair` asks whether to give that table to it; `--yes` gives it none by name, nor does `--profile`, which decides |
-| a phone on Elamon 0.6.1 gets a key of its own after Import pairings | a table for it, using the profile of the phone the key came from |
-| `elamond revoke` | the phone's table goes when it is as pairing wrote it (`name` and `use` alone) and nothing else has it: no profile uses it, it isn't `default_profile`, no other phone has it as its profile; otherwise it stays, with a note, for a phone paired again to take |
-| the phone forgets the computer (*Forget computer* in the app, [`unpair`](protocol.md#post-apiv1unpair)) | its entry is unpaired, and its table stays, always, with a note above it (`# Unpaired 2026-11-15; kept for a phone paired again (elamond pair offers it to one named "Pixel 9").`): paired again, the phone is offered it by name |
+`use` is the profile it starts from: `default_profile`, or the one `elamond pair --profile` names. Add
+keys below to change this phone alone; it follows at once. The keys are those of [a
+profile](#profiles).
 
-`elamond check` names each table of phones.toml that no paired phone has as its own: when it was
-unpaired (from its note), and that `elamond pair` offers it to a phone of the same name, or that it
-can be taken out. A table a phone has as its profile without it being its own (`elamond clients
-profile`), or that a profile uses, isn't named.
+```toml more
+theme = "dark"
+dashboards = ["overview", "control"]
+```
 
-`elamond clients profile ID PROFILE` still gives a phone any profile of the settings, one shared by
-several phones say; its own table stays in phones.toml, for `elamond clients profile ID <its table>`
-to give back. A phone whose profile is gone from the settings gets `default_profile`.
+- **The id** comes from the phone's name (`Pixel 9` → `pixel-9`, a second one `pixel-9-2`; a name
+  without a Latin letter or digit → `phone`).
+- **The service writes only** new tables, the comment line above each, and takes tables out. Your keys and
+  comments stay as they are. A link in the file's place it leaves alone, and phones then pair without a
+  table.
+- **Paired again**, the same phone keeps its table. A phone that was reset is offered the table a phone of
+  the same name left: `elamond pair` asks. With `--yes` it isn't, and `--profile` decides instead.
+- **`elamond pair --profile ID`** with the table of a phone that is no longer paired gives the new phone
+  that table.
+- **`elamond revoke`** takes the table out if it is as pairing wrote it and nothing else uses it. *Forget
+  computer* in the app always leaves it, with an `# Unpaired` note.
+- `elamond check` names the tables no paired phone has.
 
-The service writes phones.toml only from the lock the paired phones are kept under, in one step
-(a new file renamed over it), keeping its permissions (only yours, for a new one), comments and
-everything else in it as they were; of the comments it changes only the lines it wrote above a
-phone's table, which phone has it and that it was unpaired, when another phone takes the table. A
-link there it leaves alone: a phone then pairs without a table, with `use`'s profile as its
-profile. Settings that wouldn't parse with a new table in, it doesn't write.
-
-Ids — of dashboards, actions, links, profiles, templates, widgets, action parameters and sources
-— are 1 to 32 characters `a-z`, `0-9`, `_` and `-`, starting with a letter or a digit. Ids with a
-dot are the service's own (built-in actions, a station's actions, dashboards made by `for_each`).
+`elamond clients profile ID PROFILE` puts a phone on a shared profile instead, as it is. Its own table
+then waits: `elamond clients profile ID pixel-9` gives it back. A phone whose profile is gone from the
+settings gets `default_profile`.
 
 ## Top level
 
-The default is what a key left out is; the starter file writes most of them out.
+The default is what a key left out is. The starting elamond.toml writes most of them out.
 
 | key | type | default | |
 |---|---|---|---|
-| `schema` | `3` | | which settings these are ([above](#the-starter-file)) |
-| `listen` | list of addresses and interface names (letters, digits and `_.@-`) | `["::"]` | where the service listens ([guide](guide.md#where-the-service-listens)) |
-| `port` | integer | 47823 | |
-| `names` | list of host names | `[]` | names that reach this computer, offered after its addresses: in the pairing link, and to paired phones |
+| `schema` | `3` | | which settings these are ([above](#how-the-settings-work)) |
+| `listen` | list of addresses and interface names (letters, digits and `_.@-`) | `["::"]` | where the service listens ([below](#where-the-service-listens)) |
+| `port` | integer | 47823 | the port phones and browsers connect to. Phones keep the one they were paired with: changing it cuts every one off until it pairs again |
+| `names` | list of host names | `[]` | names that reach this computer ([below](#names-in-the-pairing-link)) |
 | `name` | string | the host name | the computer's name in the app |
 | `mdns` | bool | `true` | announce the service on the local network |
 | `interval_ms` | integer, 250–10 000 | 1000 | the service's tick: how often it reads the computer |
-| `history_minutes` | integer, 1–1440 | 10 | how far back graphs reach, 7200 readings at most: two hours at the usual `interval_ms` (`elamond check` says when that is less than asked) |
+| `history_minutes` | integer, 1–1440 | 10 | how far back graphs reach in memory. 7200 readings at most, whatever is asked: two hours at the usual `interval_ms`, so for more use [the long history](#the-long-history), which needs nothing set (`elamond check` says when it is less than asked) |
 | `control` | bool | `false` | let paired clients act on the computer, as far as their roles allow |
 | `default_role` | `glance` \| `monitor` \| `operate` \| `admin` \| `owner` | `admin` | the role of a client paired without `--role` |
 | `default_profile` | profile id | `default` | the profile a phone's own table uses when `elamond pair` isn't given `--profile`, and the profile of a phone whose profile is gone |
@@ -211,6 +194,31 @@ The default is what a key left out is; the starter file writes most of them out.
 | `rules` | table of [rules](#rules) | | what makes an event |
 | `notify` | table of [targets](#targets-ntfy) | | the ntfy topics events are sent on to |
 | `web` | [table](#the-web-page-and-the-admin-api) | | the web page, the admin API and the dashboard editor |
+
+### Where the service listens
+
+```toml
+listen = ["eno1", "tailscale0"]            # the cable and Tailscale, not Wi-Fi or containers
+```
+
+- An entry is an address (`"192.0.2.10"`) or an interface, which stands for the addresses it has. An
+  address that comes later, like a VPN's, is listened on within seconds. `"::"` is every address,
+  `"0.0.0.0"` every IPv4 one.
+- `mdns` announces the service only on the wired and wireless interfaces among them, never over a VPN.
+  Over Tailscale alone, add the computer by address or QR code.
+
+### Names in the pairing link
+
+Addresses change; a name stays. `elamond pair` puts into its QR code the computer's addresses, then the
+`names` you give, then its Tailscale name, when Tailscale runs with MagicDNS and the service listens
+there. The app keeps them all and tries them in turn. Eight fit at most, and what doesn't is printed.
+
+```toml
+names = ["desk.example.net"]
+```
+
+A name that leads to another computer does no harm: the app accepts only the certificate it paired with.
+A `.local` name isn't added by itself, as Android looks such names up poorly.
 
 ## Links
 
@@ -248,8 +256,7 @@ values](#a-sources-values)), and a `nut` source's dashboard (`ups.eco`). It is a
 but it may not be the first part of one of the computer's addresses (`cpu`, `mem`, `swap`, `gpu`,
 `temp`, `fan`, `fans`, `disk`, `disk_io`, `net`, `battery`, `power`, `volume`, `link`, `system`,
 `display`, `displays`), nor `item`. Each kind takes its own keys: `elamond check` names a key of another
-(`no key "url" here`) and a kind that isn't one of the four (`no source kind "x"; …`). Settings
-without sources are as they were before elamond 0.7.
+(`no key "url" here`) and a kind that isn't one of the four (`no source kind "x"; …`).
 
 `elamond values <id>` reads the source there and then (within 5 seconds for a `nut` one, its
 `timeout` for the others) and prints its values as the service would name them, each with its unit,
@@ -310,19 +317,6 @@ saying which). Keep it out of `elamond.d/` as a `.toml`, which would be read as 
 Commands and settings are offered only as the station offers them, as far as `commands` and
 `settings` allow: a phone sends a command's name or a setting's value, never anything the service
 didn't check against both.
-
-On NixOS and with Home Manager:
-
-```nix
-services.elamond.settings.sources.eco = {
-  kind = "nut";
-  ups = "ups";
-  user = "elamon";
-  password_file = "/run/secrets/elamon-nut";   # a secret outside the Nix store (sops-nix, agenix…)
-  commands = [ "outlet.*.load.*" ];
-  outlets."1".critical = true;
-};
-```
 
 `elamond values eco` also prints the station's commands and writable settings, with their lists
 or ranges and whether `commands` and `settings` allow them; the estimates and the timeline come
@@ -448,8 +442,10 @@ drawn from the 5-minute ones.
 It is in `~/.local/share/elamon/history/` (the service's data folder), a file for each value and
 step, 8 bytes a point, and a file of power changes for each `nut` source (its last 10 000). The
 service writes it every 5 minutes and as it stops, never more often and without waiting for the
-disk, so a crash loses those minutes at most; it trims each file to its window as it goes, and
-after a restart the graphs start from it. A value takes about 0.3 MB its first year and 70 KB a
+disk. A crash loses up to 5 minutes of the 10-second and 5-minute points, and the hour in the making.
+After any restart, the point of the 5 minutes and of the hour it falls in is the mean of what was read
+since; it shows only on ranges drawn from those points. The service trims each file to its window as it
+goes, and after a restart the graphs start from it. A value takes about 0.3 MB its first year and 70 KB a
 year after: a computer's graphs some 4 MB, a power station's ninety-odd numbers some 25 MB the
 first year and 6 MB a year after. `elamond check` says how much there is:
 `history: 12.3 MiB in 274 files (oldest 2026-11-16), not in backups`.
@@ -473,16 +469,12 @@ app on a phone shows whether or not Elamon is open. `elamond notify` makes an ev
 words.
 
 Nothing of this is built in. The rules elamond starts with are settings like any other
-(`elamond.d/events.toml` of a new install, `elamond defaults rules` to copy from, the module's
-defaults under Nix): change one, turn it off, take it out, write your own. A key a rule leaves
+(`elamond.d/events.toml`, the module's defaults under Nix): change one, turn it off, take it out, write your own. A key a rule leaves
 out is `[events.rule]`'s, a key a target leaves out is `[events.target]`'s, and a key `[events]`
-leaves out is the one of the settings elamond starts with (`elamond defaults events`), so settings
-written before 0.9 read as they did: no rules, no targets, nothing sent.
+leaves out is the one of the settings elamond starts with (`elamond defaults events`).
 
-Files are read in order, elamond.toml first and then elamond.d/ by name, a later one winning key
-by key: change a standard rule in `elamond.d/events.toml` itself, or in a drop-in whose name comes
-after it (`elamond.d/mine.toml`, `rules.toml`). The same key in elamond.toml, or in a drop-in
-named before `events`, is overridden by events.toml without a word.
+Change a standard rule in `elamond.d/events.toml` itself, or in a drop-in that sorts after it, such as
+`mine.toml` ([order](#how-the-settings-work)).
 
 ```toml
 [notify.phone]
@@ -720,8 +712,7 @@ Each asks before it runs. One that cuts this computer's power has to be typed in
 whatever the profile's `confirm_actions`: a command on an outlet with `critical = true` but the one
 that turns it on (`outlet.1.load.off`), and a command upst-core counts as dangerous that isn't
 about one outlet (`load.off`, `shutdown.*`, `calibrate.start`…). Turning any other outlet off is
-asked as other actions are. The service refuses one that wasn't typed in, so an app before 0.7
-can't run it.
+asked as other actions are. The service refuses one that wasn't typed in.
 
 A source's actions run one at a time, each answered once the station says it did it (or why not),
 25 seconds at most: an upsd that can't say whether the station did it counts as a failure. The
@@ -734,8 +725,7 @@ unit outside the session), each monitor Hyprland shows has three actions of kind
 its output: `display.output.<name>` turns it on or off, `display.dpms.<name>` its picture (DPMS),
 each with one parameter `state`, `on` or `off`; and `display.brightness.<name>` sets its brightness,
 `level` in percent, where it can be read: a laptop's panel through logind (no root needed), an
-external monitor through DDC/CI with the system's `ddcutil`, which needs the user in the `i2c`
-group (the guide says how) and is read only while the monitor shows a picture. Without `hyprctl`,
+external monitor through DDC/CI with `ddcutil`, read only while the monitor shows a picture. Without `hyprctl`,
 a running Hyprland or Lua settings there are none, and `elamond check` says which is missing.
 
 Each `on`/`off` asks before it runs; turning off, or putting to sleep, the one monitor still showing
@@ -744,6 +734,13 @@ that as the action comes. A monitor turned on comes back with the mode, position
 which Hyprland keeps for it; a reload of Hyprland puts every monitor back as its own settings say.
 The standard Control has them as the *Monitors* group under *Displays*; `elamond values displays`
 shows what the service sees.
+
+- **An external monitor's brightness** needs `ddcutil` on the service's `PATH` and your user allowed to
+  open `/dev/i2c-*`: the `i2c-dev` module and, usually, the `i2c` group (on NixOS
+  [the module's `ddcutil`](nixos.md#nixos)). DDC is slow and may wake a monitor, so it is read once in
+  `ddc_every`. A monitor that doesn't answer has no slider.
+- **Every screen asleep:** a monitor turned on then comes on once one of them wakes, and the phone says
+  so. A remote desktop or a game stream may stop while no screen draws.
 
 `[displays]`:
 
@@ -757,30 +754,34 @@ shows what the service sees.
 | `brightness_step` | integer, 1–50 | 5 | a brightness slider's step, in percent |
 | `ddc_every` | integer, 10–3600 | 60 | seconds between readings of an external monitor's brightness while a phone shows it |
 
-Settings from before 0.10, without `[displays]`, get these. The activity log has them as
+The activity log has them as
 `display output DP-1 off`, `display dpms DP-1 on` and `display brightness eDP-1 40 %`.
 
 ## Profiles
 
-How a client looks and behaves. The app saves none of this: it takes its profile from the computer
-with the dashboards. Only with *Own theme* on in the app's settings does the phone's own theme go
-over `theme`, `pure_black` and `android.dynamic_color`. Each paired phone has one of its own in
-[phones.toml](#phones), which `use`s another (`elamond pair --profile ID`, or `default_profile`);
-`elamond clients profile ID PROFILE` gives it any other.
+How a client looks and behaves. Each paired phone has one of its own in [phones.toml](#phones), which
+`use`s another.
+
+Some of it the phone may set over: *Theme*, *Pure black*, *Wallpaper colours*, *Animations*, *Blur*,
+*Haptics* and *Keep the screen on* in the app's Settings. A row nobody touched shows the profile's
+value; one changed on the phone holds there for every computer, until *Use the computer's settings*. The
+rest (tabs, units, how often, what is asked and unlocked) is only here. The app's scale is only the
+phone's.
 
 ```toml
-[profiles.owner]
+[profiles.dark]
 use = "default"
 theme = "dark"
 pure_black = true
-dashboards = ["overview", "power", "processes", "control"]
+dashboards = ["overview", "processes", "control"]
 unlock = { for = ["power", "signal", "units", "actions"], grace = "1m" }
 
-[profiles.owner.android]
+[profiles.dark.android]
 dynamic_color = false
 ```
 
-The part every client reads:
+`[profiles.default]` is the one every phone starts from, unless you say otherwise: change it to change
+them all. The part every client reads:
 
 | key | type | default (`default` profile) | |
 |---|---|---|---|
@@ -793,7 +794,7 @@ The part every client reads:
 | `fahrenheit` | bool | `false` | temperatures in °F: the service sends them so, and a widget's numbers with them |
 | `network_bits` | bool | `false` | network rates in bits per second: the service sends them so, and a widget's numbers with them |
 | `confirm_actions` | bool | `true` | ask before actions that ask (`confirm`); off, only unlocking still asks |
-| `unlock.for` | list of kinds | `["power", "nut", "signal", "actions", "units"]` | action kinds the client unlocks the phone for first: `power`, `nut` (a station's), `signal`, `actions`, `units`, `display` (a monitor's), `profile`, `media`; settings written before 0.7 list theirs without `nut`, which a station's actions then don't unlock for until it is added |
+| `unlock.for` | list of kinds | `["power", "nut", "signal", "actions", "units"]` | action kinds the client unlocks the phone for first: `power`, `nut` (a station's), `signal`, `actions`, `units`, `display` (a monitor's), `profile`, `media` |
 | `unlock.grace` | `every_time` \| `1m` \| `5m` | `every_time` | how long an unlock covers later actions of its kind or a lesser one |
 | `dashboards` | list of dashboard ids | `["overview", "ups", "processes", "sensors", "control"]` | the client's tabs, in order; those the client's role can't see are left out |
 | `header` | dashboard id | `header` | widgets shown as small chips under the computer's name on every tab; `""` for none |
@@ -806,10 +807,13 @@ The part every client reads:
 | `blur` | bool | `true` | frosted-glass bars and sheets (Android 12+) |
 | `haptics` | bool | `true` | |
 | `keep_screen_on` | bool | `false` | while a computer's screen is open |
-| `widget` | dashboard id | `""` | what the app's home-screen widget shows: the dashboard's values, gauges, meters, statuses, lists and texts, groups opened out, its gauges as small rings (an app before 0.10.1 draws them as lines); `""` for nothing, and the widget says to set this |
+| `widget` | dashboard id | `""` | what the app's home-screen widget shows: the dashboard's values, gauges, meters, statuses, lists and texts, groups opened out, its gauges as small rings; `""` for nothing, and the widget says to set this |
 | `widget_minutes` | integer, 15–1440 | 30 | how often the app reads the widget's dashboard in the background (Android allows no less than 15); a tap on the widget reads it at once |
 | `tiles` | dashboard id | `""` | the app's four Quick Settings tiles: the dashboard's first four `button`s and `toggle`s, in order, each named and drawn as the widget or its action; a tile with none says so |
 | `card` | dashboard id | `""` | what the computer's card on the app's home screen shows: its values, gauges and meters (a `value` with `spark`, as a small graph) and its buttons and toggles as quick actions; `""`, the first figures of the first tab |
+
+
+
 
 The web page takes `theme`, `pure_black`, `animations` and `confirm_actions` from the profile, and
 its size from the browser.
@@ -825,9 +829,8 @@ as well. A profile that names a dashboard that doesn't exist is a mistake.
 
 elamond serves a web page on its own port (`https://<computer>:47823/`), paired as the app is, with
 the code of `elamond pair` ([guide](guide.md#in-a-browser)). It shows the dashboards of the
-browser's profile and, to the role `role` names, the admin panel and the dashboard editor (also in
-the app 0.11): see the guide's [admin panel](guide.md#12-the-admin-panel) and
-[editing dashboards](guide.md#13-editing-dashboards). Whoever may use the admin panel may write the
+browser's profile and, to the role `role` names, [the admin panel](guide.md#the-admin-panel) and
+[the dashboard editor](guide.md#the-easy-way-the-editor), which the app has too. Whoever may use the admin panel may write the
 settings, and so add a command and run it.
 
 ```toml
@@ -840,10 +843,6 @@ role = "owner"
 cookie_days = 30
 backups = 10
 editor_file = "zz-editor.toml"
-# A real certificate for one name, presented to browsers that reach the computer by it:
-# cert_name = "desk.example.net"
-# cert_file = "/var/lib/certs/desk.example.net.crt"
-# key_file = "/var/lib/certs/desk.example.net.key"
 ```
 
 | key | type | default | |
@@ -863,7 +862,7 @@ editor_file = "zz-editor.toml"
 Writing a settings file, which may add a command, also needs `control = true`, as running one does;
 the dashboard editor's writes, which can't add one, don't. `elamond control off` stops both, and
 only `elamond control on` at the computer lets go of it. Who gets the role `owner`, and how:
-[the guide](guide.md#who-has-it).
+[the guide](guide.md#the-easy-way-the-editor).
 
 What the admin API writes it writes as `elamond edit` does: only once the settings with the change
 are sound, in one step, with a backup of the file as it was. Under Nix the main file is read-only
@@ -871,20 +870,37 @@ are sound, in one step, with a backup of the file as it was. Under Nix the main 
 only `[dashboards.<id>]` and the tabs, header and Android dashboards of `[profiles.<id>]`, to
 `editor_file`, and never a command: its buttons and switches pick among the actions there are.
 
-The certificate files are read again when they change; one that doesn't load, isn't for its key or
-has expired is said in the journal, by `elamond check` and by `elamond setup --check`, and the
-service presents the one before (or its own) meanwhile.
+### A real certificate
+
+To open the page without the browser's warning, give the service a certificate for a name the browser
+reaches it by, signed by an authority browsers trust: your own, Let's Encrypt, or `tailscale cert` for the
+Tailscale name.
+
+```toml
+[web]
+cert_name = "desk.example.net"
+cert_file = "/home/YOUR_USER/.config/elamon/certs/desk.example.net.crt"
+key_file = "/home/YOUR_USER/.config/elamon/certs/desk.example.net.key"
+```
+
+Then open `https://desk.example.net:47823/` and pair the browser there: to it, that is another site.
+
+- Only connections that ask for that name get this certificate. Every other one, the app's too, gets the
+  service's own, so paired phones notice nothing.
+- `elamond check` says until when it is valid, or what is wrong with it.
+- A renewed file is read within seconds, without a restart. While it doesn't load, the service presents
+  the one it had, or its own, and says why in the journal.
 
 ## Dashboards
 
 A dashboard is a page of widgets: a tab when a profile lists it, otherwise a page a widget opens
 (`open`), or the chips under the computer's name (a profile's `header`). The standard ones, which
-[the starter file](#the-starter-file) has, are `overview`, `ups`, `processes`, `sensors` and
+[the starting files](#how-the-settings-work) have, are `overview`, `ups`, `processes`, `sensors` and
 `control`, the `header`, and the pages their tiles open: `cpu`, `memory`, `gpu.<key>`, `network`,
 `storage`, `battery`, `activity`, `journal` and `unit_log.<link>`.
 
 `ups` is one dashboard for each `nut` [source](#sources) (`for_each = "ups"`: `ups.eco`, titled
-by the station's model), and none without one: the starter's `default` profile has it as its
+by the station's model), and none without one: the standard `default` profile has it as its
 second tab (`["overview", "ups", "processes", "sensors", "control"]`), so a source needs nothing
 but its `[sources.<id>]`. It shows what the station has and leaves out what it hasn't, the same
 for a UPS and an EcoFlow: the status, with how long it has been so and its flags; the charge, with
@@ -895,24 +911,18 @@ the charge and the power; the model and firmware. Below, once the source has `co
 `settings`, a switch for each outlet and the beeper, and sliders and choices for the station's
 settings (the charge limits, the charging power, X-Boost, timeouts, the display). To change it,
 `elamond defaults dashboards.ups` gives the table to copy. With two sources, each one's switches
-list the outlets of both. Settings started before 0.7 have no `ups` dashboard: copy it the same
-way into `elamond.d/dashboards.toml`, and add `"ups"` to the profile's `dashboards`.
+list the outlets of both.
 
 `journal` is the system journal from warnings up, which Control's *Journal* button opens.
 `unit_log` is one dashboard for each [link](#links) with a unit (`for_each = "links"`:
 `unit_log.jellyfin`, titled by the link's name), the journal of its unit, which a link's row in
 Control's Links table opens (its row action `{ open = "unit_log", label = "Journal" }`); a link
-without a unit has none. Both are for `monitor` and up, and neither is a tab of the starter's
-profiles. Settings started before 0.8 have neither, nor the button and the row action: copy
-`elamond defaults dashboards.journal` and `dashboards.unit_log` into `elamond.d/dashboards.toml`,
-and the two widgets from `dashboards.control`.
+without a unit has none. Both are for `monitor` and up, and neither is a tab of the standard
+profiles.
 
 `events` is what the rules and `elamond notify` told ([Events and
 notifications](#events-and-notifications)), newest last, which Control's *Events* button opens:
-for `[events]`'s `role` and up, and no tab of the starter's profiles either. Settings started
-before 0.9 have neither it, the button nor any rule: copy `elamond defaults dashboards.events`,
-the button from `dashboards.control`, and `elamond defaults rules` (into `elamond.d/events.toml`,
-say).
+for `[events]`'s `role` and up, and no tab of the standard profiles either.
 
 ```toml
 [dashboards.power]
@@ -921,10 +931,10 @@ icon = "battery"
 
 [[dashboards.power.widgets]]
 type = "status"
-value = "eaton.ups.status"
-label = "UPS"
-map = { OL = "On mains", OB = "On battery", LB = "Battery low" }
-levels = { OB = "warning", LB = "critical" }
+value = "battery.status"
+label = "Battery"
+map = { charging = "On mains", full = "On mains", discharging = "On battery" }
+levels = { discharging = "warning" }
 ```
 
 | key | type | default | |
@@ -994,7 +1004,7 @@ the clock on a computer without a CPU temperature); a string left empty isn't sh
 | `meter` | a bar | `min`, `max` |
 | `status` | a state as a coloured word | `map`, `levels` |
 | `graph` | lines over time, the newest values above them | `values` (list of addresses), `labels` (one per value), `colors` (one per value), `range` (seconds, at most `history_minutes`; all of it by default), `height` (`small`, `medium`, `large`), `min`, `max` (a fixed scale, a number or an address; it grows to fit otherwise), `floor` (the least the scale goes down to), `empty` (shown while the first value is missing), `ranges` (bool, `true` by default: a `medium` or `large` graph offers the [long ranges](#the-long-history) beside its own `range`, those `[history] ranges` names, 1 hour to all of it unless it says otherwise; a `small` one never does) |
-| `timeline` | when a source was on line, on battery, or nothing was known, as a bar | `source` (required: a `nut` source's id, or `{item}` in a dashboard with `for_each = "ups"`), `range` (seconds, 600–2 592 000; 86 400, a day, by default), `ranges` (bool, `true` by default, as a graph's), `legend` (`duration`, `percent` or `both`; `duration` by default: what the legend under the bar tells of each state over the range shown — how long it lasted, its share of the time something was known (on line and on battery; *No data* is told by its duration alone), or both: `On battery · 4% · 12 min`; an app before 0.8.1 tells durations) |
+| `timeline` | when a source was on line, on battery, or nothing was known, as a bar | `source` (required: a `nut` source's id, or `{item}` in a dashboard with `for_each = "ups"`), `range` (seconds, 600–2 592 000; 86 400, a day, by default), `ranges` (bool, `true` by default, as a graph's), `legend` (`duration`, `percent` or `both`; `duration` by default: what the legend under the bar tells of each state over the range shown — how long it lasted, its share of the time something was known (on line and on battery; *No data* is told by its duration alone), or both: `On battery · 4% · 12 min`) |
 | `list` | rows of a label and a value | `items`: list of `{ label, value, text, format, unit, map, empty, when }`: `value` an address, or `text` a string that holds values (each may `for_each`); a row with nothing to show is left out |
 | `bars` | one bar per item of a collection | `source`, `field`, `max` (number or address), `labels` (the field under each bar; none by default), `unit` and `format` (in place of the field's own) |
 | `table` | rows from a [collection](#collections) | `source`, `columns`, `sort`, `sorts`, `search`, `limit`, `filter`, `hide_empty`, `row_open`, `row_actions`, `expand` (below) |
@@ -1031,15 +1041,13 @@ A widget whose action the client's role may not run, or the computer can't do, i
 control off they stay, disabled. So is a toggle whose `on` or `off` its action doesn't take (a
 station's command it doesn't offer, or `commands` doesn't allow).
 
-A `timeline` reaches an app before 0.7 as a `text`: the source's status and how long it has been
-so (`On battery · 12 min`), coloured by the status. A `log` reaches an app before 0.8 as a `text`
-of level `warning`, `Update the app to read the journal.`, and a row action with `open` doesn't
-reach it.
-
 ### The journal: `log`
 
 ```toml
-[[dashboards.journal.widgets]]
+[dashboards.warnings]
+title = "Warnings"
+
+[[dashboards.warnings.widgets]]
 id = "system"
 type = "log"
 scope = "system"
@@ -1083,10 +1091,14 @@ range = 600
 span = 2
 height = "small"
 
-[[dashboards.power.widgets]]
+[dashboards.load]
+title = "Load"
+
+[[dashboards.load.widgets]]
 use = "history"
-for_each = ["battery.charge", "ups.load"]
-values = ["eaton.{item}"]
+for_each = ["cpu.usage", "mem.percent"]
+values = ["{item}"]
+label = "{item}"
 ```
 
 A template is a widget without a place. `use = "<id>"` starts a widget from it; the widget's own

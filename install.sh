@@ -20,7 +20,7 @@
 set -u
 
 RELEASES='https://api.github.com/repos/Elaizes/elamon/releases?per_page=100'
-GUIDE=https://github.com/Elaizes/elamon/blob/main/docs/guide.md
+SOURCE=https://github.com/Elaizes/elamon/blob/main/docs/development.md#build-from-source
 AGENT=elamon-install
 # The most each download may be: the list of releases, an archive, a checksum.
 LIST_MAX=8388608
@@ -247,12 +247,12 @@ main() {
 	case $machine in
 		x86_64 | amd64) arch=x86_64 ;;
 		aarch64 | arm64) arch=aarch64 ;;
-		*) die "there's no elamond release for $machine; build it from source: $GUIDE#building-from-source" ;;
+		*) die "there's no elamond release for $machine; build it from source: $SOURCE" ;;
 	esac
 	libc=$(getconf GNU_LIBC_VERSION 2> /dev/null) || libc=
 	case $libc in
 		'glibc '*) ;;
-		*) die "elamond's releases need glibc, and this system's C library is another (musl?); build it from source: $GUIDE#building-from-source" ;;
+		*) die "elamond's releases need glibc, and this system's C library is another (musl?); build it from source: $SOURCE" ;;
 	esac
 	glibc=${libc#glibc }
 	major=${glibc%%.*}
@@ -262,7 +262,7 @@ main() {
 		'' | *[!0-9]*) die "can't read the glibc version (\"$libc\")" ;;
 	esac
 	if [ "$major" -lt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -lt 28 ]; }; then
-		die "glibc $glibc here, and elamond's releases need 2.28 or newer; build it from source: $GUIDE#building-from-source"
+		die "glibc $glibc here, and elamond's releases need 2.28 or newer; build it from source: $SOURCE"
 	fi
 
 	bin_dir=${ELAMON_BIN_DIR:-$HOME/.local/bin}
@@ -284,7 +284,7 @@ main() {
 		have=$("$there" --version 2> /dev/null) || have=
 		case $(readlink -f "$there" 2> /dev/null || printf '%s' "$there") in
 			/nix/store/*)
-				say "${have:-elamond} is installed with Nix ($there): update it with Nix (guide, section 15)."
+				say "${have:-elamond} is installed with Nix ($there): update it with Nix (guide, \"Update, back up, move, remove\")."
 				say "--force installs another one in $(show "$bin_dir") beside it."
 				;;
 			*)

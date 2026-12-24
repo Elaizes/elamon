@@ -71,7 +71,7 @@ const HELP: &str = "  --check   only tell whether there is a newer release, and 
   --yes     install it without asking";
 
 const NIX: &str = "this elamond is from the Nix store, and Nix updates it: with the NixOS or Home Manager module, \
-	nix flake update elamon, then rebuild; from a Nix profile, nix profile upgrade --all (guide, section 15)";
+	nix flake update elamon, then rebuild; from a Nix profile, nix profile upgrade --all (guide, \"Update, back up, move, remove\")";
 
 pub fn run(args: &[String]) -> Result<(), String> {
 	let (mut check, mut yes) = (false, false);
@@ -583,7 +583,7 @@ fn replaceable(target: &Path) -> Result<(), String> {
 	if !writable(dir) {
 		return Err(format!(
 			"this elamond is in {}, where you can't write: update it the way it was put there, or install it for \
-			 yourself with install.sh (guide, section 1)",
+			 yourself with install.sh (guide, \"Install\")",
 			dir.display()
 		));
 	}

@@ -504,7 +504,7 @@ fn firewall_commands(fw: Firewall, port: u16, mdns: bool) -> Vec<String> {
 
 // ---- setup -------------------------------------------------------------------------------
 
-const NIXOS: &str = "on NixOS the modules set the service up (guide, section 1): services.elamond.enable, in the \
+const NIXOS: &str = "on NixOS the modules set the service up (docs/nixos.md): services.elamond.enable, in the \
 	NixOS module or Home Manager's; the NixOS module's openFirewall for the firewall, control.users and control.units \
 	for polkit; users.users.<name>.linger to keep it running while you're logged out";
 

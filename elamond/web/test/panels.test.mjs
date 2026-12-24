@@ -89,7 +89,7 @@ test('refusals in words', () => {
 	assert.match(said(418, { error: 'later_code' }), /later_code/);
 	// Every code the service answers has words of its own, never only "the computer said: <code>":
 	// the admin panel's for all; the dashboards' and pairing's for all but those the admin API alone
-	// answers (docs/protocol.md, what came with elamond 0.11).
+	// answers (docs/protocol.md, "Admin API").
 	const adminOnly = new Set(['admin_off', 'writes_off', 'read_only', 'at_computer', 'bad_name', 'changed_on_disk', 'bad_settings']);
 	for (const e of fx('errors.json')) {
 		const err = new ApiError(e.status, e.error, null, { error: e.error });
