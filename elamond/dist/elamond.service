@@ -4,7 +4,9 @@ Description=Elamon service: this computer's metrics for the Elamon app
 # take the port before the person who logs in.
 ConditionUser=!@system
 # If it can't start (the port taken, a damaged identity), it stops trying after a minute
-# or so instead of restarting forever; `systemctl --user restart elamond` tries again.
+# or so instead of restarting forever. Once mended, it is started again at once by
+# `systemctl --user reset-failed elamond && systemctl --user restart elamond`; without
+# reset-failed systemd refuses until the five minutes are over.
 StartLimitIntervalSec=300
 StartLimitBurst=10
 

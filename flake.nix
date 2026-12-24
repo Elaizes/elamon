@@ -297,7 +297,8 @@
 									ELAMON_CONFIG = "${configFile}";
 								};
 								restartTriggers = [ configFile ];
-								# A broken identity or setting fails at once; ten tries in five minutes, then stop.
+								# A broken identity or setting fails at once; ten tries in five minutes, then stop;
+								# mended before they are over, it needs `systemctl --user reset-failed elamond` first.
 								startLimitIntervalSec = 300;
 								startLimitBurst = 10;
 								serviceConfig = {
@@ -415,6 +416,8 @@
 									Description = "Elamon service";
 									# A new elamond.toml restarts the service: port, interval and history only apply at start.
 									X-Restart-Triggers = [ "${configFile}" ];
+									# It stops trying after ten; mended sooner than the five minutes, it needs
+									# `systemctl --user reset-failed elamond` before it starts.
 									StartLimitIntervalSec = 300;
 									StartLimitBurst = 10;
 								};

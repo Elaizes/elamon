@@ -106,7 +106,7 @@ pub(crate) trait InitSystem {
 	/// What the user's service manager knows of the service.
 	fn status(&self) -> Status;
 	/// The commands that take up the definition as written, enable the service and start it
-	/// (`Start::Now`) or start it again (`Start::Again`).
+	/// (`Start::Now`, `Start::Afresh`) or start it again (`Start::Again`).
 	fn activate(&self, start: Start) -> Vec<Vec<String>>;
 	/// The commands that start the service again on a binary replaced under it, if it runs, and leave
 	/// it stopped if it doesn't: after `elamond update`.
@@ -123,7 +123,26 @@ pub(crate) trait InitSystem {
 pub(crate) enum Start {
 	Not,
 	Now,
+	/// It stopped trying (`StartLimitBurst`), or is about to: systemd forgets the tries first.
+	Afresh,
 	Again,
+}
+
+impl Start {
+	/// How a service whose `ActiveState` is `active` is started, once more when it runs and is `stale`.
+	fn of(active: Option<&str>, stale: bool) -> Start {
+		match active {
+			Some("active") if stale => Start::Again,
+			Some("failed" | "activating") => Start::Afresh,
+			_ => Start::Now,
+		}
+	}
+}
+
+/// How to start a service whose `ActiveState` is `active` by hand, and to see why it stopped.
+fn start_words(active: Option<&str>) -> String {
+	let reset = if active == Some("failed") { "systemctl --user reset-failed elamond && " } else { "" };
+	format!("{reset}systemctl --user start elamond; journalctl --user -u elamond -e says why it stopped")
 }
 
 /// The service as the user's service manager sees it; `None` where it couldn't say.
@@ -184,6 +203,10 @@ impl InitSystem for Systemd {
 		match start {
 			Start::Not => out.push(systemctl(&["enable", "elamond"])),
 			Start::Now => out.push(systemctl(&["enable", "--now", "elamond"])),
+			Start::Afresh => {
+				out.push(systemctl(&["reset-failed", "elamond"]));
+				out.push(systemctl(&["enable", "--now", "elamond"]));
+			}
 			Start::Again => {
 				out.push(systemctl(&["enable", "elamond"]));
 				out.push(systemctl(&["restart", "elamond"]));
@@ -574,10 +597,8 @@ fn install(init: &dyn InitSystem, opts: &Opts, exe: &str, settings: &Settings) -
 	let status = if print { Status::default() } else { init.status() };
 	let start = if opts.no_start {
 		Start::Not
-	} else if status.active.as_deref() == Some("active") && (changed || replaced(status.main_pid, exe)) {
-		Start::Again
 	} else {
-		Start::Now
+		Start::of(status.active.as_deref(), changed || replaced(status.main_pid, exe))
 	};
 	if changed {
 		let what = match before.as_deref().and_then(|t| init.unit_exe(t)) {
@@ -894,9 +915,9 @@ fn check_items(init: &dyn InitSystem) -> Vec<Item> {
 	});
 	let probe = probe_addrs(&settings);
 	let start = if init.running() {
-		"systemctl --user start elamond; journalctl --user -u elamond -e says why it stopped"
+		start_words(init.status().active.as_deref())
 	} else {
-		"start elamond serve"
+		"start elamond serve".into()
 	};
 	items.push(if answers(&probe, settings.port) {
 		Item::new(Mark::Ok, format!("the service answers on port {}", settings.port))
@@ -970,7 +991,7 @@ fn check_unit(init: &dyn InitSystem) -> Vec<Item> {
 	items.push(match status.active.as_deref() {
 		Some("active") => Item::new(Mark::Ok, "running"),
 		Some(s) => Item::new(Mark::Bad, format!("not running ({s})"))
-			.hint("systemctl --user start elamond; journalctl --user -u elamond -e says why it stopped")
+			.hint(start_words(Some(s)))
 			.essential(),
 		None => Item::new(Mark::Unknown, "can't tell whether it runs"),
 	});
@@ -1208,6 +1229,21 @@ mod tests {
 		assert_eq!(lines(Start::Now), ["systemctl --user daemon-reload", "systemctl --user enable --now elamond"]);
 		assert_eq!(lines(Start::Not), ["systemctl --user daemon-reload", "systemctl --user enable elamond"]);
 		assert_eq!(lines(Start::Again), ["systemctl --user daemon-reload", "systemctl --user enable elamond", "systemctl --user restart elamond"]);
+		assert_eq!(lines(Start::Afresh), ["systemctl --user daemon-reload", "systemctl --user reset-failed elamond", "systemctl --user enable --now elamond"]);
+	}
+
+	#[test]
+	fn a_service_that_stopped_trying_starts_afresh() {
+		// After ten failed starts systemd refuses any more for minutes, a person's too, until reset-failed.
+		assert_eq!(Start::of(Some("failed"), false), Start::Afresh);
+		assert_eq!(Start::of(Some("activating"), true), Start::Afresh);
+		assert_eq!((Start::of(Some("active"), true), Start::of(Some("active"), false)), (Start::Again, Start::Now));
+		// One that never ran isn't loaded, and reset-failed of it would be an error.
+		assert_eq!((Start::of(Some("inactive"), true), Start::of(None, true)), (Start::Now, Start::Now));
+		assert!(start_words(Some("failed")).starts_with("systemctl --user reset-failed elamond && systemctl --user start elamond; "));
+		assert!(start_words(Some("inactive")).starts_with("systemctl --user start elamond; "));
+		// The unit says so where it sets the limit.
+		assert!(UNIT_TEMPLATE.contains("`systemctl --user reset-failed elamond && systemctl --user restart elamond`"), "{UNIT_TEMPLATE}");
 	}
 
 	#[test]
