@@ -44,19 +44,33 @@ appId: io.github.elaizes.elamon.debug
 - assertNotVisible: "Couldn.t load.*"
 - takeScreenshot: 32-ups-power-7-days
 - tapOn: "24 h"
-# The beeper is under Station, which starts closed. The screen changes every second (the watts
-# graph), and the scroll at times misses what is in view (E10): tried again.
-- retry:
-    maxRetries: 2
+# The beeper is under Station, the last on the page, which starts closed. Long swipes, counted and
+# not timed: scrollUntilVisible's own, half as long, took some twenty and ran out of time where the
+# screen changes every second (E10). Then to the page's end, clear of the tab bar.
+- repeat:
+    times: 15
+    while:
+      notVisible: "Station"
     commands:
-      - scrollUntilVisible:
-          element: "Station"
-          timeout: 30000
-          speed: 70
-          visibilityPercentage: 60
+      - swipe:
+          start: 50%, 80%
+          end: 50%, 20%
+          duration: 400
+- swipe:
+    start: 50%, 80%
+    end: 50%, 20%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn: "Station"
-- scrollUntilVisible:
-    element: "Beeper"
+# Opened, it reaches under the tab bar: to the page's end again.
+- waitForAnimationToEnd
+- swipe:
+    start: 50%, 80%
+    end: 50%, 20%
+    duration: 400
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Beeper"
     timeout: 10000
 - takeScreenshot: 34-ups-beeper
 - tapOn: "Beeper"
