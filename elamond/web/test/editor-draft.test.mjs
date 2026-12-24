@@ -144,7 +144,7 @@ test('what changed: a change undone is no change, and the order of keys doesn\'t
 	assert.equal(isDirty(d), false);
 	delete d.value.icon;
 	assert.equal(isDirty(d), true);
-	rebase(d);
+	rebase(d, clone(d.value));
 	assert.equal(isDirty(d), false);
 	assert.equal(stable({ b: 1, a: { d: 1, c: 2 } }), '{"a":{"c":2,"d":1},"b":1}');
 	assert.deepEqual(clone({ a: [1, { b: 2 }] }), { a: [1, { b: 2 }] });
@@ -210,11 +210,23 @@ test("a profile's write holds what was changed here, never what the files set", 
 	p.value.android = { widget: 'phone', tiles: 'tiles', card: '' };
 	// After a save, what was written is what the next change is measured from.
 	p.value.header = 'mine';
-	rebase(p);
+	rebase(p, clone(p.value));
 	assert.deepEqual(changes(p.start, p.value), {});
 	const empty = {};
 	addTab(empty, 'mine');
 	assert.deepEqual(empty, { dashboards: ['mine'] });
+});
+
+test('a change made while a save is on its way is still a change once it went', () => {
+	const d = draft({ title: 'One' });
+	d.value.title = 'Two';
+	const sent = clone(d.value);
+	d.value.title = 'Three';
+	rebase(d, sent);
+	assert.equal(isDirty(d), true);
+	assert.deepEqual(changes(d.start, d.value), { title: 'Three' });
+	d.value.title = 'Two';
+	assert.equal(isDirty(d), false);
 });
 
 test('ids as the settings take them', () => {

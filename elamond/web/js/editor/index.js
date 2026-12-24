@@ -723,8 +723,9 @@ class Editor {
 		const steps = [];
 		if (this.isNew || isDirty(this.dash)) {
 			steps.push(async (base) => {
-				const r = await api('/api/v1/admin/editor/dashboard', { body: { id: this.id, dashboard: this.dash.value, base } });
-				rebase(this.dash);
+				const sent = clone(this.dash.value);
+				const r = await api('/api/v1/admin/editor/dashboard', { body: { id: this.id, dashboard: sent, base } });
+				rebase(this.dash, sent);
 				this.isNew = false;
 				if (made && made.id === this.id) made = null;
 				return r;
@@ -734,8 +735,9 @@ class Editor {
 			if (!isDirty(d)) continue;
 			// Only what was changed here, null for a key taken out: one not sent stays as the editor's file has it.
 			steps.push(async (base) => {
-				const r = await api('/api/v1/admin/editor/profile', { body: { id, profile: changes(d.start, d.value), base } });
-				rebase(d);
+				const sent = clone(d.value);
+				const r = await api('/api/v1/admin/editor/profile', { body: { id, profile: changes(d.start, sent), base } });
+				rebase(d, sent);
 				return r;
 			});
 		}

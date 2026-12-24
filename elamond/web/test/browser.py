@@ -1857,6 +1857,47 @@ def test_editor(T):
 	check('made' not in u['tabs'] and not [d for d in u['dashboards'] if d['id'] == 'made'], 'the deleted dashboard is still there')
 
 
+DRAFTS = 'elamond.d/drafts-test.toml'
+SAVED = re.compile(r'^Saved; the service took it up')
+
+
+def test_drafts(T):
+	"""What the editor saves is what it shows: a change made while a save is on its way is kept, and
+	saved by the next one."""
+	page = T.page(allow=[(404, r'^/api/v1/admin/file$')], viewport={'width': 1440, 'height': 1000})
+	page.goto(BASE + '/#/admin')
+	expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+	try:
+		save_file(page, DRAFTS, '[dashboards.drafts]\ntitle = "Drafts"\n\n[[dashboards.drafts.widgets]]\nid = "load"\ntype = "graph"\nvalues = ["cpu.usage"]\nlabel = "Load"\nrange = 60\n')
+		written = lambda: api(page, '/api/v1/admin/editor')['dashboards']
+		drafts = lambda: [d['def'] for d in written() if d['id'] == 'drafts'][0]
+		page.goto(BASE + '/#/edit/drafts')
+		title = page.get_by_role('textbox', name=re.compile(r'^Title'))
+		expect(title).to_have_value('Drafts')
+		save = page.get_by_role('button', name='Save', exact=True)
+
+		held = []
+		page.route('**/api/v1/admin/editor/dashboard', lambda r: held.append(r))
+		title.fill('First')
+		save.click()
+		until(page, lambda: held, 'the save on its way')
+		title.fill('Second')
+		held[0].continue_()
+		page.unroute('**/api/v1/admin/editor/dashboard')
+		expect(page.get_by_text(SAVED)).to_be_visible()
+		expect(save).to_be_enabled()
+		check(drafts()['title'] == 'First', f'the first save wrote {drafts()["title"]}')
+		expect(title).to_have_value('Second')
+		save.click()
+		until(page, lambda: drafts()['title'] == 'Second', 'the change made meanwhile, saved')
+		expect(save).to_be_disabled()
+	finally:
+		editor = api(page, '/api/v1/admin/editor')
+		if any(d['id'] == 'drafts' and d.get('editor') for d in editor['dashboards']):
+			api(page, '/api/v1/admin/editor/revert', 'POST', {'dashboard': 'drafts', 'base': editor['hash']})
+		delete_file(page, DRAFTS)
+
+
 def test_forget(T):
 	"""Forget this browser: back to pairing, and its old cookie is refused."""
 	page = T.page(allow=[(401, r'^/api/v1/(ui|stream(/.*)?)$')])
@@ -1885,7 +1926,7 @@ def test_forget(T):
 	check('web/' not in listed, f'elamond clients still lists a browser: {listed}')
 
 
-SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_forget]
+SCENARIOS = [test_pair, test_blocked, test_panels, test_theme, test_layout, test_shell, test_action, test_rows, test_scroll, test_ranges, test_zoom, test_admin, test_files, test_races, test_control, test_editor, test_drafts, test_forget]
 
 
 def main():

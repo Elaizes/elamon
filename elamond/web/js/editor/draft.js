@@ -55,10 +55,13 @@ export function isDirty(d) {
 	return stable(d.value) !== d.base;
 }
 
-/** Takes the draft as it is now as what it started from (after a save). @param {Draft<any>} d */
-export function rebase(d) {
-	d.base = stable(d.value);
-	d.start = clone(d.value);
+/**
+ * Takes `saved`, what a save sent, as what the draft started from: a change made while the save was
+ * on its way stays a change. @template T @param {Draft<T>} d @param {T} saved
+ */
+export function rebase(d, saved) {
+	d.base = stable(saved);
+	d.start = clone(saved);
 }
 
 /**
