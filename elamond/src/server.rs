@@ -2660,6 +2660,68 @@ dashboards = ["overview", "control"]
 		remove_test_dir(&hub.dir);
 	}
 
+	/// Points come in the client's units, so new units bring those so far again: nothing else tells
+	/// the client that what it has is in the old ones.
+	#[tokio::test]
+	async fn new_units_come_with_the_history_in_them() {
+		let (hub, tx) = hub(true);
+		let settings = |fahrenheit: bool| {
+			let text = format!(
+				"control = true\n{SETTINGS}\n[profiles.default]\ndashboards = [\"mine\"]\nfahrenheit = {fahrenheit}\n[dashboards.mine]\ntitle = \"Mine\"\n[[dashboards.mine.widgets]]\nid = \"temp\"\ntype = \"graph\"\nvalues = [\"cpu.temp\"]\n"
+			);
+			crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", text)]).unwrap()
+		};
+		hub.set_config(settings(false));
+		hub.history.lock().unwrap().push_points(store::now() * 1000, [("cpu.temp".to_string(), Some(50.0))]);
+		let mut lines = Lines::open(&hub, "/api/v1/stream?interval=250", "t-admin").await;
+		let _ticks = ticking(&hub, tx);
+		assert_eq!(lines.next_of("data").await.unwrap()["history"]["mine/temp"]["v"], serde_json::json!([[50.0]]));
+		assert!(lines.next_of("data").await.unwrap()["history"].is_null());
+		hub.set_config(settings(true));
+		lines.next_of("ui").await.unwrap();
+		assert_eq!(lines.next_of("data").await.unwrap()["history"]["mine/temp"]["v"], serde_json::json!([[122.0]]));
+		assert!(lines.next_of("data").await.unwrap()["history"].is_null());
+		drop(lines);
+		remove_test_dir(&hub.dir);
+	}
+
+	/// A title that shows a value is another in most `ui`s: its graphs' points stay as they were.
+	#[tokio::test]
+	async fn a_title_with_a_value_brings_no_history_again() {
+		let (hub, tx) = hub(true);
+		let settings = |other: &str| {
+			let text = format!(
+				"control = true\n{SETTINGS}\n[profiles.default]\ndashboards = [\"mine\", \"other\"]\nheader = \"top\"\n[dashboards.mine]\ntitle = \"CPU {{cpu.usage}}\"\n[[dashboards.mine.widgets]]\nid = \"cpu\"\ntype = \"graph\"\nvalues = [\"cpu.usage\"]\n[dashboards.top]\ntitle = \"Top {{cpu.usage}}\"\n[[dashboards.top.widgets]]\ntype = \"value\"\nvalue = \"cpu.usage\"\n[dashboards.other]\ntitle = \"{other}\"\n[[dashboards.other.widgets]]\ntype = \"value\"\nvalue = \"cpu.usage\"\n"
+			);
+			crate::settings::read_over_defaults(&[crate::settings::Source::new("test.toml", text)]).unwrap()
+		};
+		// A reading with the processor `usage` per cent busy.
+		let read = |usage: f64| {
+			let mut f = frame(&hub.config(), tx.borrow().seq + 1);
+			Arc::make_mut(&mut f.values).scalars.get_mut("cpu.usage").unwrap().v = crate::values::V::Float(usage);
+			tx.send_replace(Arc::new(f));
+		};
+		let titles = |ui: &serde_json::Value| ["mine", "top"].map(|id| ui["dashboards"].as_array().unwrap().iter().find(|d| d["id"] == id).unwrap()["title"].clone());
+		hub.set_config(settings("Other"));
+		read(10.0);
+		let before = titles(&call(&hub, "GET", "/api/v1/ui", "admin", "").await.1);
+		let mut lines = Lines::open(&hub, "/api/v1/stream?interval=250", "t-admin").await;
+		assert!(lines.next_of("data").await.unwrap()["history"].is_object());
+		read(90.0);
+		// Another dashboard's change, for a new `ui` now and not in a few seconds.
+		hub.set_config(settings("Another"));
+		read(90.0);
+		lines.next_of("ui").await.unwrap();
+		let after = titles(&call(&hub, "GET", "/api/v1/ui", "admin", "").await.1);
+		assert!(before.iter().zip(&after).all(|(a, b)| a != b), "{before:?} {after:?}");
+		tokio::time::sleep(Duration::from_millis(300)).await;
+		read(90.0);
+		let next = lines.next_of("data").await.unwrap();
+		assert!(next["history"].is_null(), "{next}");
+		drop(lines);
+		remove_test_dir(&hub.dir);
+	}
+
 	/// Logs of the tests' journalctl (`journal::tests::fake`), each unit a link's: example.service's
 	/// lines, one that prints how it was run, one that says nothing, one that fails, one that takes
 	/// too long.

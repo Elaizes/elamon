@@ -359,16 +359,20 @@ impl Run {
 	}
 
 	/// Takes a new `ui`: the dashboard on screen stays, or becomes the first tab when it is gone.
-	/// One that isn't as it was, or whose header isn't, comes with its history again: a graph may be
-	/// new, or reach further back.
+	/// With other widgets, there or in the header, or in other units, it comes with its history again:
+	/// a graph may be new, or reach further back. Another title alone brings none: one that shows a
+	/// value is another in most `ui`s.
 	fn set_ui(&mut self, ui: Arc<Ui>) {
 		self.shared.lock().unwrap_or_else(|p| p.into_inner()).ui = ui.clone();
 		let had = std::mem::replace(&mut self.ui, ui);
 		let on = self.dashboard.as_deref();
-		let now = on.and_then(|d| self.ui.dashboard(d));
-		let header = |ui: &Ui| ui.header.as_deref().and_then(|h| ui.dashboard(h)).cloned();
-		let same = now.is_some() && now == on.and_then(|d| had.dashboard(d)) && header(&self.ui) == header(&had);
-		if now.is_none() {
+		let gone = on.is_none_or(|d| self.ui.dashboard(d).is_none());
+		let drawn = |ui: &Ui| {
+			let widgets = |id: Option<&str>| id.and_then(|d| ui.dashboard(d)).map(|d| d.widgets.clone());
+			(ui.units, widgets(on), widgets(ui.header.as_deref()))
+		};
+		let same = !gone && drawn(&self.ui) == drawn(&had);
+		if gone {
 			self.dashboard = dashboard_in(&self.ui, None).map(|d| d.id.clone());
 		}
 		if !same {

@@ -71,8 +71,8 @@ widget types it draws. Three things to know:
 - `fahrenheit` and `network_bits` in the profile say in which units the values already come. Read them,
   or a value in °F is labelled °C.
 - A stream sends a `data` line with `history` not only first and after a change of dashboard, but also
-  after a `ui` line that changed the dashboard shown or the header. Take it whenever it comes, in
-  place of the points kept.
+  after a `ui` line that changed the widgets of the dashboard shown or of the header, or the units.
+  Take it whenever it comes, in place of the points kept.
 
 ### `GET /api/v1/hello` (no token)
 
@@ -560,9 +560,10 @@ Lines:
 2. `data`, every interval: `{ "type": "data", "t": <Unix ms>, "dashboard": "<id>", "widgets": { … } }`,
    the state of each widget of the dashboard by its id, nested groups included, and of the
    header's widgets (`header/os`…) whatever dashboard is on screen. The first after opening, after
-   the dashboard changed, or after a new `ui` with the dashboard on screen or the header not as it
-   was, also has `history`: the graphs' points so far, in place of those the client has. It comes at once,
-   from the reading there is (with the next reading for a client that opened another stream within
+   the dashboard changed, or after a new `ui` with other widgets in the dashboard on screen or in the
+   header, or with other units (`fahrenheit`, `network_bits`), also has `history`: the graphs' points
+   so far, in place of those the client has. Another title alone brings none. It comes at once, from
+   the reading there is (with the next reading for a client that opened another stream within
    half the interval): a widget whose source isn't read yet (the processes, monitors, media
    players, the volume, NVIDIA GPUs or the links, read only while a client shows them) has no state
    in a line until it is, nor a `log` until the service reads its journal; a client shows it
