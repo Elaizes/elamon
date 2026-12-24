@@ -1009,9 +1009,9 @@ the clock on a computer without a CPU temperature); a string left empty isn't sh
 | `bars` | one bar per item of a collection | `source`, `field`, `max` (number or address), `labels` (the field under each bar; none by default), `unit` and `format` (in place of the field's own) |
 | `table` | rows from a [collection](#collections) | `source`, `columns`, `sort`, `sorts`, `search`, `limit`, `filter`, `hide_empty`, `row_open`, `row_actions`, `expand` (below) |
 | `button` | runs an action, or opens a dashboard | `action`, `params` (fixed values), `open` |
-| `toggle` | a switch | `value` (the state now), `action`, `param` (the parameter it sets), `on`, `off` (its values; `true`/`false` by default), `map` (the state read through it: `{ on = "outlet.1.load.on", off = "outlet.1.load.off" }` for a switch whose values are commands) |
-| `select` | one of an action's choices | `value` (the choice now), `action`, `param` |
-| `slider` | a number in an action's range | `value`, `action`, `param` |
+| `toggle` | a switch | `value` (the state now; optional: without it no state is shown, and each press sets `on`), `action`, `param` (the parameter it sets), `on`, `off` (its values; `true`/`false` by default), `map` (the state read through it: `{ on = "outlet.1.load.on", off = "outlet.1.load.off" }` for a switch whose values are commands) |
+| `select` | one of an action's choices | `value` (the choice now; optional: without it none is marked), `action`, `param` |
+| `slider` | a number in an action's range | `value` (the number now; optional: without it no number is shown), `action`, `param` |
 | `text` | words | `text` (may hold values), `level` |
 | `group` | a card around widgets | `widgets`, `collapsed` (whether it starts closed; the client remembers it after); with `for_each`, its widgets are repeated for each item inside the one card, their ids `<id>.<item key>` |
 | `media` | the players, with covers and seeking, and the volume | |

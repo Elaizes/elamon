@@ -100,8 +100,11 @@ pub fn state(w: &UiWidget, s: &States) -> Option<Obj> {
 			let now = d.value.as_deref().and_then(|a| s.view.get(a));
 			// A toggle's state read through its map (`on` → `outlet.1.load.on`); what it hasn't, as it is.
 			let mapped = now.as_ref().filter(|_| w.kind == "toggle").and_then(|x| d.map.as_ref()?.get(&x.v.map_key()));
-			o.put("v", mapped.map_or_else(|| now.as_ref().map_or(Value::Null, |x| x.v.json()), |m| Value::from(m.as_str())));
-			o.put("enabled", s.control);
+			let v = mapped.map_or_else(|| now.as_ref().map_or(Value::Null, |x| x.v.json()), |m| Value::from(m.as_str()));
+			// Its value missing, there is nothing to change it from; one given none is used without.
+			let usable = d.value.is_none() || !v.is_null();
+			o.put("v", v);
+			o.put("enabled", s.control && usable);
 		}
 		"text" => {
 			if let Some(t) = d.text.as_deref().filter(|t| format::holds_values(t)) {
@@ -492,6 +495,57 @@ value = "system.uptime"
 		ring.push_points(1000, [("cpu.temp".to_string(), Some(100.0))]);
 		let h = crate::history::json(d, &ring, &values, ui.units, 2000);
 		assert_eq!(h["t/graph"], serde_json::json!({ "t": [1000], "v": [[null], [212.0]] }));
+	}
+
+	/// A switch, a choice and a slider can be used only while their value is there; one whose settings
+	/// give it none has nothing to wait for.
+	#[test]
+	fn a_control_waits_for_its_value_only_when_it_has_one() {
+		let config = crate::settings::read_over_defaults(&[crate::settings::Source::new(
+			"a.toml",
+			r#"
+control = true
+[profiles.default]
+dashboards = ["t"]
+[actions.go]
+name = "Go"
+command = ["true"]
+params.to = { choices = ["true", "false"] }
+params.level = { range = [0, 100] }
+[dashboards.t]
+title = "T"
+widgets = [
+	{ id = "toggle", type = "toggle", action = "go", param = "to", on = "true", off = "false" },
+	{ id = "select", type = "select", action = "go", param = "to" },
+	{ id = "slider", type = "slider", action = "go", param = "level" },
+	{ id = "toggle_now", type = "toggle", action = "go", param = "to", on = "true", off = "false", value = "cpu.usage" },
+	{ id = "select_now", type = "select", action = "go", param = "to", value = "cpu.usage" },
+	{ id = "slider_now", type = "slider", action = "go", param = "level", value = "cpu.usage" },
+]
+"#,
+		)])
+		.unwrap();
+		let mut values = crate::fixtures::values(&config);
+		let caps = Caps::all(&[]);
+		let ui = crate::ui::build(&crate::ui::tests::input(&config, &values, &caps, Role::Admin, "default", None));
+		let d = ui.dashboard("t").unwrap();
+		let sorts = HashMap::new();
+		let state = |values: &crate::values::Values, control: bool| widgets(d, &States { view: View::new(values, Role::Admin, ui.units), control, sorts: &sorts, read: Sources::ALL });
+		let kinds = ["toggle", "select", "slider"];
+		let known = state(&values, true);
+		let off = state(&values, false);
+		values.scalars.remove("cpu.usage");
+		let gone = state(&values, true);
+		for kind in kinds {
+			let (own, now) = (format!("t/{kind}"), format!("t/{kind}_now"));
+			for st in [&known, &gone] {
+				assert_eq!(st[&own], serde_json::json!({ "v": null, "enabled": true }), "{kind} without a value");
+			}
+			assert!(!known[&now]["v"].is_null());
+			assert_eq!(known[&now]["enabled"], true, "{kind} with its value");
+			assert_eq!(gone[&now], serde_json::json!({ "v": null, "enabled": false }), "{kind}, its value gone");
+			assert_eq!((&off[&own]["enabled"], &off[&now]["enabled"]), (&Value::from(false), &Value::from(false)), "{kind}, control off");
+		}
 	}
 
 	#[test]

@@ -562,7 +562,7 @@ A widget's state:
 | `table` | `{ "rows": [{ "key": "4242", "level": "normal", "f": { "pid": 4242, "name": "firefox", … } }], "total": 312 }`: at most `limit` rows in the table's order, each with the fields its columns, `expand`, `row_open` and `row_actions` need; `total`, how many there are in all |
 | `button` | `{ "enabled": true }` |
 | any, with a `caption` that holds values | `"caption": "…"` beside the rest |
-| `toggle`, `select`, `slider` | `{ "v": "server", "enabled": true }`; a toggle's `v` read through its `map` when it has one (`on` → `outlet.1.load.on`), a value the map hasn't as it is |
+| `toggle`, `select`, `slider` | `{ "v": "server", "enabled": true }`; a toggle's `v` read through its `map` when it has one (`on` → `outlet.1.load.on`), a value the map hasn't as it is. `enabled` is `false` while control is off and, for a widget whose settings give it a `value`, while that value is missing (`v` is `null`); a client lets the widget be used only while `enabled` is `true`. A widget without a `value` always has `v` `null` and stays enabled: a toggle then always sets its `on` |
 | `text` | `{ "text": "…", "level": "normal" }` when it holds values |
 | `group` | none |
 | `media` | `{ "players": [ … ], "volume": { "level": 40.0, "muted": false } }` (%) |
