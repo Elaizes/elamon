@@ -85,7 +85,7 @@ pub fn statuses(config: &store::Config) -> Vec<LinkStatus> {
 		.into_iter()
 		.map(|(id, l)| {
 			let port = port_of(&l.url);
-			let socks: Vec<&(u16, bool, u64)> = listening.iter().filter(|s| Some(s.0) == port).collect();
+			let socks: Vec<&(u16, bool)> = listening.iter().filter(|s| Some(s.0) == port).collect();
 			LinkStatus {
 				up: port.map(|p| !socks.is_empty() || probe(p)),
 				local_only: !socks.is_empty() && socks.iter().all(|s| s.1),
@@ -102,21 +102,21 @@ pub fn statuses(config: &store::Config) -> Vec<LinkStatus> {
 }
 
 
-/// Listening TCP sockets: (port, bound to loopback, socket inode).
-fn listening_sockets() -> Vec<(u16, bool, u64)> {
+/// Listening TCP sockets: (port, bound to loopback).
+fn listening_sockets() -> Vec<(u16, bool)> {
 	let mut out = Vec::new();
 	for (file, v6) in [("/proc/net/tcp", false), ("/proc/net/tcp6", true)] {
 		let Ok(text) = fs::read_to_string(file) else { continue };
 		for line in text.lines().skip(1) {
 			let f: Vec<&str> = line.split_whitespace().collect();
 			// State 0A is LISTEN.
-			if f.len() < 10 || f[3] != "0A" {
+			if f.len() < 4 || f[3] != "0A" {
 				continue;
 			}
 			let Some((addr, port)) = f[1].split_once(':') else { continue };
 			let Ok(port) = u16::from_str_radix(port, 16) else { continue };
 			let loopback = if v6 { v6_loopback(addr) } else { v4_loopback(addr) };
-			out.push((port, loopback, f[9].parse().unwrap_or(0)));
+			out.push((port, loopback));
 		}
 	}
 	out
