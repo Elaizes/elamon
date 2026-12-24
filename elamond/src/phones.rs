@@ -269,7 +269,7 @@ pub fn note_taken(place: &Place, id: &str, name: &str, client_id: &str, at: u64)
 
 /// What becomes of the table of the phone `gone`, unpaired, the phones `remaining` still paired:
 /// taken out when it is as pairing wrote it (`name` and `use` alone) and nothing else has it (no
-/// profile uses it, it isn't `default_profile`, no phone has it as its profile); otherwise kept,
+/// other file, as the dashboard editor's, adds to it, no profile uses it, it isn't `default_profile`, no phone has it as its profile); otherwise kept,
 /// as it is, with a note for a phone paired again to take it; always kept, noted, when the phone
 /// unpaired itself (`keep`), as it will pair again. What was done, for the person and the journal;
 /// none for a phone without a table of its own.
@@ -302,6 +302,7 @@ pub fn release(place: &Place, gone: &Client, remaining: &[Client], at: u64, keep
 	if !as_paired {
 		why.push("it was changed since pairing".to_string());
 	}
+	why.extend(adding(place, own).map(|f| format!("{f} adds to it")));
 	let users: Vec<&str> = settings.profiles.iter().filter(|(id, p)| id.as_str() != own && p.base.as_deref() == Some(own)).map(|(id, _)| id.as_str()).collect();
 	if !users.is_empty() {
 		why.push(format!("{} {} it", users.join(", "), if users.len() == 1 { "uses" } else { "use" }));
@@ -334,6 +335,15 @@ pub fn release(place: &Place, gone: &Client, remaining: &[Client], at: u64, keep
 		}
 	}
 	stays(&format!("{}; kept for a phone paired again", why.join("; ")))
+}
+
+/// The first settings file but phones.toml with a table of the profile `id`, by its name.
+fn adding(place: &Place, id: &str) -> Option<String> {
+	let ours = path(place);
+	place.files().iter().filter(|f| **f != ours).find_map(|f| {
+		let doc = fs::read_to_string(f).ok()?.parse::<DocumentMut>().ok()?;
+		tables(&doc).iter().any(|(i, _)| i == id).then(|| f.file_name().unwrap_or_default().to_string_lossy().into_owned())
+	})
 }
 
 /// Takes the table `id` out of the phones' profiles, with its own comment lines; what was before
@@ -645,6 +655,22 @@ mod tests {
 		// A table offered that someone took meanwhile isn't given twice.
 		let (given, _) = give(&place, &[client("aaaa0000", "Pixel 8", Some("pixel-8"), None)], None, Some("pixel-8"), None, "Pixel 8", "bbbb0000", AT);
 		assert_eq!(given.own.as_deref(), Some("pixel-8-2"));
+		fs::remove_dir_all(&place.dir).unwrap();
+	}
+
+	#[test]
+	fn unpairing_keeps_a_table_another_file_adds_to() {
+		// The dashboard editor's tabs for the phone are in its own drop-in.
+		let place = scratch();
+		settings(&place, OWNER);
+		let own = add(&place, "Pixel 9", Some("owner"), "0123abcd", AT).unwrap();
+		fs::write(place.dropins().join("zz-editor.toml"), "[profiles.pixel-9]\ndashboards = []\n").unwrap();
+		let gone = client("0123abcd", "Pixel 9", Some(&own), Some(&own));
+		let said = release(&place, &gone, &[], AT, false).unwrap();
+		assert!(said.contains("stays") && said.contains("zz-editor.toml adds to it"), "{said}");
+		// So the profile is whole, and the phone paired again is offered it, tabs and all.
+		assert_eq!(place.load().unwrap().profiles["pixel-9"].base.as_deref(), Some("owner"));
+		assert_eq!(unowned_named(&place, "Pixel 9", &[]).as_deref(), Some("pixel-9"));
 		fs::remove_dir_all(&place.dir).unwrap();
 	}
 
