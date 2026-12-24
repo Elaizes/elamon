@@ -169,8 +169,9 @@ chmod 755 "$run"
 service=$!
 for _ in $(seq 100); do
 	[[ -z "$(ss -Htln "sport = :$port")" ]] || break
-	ours "$service" || { cat "$work/elamond.log" >&2; echo "browser.sh: elamond stopped as it started" >&2; exit 1; }
+	# Before the check: $! is the shell and env above for a moment, until they become elamond.
 	sleep 0.2
+	ours "$service" || { cat "$work/elamond.log" >&2; echo "browser.sh: elamond stopped as it started" >&2; exit 1; }
 done
 [[ -n "$(ss -Htln "sport = :$port")" ]] || { cat "$work/elamond.log" >&2; echo "browser.sh: elamond isn't listening on $port" >&2; exit 1; }
 
