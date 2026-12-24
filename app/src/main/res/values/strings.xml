@@ -370,6 +370,7 @@
 	<!-- A stretch a finger is on: its state, from, to, how long: "On battery · 16/11/2026, 14:02 – 14:14 · 12 min". -->
 	<string name="timeline_touched">%1$s · %2$s – %3$s · %4$s</string>
 	<string name="done_ran">%1$s: done</string>
+	<string name="done_signalled">%1$s: Ended by a signal</string>
 	<string name="action_prompt">%1$s on %2$s</string>
 	<string name="action_question">%1$s?</string>
 	<string name="typed_title">Type the command to run it</string>

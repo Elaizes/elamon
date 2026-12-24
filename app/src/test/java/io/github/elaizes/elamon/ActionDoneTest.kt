@@ -30,7 +30,7 @@ class ActionDoneTest {
 		assertEquals(Message.Res(R.string.control_exit_code, listOf("3")), afterRun(mode, none, ActionResult(exitCode = 3)))
 		assertEquals(Message.Res(R.string.control_timed_out), afterRun(mode, none, ActionResult(exitCode = null, timedOut = true)))
 		// Ended by a signal (killed, crashed): no exit code, and not done.
-		assertEquals(Message.Res(R.string.control_signalled), afterRun(mode, none, ActionResult(exitCode = null, output = "as far as it got")))
+		assertEquals(Message.Res(R.string.done_signalled, listOf("Mode")), afterRun(mode, none, ActionResult(exitCode = null, output = "as far as it got")))
 	}
 
 	@Test
