@@ -12,8 +12,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +23,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -268,11 +265,8 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	private val _actions = MutableStateFlow(ActionsState())
 	val actions: StateFlow<ActionsState> = _actions.asStateFlow()
 
-	// Kept until the screen collects them: across a rotation, and while the app is away.
-	private val _messages = Channel<Said>(capacity = Limits.MESSAGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-
 	/** One-line results and errors for a snackbar. */
-	val messages: Flow<Said> = _messages.receiveAsFlow()
+	val messages = Lines<Said>()
 
 	private val wanted = MutableStateFlow(Want(settings.lastTab(machineId), Intervals.DEFAULT_MS))
 
@@ -773,12 +767,7 @@ class MachineViewModel(app: Application, private val machineId: String) : Androi
 	}
 
 	private fun say(m: Message, output: String? = null) {
-		_messages.trySend(Said(m, output))
-	}
-
-	/** A line the screen took and went away before it was seen: said again once the screen is back. */
-	fun sayAgain(s: Said) {
-		_messages.trySend(s)
+		messages.say(Said(m, output))
 	}
 
 	/** Reads the `ui` again: the role, control or the actions changed on the computer since it was read. */

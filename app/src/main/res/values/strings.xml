@@ -21,6 +21,8 @@
 		<item quantity="other">%1$d computers</item>
 	</plurals>
 	<string name="home_found">Found on this network</string>
+	<!-- What an action from a computer's card came to: the computer, then the line. -->
+	<string name="home_said">%1$s · %2$s</string>
 	<string name="home_found_tap">%1$s · tap to pair</string>
 	<string name="home_add_computer">Add computer</string>
 	<string name="home_online">Online</string>

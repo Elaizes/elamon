@@ -182,7 +182,7 @@ fun EditorScreen(
 			vm.setVisible(false)
 		}
 	}
-	LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it.text(res)) } }
+	LaunchedEffect(lifecycle) { vm.messages.showIn(lifecycle) { snackbar.showSnackbar(it.text(res)) } }
 	LaunchedEffect(guard) { guard.messages.collect { snackbar.showSnackbar(it) } }
 	LaunchedEffect(state.gone) { if (state.gone) onBack() }
 

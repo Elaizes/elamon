@@ -63,17 +63,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import io.github.elaizes.elamon.ActionsState
 import io.github.elaizes.elamon.Hist
+import io.github.elaizes.elamon.Lines
 import io.github.elaizes.elamon.Message
 import io.github.elaizes.elamon.R
 import io.github.elaizes.elamon.Reach
@@ -243,8 +241,8 @@ class HomeActions(app: Application) : AndroidViewModel(app) {
 	/** The quick actions running now, by computer and widget ([quickKey]). */
 	val running: StateFlow<Set<String>> = _running.asStateFlow()
 
-	/** How each ended, for the snackbar: what a done action says, or why it failed. */
-	val messages = Channel<Message>(capacity = Limits.MESSAGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+	/** How each ended, for the snackbar: on which computer, and what a done action says, or why it failed. */
+	val messages = Lines<Pair<String, Message>>()
 
 	private val _ended = MutableStateFlow(0)
 
@@ -257,11 +255,11 @@ class HomeActions(app: Application) : AndroidViewModel(app) {
 		viewModelScope.launch {
 			try {
 				val r = runAction(machine, MachineStore.get(getApplication()), UiCache.get(getApplication()), action, params, typed)
-				afterRun(action, params, r)?.let { messages.trySend(it) }
+				afterRun(action, params, r)?.let { messages.say(machine.name to it) }
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				messages.trySend(messageFor(e))
+				messages.say(machine.name to messageFor(e))
 			} finally {
 				_running.update { it - key }
 				_ended.update { it + 1 }
@@ -303,7 +301,7 @@ fun HomeScreen(onOpen: (Machine) -> Unit, onPair: (PairTarget) -> Unit, onHelp: 
 			pollEach(machines, Limits.HOME_POLL_MS, probe = { reading(it, store, cache) }, report = { s, l -> live[s.id] = l })
 		}
 	}
-	LaunchedEffect(actions) { actions.messages.receiveAsFlow().collect { snackbar.showSnackbar(it.text(res)) } }
+	LaunchedEffect(actions, lifecycle) { actions.messages.showIn(lifecycle) { (computer, m) -> snackbar.showSnackbar(res.getString(R.string.home_said, computer, m.text(res))) } }
 	LaunchedEffect(guard) { guard.messages.collect { snackbar.showSnackbar(it) } }
 
 	/** What runs [s]'s quick actions: the same asking as on its screen, by the ui the card was read by. */

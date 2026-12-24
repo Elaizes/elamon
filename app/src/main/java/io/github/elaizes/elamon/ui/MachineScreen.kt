@@ -62,11 +62,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -166,22 +164,12 @@ fun MachineScreen(
 		}
 	}
 	val res by rememberUpdatedState(resources())
-	// Kept while the app is away, and said once it is back: what an action left running said as it ended (G211).
-	// Taken only while the screen is in front: Home pauses it at once, but it is stopped only seconds
-	// later, and a line said in between went unseen. One cut short as the app goes is given back.
 	LaunchedEffect(lifecycle) {
-		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-			vm.messages.collect { m ->
-				// A command done: its output a tap away, for longer than a line alone stays.
-				val button = m.output?.let { res.getString(R.string.control_output) }
-				val shown = try {
-					snackbar.showSnackbar(m.message.text(res), actionLabel = button, duration = if (button != null) SnackbarDuration.Long else SnackbarDuration.Short)
-				} catch (e: CancellationException) {
-					vm.sayAgain(m)
-					throw e
-				}
-				if (shown == SnackbarResult.ActionPerformed) m.output?.let(vm::showActionResult)
-			}
+		vm.messages.showIn(lifecycle) { m ->
+			// A command done: its output a tap away, for longer than a line alone stays.
+			val button = m.output?.let { res.getString(R.string.control_output) }
+			val shown = snackbar.showSnackbar(m.message.text(res), actionLabel = button, duration = if (button != null) SnackbarDuration.Long else SnackbarDuration.Short)
+			if (shown == SnackbarResult.ActionPerformed) m.output?.let(vm::showActionResult)
 		}
 	}
 	// Why unlocking the phone for an action failed, when it wasn't just cancelled.

@@ -7,16 +7,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -167,10 +163,8 @@ class EditorViewModel(app: Application, private val machineId: String, private v
 	private val _state = MutableStateFlow(EditorState())
 	val state: StateFlow<EditorState> = _state.asStateFlow()
 
-	private val _messages = Channel<Message>(capacity = Limits.MESSAGES_KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-
 	/** One-line results and errors for a snackbar. */
-	val messages: Flow<Message> = _messages.receiveAsFlow()
+	val messages = Lines<Message>()
 
 	/** What the preview is asked for: changed, it is asked again, after a moment's quiet. */
 	private val asked = MutableStateFlow<PreviewAsk?>(null)
@@ -193,7 +187,7 @@ class EditorViewModel(app: Application, private val machineId: String, private v
 	}
 
 	private fun say(m: Message) {
-		_messages.trySend(m)
+		messages.say(m)
 	}
 
 	/** A client on whichever of the computer's addresses answers, with this phone's token: the same as every other request's. */
