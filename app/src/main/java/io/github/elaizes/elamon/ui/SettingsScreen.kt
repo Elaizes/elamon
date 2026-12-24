@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -224,7 +223,7 @@ private fun PhoneGroup(p: Prefs, look: Look, settings: Settings) {
 @Composable
 private fun ComputerGroup(m: Machine, profile: Profile?, onTabs: () -> Unit) {
 	val ctx = LocalContext.current
-	val ui by produceState<UiDoc?>(null, m.id, profile) { value = UiCache.get(ctx).ui(m.id) }
+	val ui by remember(m.id) { UiCache.get(ctx).uis(m.id) }.collectAsStateWithLifecycle(null)
 	ListGroup {
 		if (profile == null) {
 			ListRow(stringResource(R.string.settings_from_unknown, m.name))

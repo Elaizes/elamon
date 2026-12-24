@@ -6,7 +6,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -78,6 +81,23 @@ class UiCacheTest {
 		assertTrue(first === cache.ui(id))
 		cache.remove(id)
 		assertNull(cache.ui(id))
+	}
+
+	@Test
+	fun aUiKeptWithTheSameProfileIsTold() = runTest {
+		val d = dir()
+		UiCache(d).putUi(id, ui)
+		val cache = UiCache(d)
+		val told = Channel<UiDoc?>(Channel.UNLIMITED)
+		val telling = launch { cache.uis(id).collect { told.send(it) } }
+		assertEquals(ui, told.receive())
+		// The computer's own interval changed, or the editor taken from the phone's role: the profile is as it was.
+		val changed = ui.copy(version = "later", service = ui.service.copy(intervalMs = 9_000, features = emptyList()))
+		cache.putUi(id, changed)
+		assertEquals(changed, withTimeoutOrNull(1_000) { told.receive() })
+		cache.remove(id)
+		assertNull(told.receive())
+		telling.cancel()
 	}
 
 	@Test

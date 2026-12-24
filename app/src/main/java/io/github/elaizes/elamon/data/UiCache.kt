@@ -3,14 +3,18 @@ package io.github.elaizes.elamon.data
 import android.content.Context
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.MapSerializer
@@ -41,7 +45,7 @@ class UiCache(private val dir: File) {
 	private val forgotten = HashMap<String, Long>()
 
 	/** The documents read or kept this run, by computer: read from their files once, not at every look. */
-	private val docs = ConcurrentHashMap<String, UiDoc>()
+	private val docs = MutableStateFlow(emptyMap<String, UiDoc>())
 
 	private fun file(id: String, kind: String): File? {
 		// An id is the service's: 32 hex characters. Anything else names no file here.
@@ -68,14 +72,20 @@ class UiCache(private val dir: File) {
 
 	/** The `ui` document last kept for the computer [id]; null when there's none, or it no longer reads. */
 	suspend fun ui(id: String): UiDoc? {
-		docs[id]?.let { return it }
+		docs.value[id]?.let { return it }
 		val ticket = ticket(id)
 		val doc = withContext(Dispatchers.IO) {
 			val f = file(id, UI) ?: return@withContext null
 			runCatching { ProtocolJson.decodeFromString(UiDoc.serializer(), f.readText()) }.getOrNull()
 		} ?: return null
-		ifCurrent(id, ticket) { docs.putIfAbsent(id, doc) }
+		ifCurrent(id, ticket) { docs.update { if (id in it) it else it + (id to doc) } }
 		return doc
+	}
+
+	/** [ui], and each one kept after it. */
+	fun uis(id: String): Flow<UiDoc?> = flow {
+		ui(id)
+		emitAll(docs.map { it[id] }.distinctUntilChanged())
 	}
 
 	/** The last data line of each of its dashboards, by the dashboard's id. */
@@ -86,7 +96,7 @@ class UiCache(private val dir: File) {
 
 	suspend fun putUi(id: String, ui: UiDoc, ticket: Long = ticket(id)) = withContext(Dispatchers.IO) {
 		ifCurrent(id, ticket) {
-			docs[id] = ui
+			docs.update { it + (id to ui) }
 			_profiles.update { it + (id to ui.profile) }
 			file(id, UI)?.let { writeCached(it, ProtocolJson.encodeToString(UiDoc.serializer(), ui)) }
 			file(id, PROFILE)?.let { writeCached(it, ProtocolJson.encodeToString(Profile.serializer(), ui.profile)) }
@@ -110,7 +120,7 @@ class UiCache(private val dir: File) {
 	/** A computer forgotten: nothing of it is kept, nor written for it by an answer asked for before. */
 	fun remove(id: String) = synchronized(lock) {
 		forgotten[id] = (forgotten[id] ?: 0L) + 1
-		docs.remove(id)
+		docs.update { it - id }
 		_profiles.update { it - id }
 		for (kind in listOf(UI, DATA, PROFILE)) file(id, kind)?.delete()
 	}
