@@ -164,6 +164,7 @@ impl Collector {
 		self.last = now;
 		let (slow, rescan) = due(self.tick, self.every);
 		if rescan {
+			self.gpus.try_again();
 			self.sensor_set = sysfs::SensorSet::scan(Some(&self.sensor_set));
 		}
 		// A driver loaded late, an eGPU or a DisplayLink dock: looked for now and then, and found
@@ -570,6 +571,21 @@ mod tests {
 			c.read(false, Sources::default());
 		}
 		assert!(!c.net_meta.contains_key("gone0"), "a rule on net.<interface>.up would see the state of the last look");
+	}
+
+	#[test]
+	fn nvml_that_failed_is_tried_again_after_a_rescan() {
+		// A driver loaded after the service, or updated under it. Nothing needs a GPU here, so NVML
+		// itself is never opened, nor a sleeping card woken.
+		let mut c = Collector::new(Ticks::new(std::time::Duration::from_secs(10)));
+		c.gpus.nvml_failed = true;
+		assert!(!c.gpus.may_open());
+		for _ in 0..6 {
+			c.read(false, Sources::default());
+		}
+		assert!(c.gpus.may_open(), "a minute later, once more");
+		assert!(!c.gpus.may_open(), "and no more until the next");
+		assert!(!c.gpus.nvml_usable(), "said to work only once it does");
 	}
 
 	#[test]

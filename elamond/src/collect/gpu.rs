@@ -118,7 +118,9 @@ pub fn cards() -> Vec<Card> {
 
 pub struct GpuReader {
 	nvml: Option<Nvml>,
-	nvml_failed: bool,
+	pub(super) nvml_failed: bool,
+	/// It failed, and may be tried once more.
+	nvml_again: bool,
 	nvml_names: HashMap<String, String>,
 	/// NVIDIA cards found idle, by slot: until when they are let be, and what was read of them then
 	/// (G15).
@@ -127,12 +129,17 @@ pub struct GpuReader {
 
 impl GpuReader {
 	pub fn new() -> Self {
-		GpuReader { nvml: None, nvml_failed: false, nvml_names: HashMap::new(), resting: HashMap::new() }
+		GpuReader { nvml: None, nvml_failed: false, nvml_again: false, nvml_names: HashMap::new(), resting: HashMap::new() }
 	}
 
 	/// Lets NVIDIA GPUs sleep again; called when no app is connected.
 	pub fn release(&mut self) {
 		self.nvml = None;
+	}
+
+	/// Lets NVML that failed be tried once more: its driver may have been loaded or updated since.
+	pub fn try_again(&mut self) {
+		self.nvml_again = true;
 	}
 
 	/// Whether NVML loaded, or hasn't been tried: it is only opened while a dashboard shows GPUs.
@@ -181,10 +188,15 @@ impl GpuReader {
 		gpu
 	}
 
+	/// Whether NVML is to be opened, when a card it reads is awake and looked at.
+	pub(super) fn may_open(&mut self) -> bool {
+		self.nvml.is_none() && (!self.nvml_failed || std::mem::take(&mut self.nvml_again))
+	}
+
 	fn nvml(&mut self) -> Option<&Nvml> {
-		if self.nvml.is_none() && !self.nvml_failed {
+		if self.may_open() {
 			self.nvml = open_nvml();
-			// The library is either installed or not; no use retrying every second.
+			// No library, or no driver yet: no use retrying every second.
 			self.nvml_failed = self.nvml.is_none();
 		}
 		self.nvml.as_ref()
