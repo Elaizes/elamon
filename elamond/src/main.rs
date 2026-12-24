@@ -1000,7 +1000,7 @@ fn pair(args: &[String]) -> Result<(), String> {
 	// Not where it listens on nothing yet: that says nothing either way.
 	let probe = plan.probe_addrs();
 	if !probe.is_empty() && !service_running(&probe, config.port) {
-		println!("  ! The Elamon service isn't answering on port {}. Start it: systemctl --user start elamond", config.port);
+		println!("  ! The Elamon service isn't answering on port {}. Start it: systemctl --user start elamond (after a failure, systemctl --user reset-failed elamond first)", config.port);
 		println!();
 	}
 	if yes {

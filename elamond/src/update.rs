@@ -694,7 +694,7 @@ fn restart(init: &dyn InitSystem, exe: &str) -> String {
 	let status = init.status();
 	if status.active.as_deref() != Some("active") {
 		return if status.loaded == Some(true) {
-			"  -   the service isn't running; it runs the new version when it starts: systemctl --user start elamond".into()
+			"  -   the service isn't running; it runs the new version when it starts: systemctl --user start elamond (after a failure, systemctl --user reset-failed elamond first)".into()
 		} else {
 			"  -   the service isn't set up yet: elamond setup".into()
 		};

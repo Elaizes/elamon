@@ -541,7 +541,7 @@ pub fn restore(args: &[String]) -> Result<(), String> {
 		println!("restored phones at once, but keeps the id and activity log it started with until it restarts.");
 		println!("Restart it now: systemctl --user restart elamond");
 	} else {
-		println!("Start the service: systemctl --user start elamond");
+		println!("Start the service: systemctl --user start elamond (after a failure, systemctl --user reset-failed elamond first)");
 	}
 	Ok(())
 }
